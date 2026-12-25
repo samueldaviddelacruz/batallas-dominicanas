@@ -1,0 +1,296 @@
+(function () {
+  'use strict';
+  const E = window.Engine, $ = id => document.getElementById(id);
+  const cv = $('board'), g = cv.getContext('2d');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let s = E.create(), cell = 40, busy = true, sel = null, to = null, foe = null, reach = [];
+  let pos = {}, ghosts = {}, fx = [], shake = 0, muted = false, ac = null;
+  const seen = new Set(), queue = [];
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  /* ---------- Sonido ---------- */
+  function sound(kind) {
+    if (muted) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const len = kind === 'art' ? 0.55 : kind === 'charge' ? 0.3 : 0.14;
+      const b = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+      const n = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
+      n.buffer = b; f.type = 'lowpass'; f.frequency.value = kind === 'art' ? 320 : kind === 'charge' ? 900 : 2200; v.gain.value = kind === 'art' ? 0.9 : 0.3;
+      n.connect(f).connect(v).connect(ac.destination); n.start();
+    } catch (e) { /* sin audio */ }
+  }
+
+  /* ---------- Dibujo ---------- */
+  function resize() {
+    const w = $('wrap').clientWidth - 8, h = $('wrap').clientHeight - 8, r = window.devicePixelRatio || 1;
+    cell = Math.max(24, Math.floor(Math.min(w / E.W, h / E.H)));
+    cv.style.width = cell * E.W + 'px'; cv.style.height = cell * E.H + 'px';
+    cv.width = Math.round(cell * E.W * r); cv.height = Math.round(cell * E.H * r);
+    draw();
+  }
+  function label(t, x, y, size, col) {
+    g.font = `700 ${size}px "Avenir Next","Segoe UI",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 3; g.strokeStyle = 'rgba(20,28,24,.9)'; g.strokeText(t, x, y); g.fillStyle = col || '#fff'; g.fillText(t, x, y);
+  }
+  function drawUnit(u, p, dim) {
+    const x = p.x * cell, y = p.y * cell, pad = cell * 0.04;
+    g.globalAlpha = dim ? 0.55 : 1;
+    g.drawImage(window.sprite(u.type, u.side), x + pad, y - pad, cell - 2 * pad, cell - 2 * pad);
+    g.globalAlpha = 1;
+    if (u.side === 'dr' && !u.done && !busy) {
+      const m = x + cell / 2, w = cell * 0.13;
+      g.beginPath(); g.moveTo(m - w, y - w * 0.6); g.lineTo(m + w, y - w * 0.6); g.lineTo(m, y + w * 0.7); g.closePath();
+      g.lineWidth = 3; g.strokeStyle = '#1b211e'; g.stroke(); g.fillStyle = '#f5d547'; g.fill();
+    }
+    const bw = cell * 0.8, bx = x + cell * 0.1, by = y + cell - 6;
+    g.fillStyle = '#1b211e'; g.fillRect(bx - 1, by - 1, bw + 2, 5);
+    g.fillStyle = u.side === 'dr' ? '#f5d547' : '#ff6b5e'; g.fillRect(bx, by, bw * Math.max(0, u.hp) / 10, 3);
+    if (u.hp < 10) label(u.hp, x + cell * 0.84, y + cell * 0.7, Math.max(11, cell * 0.26));
+  }
+  function draw() {
+    const r = cv.width / (cell * E.W);
+    g.setTransform(r, 0, 0, r, 0, 0); g.imageSmoothingEnabled = false;
+    if (shake) g.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    for (let y = 0; y < E.H; y++) for (let x = 0; x < E.W; x++) g.drawImage(window.tile(E.MAP[y][x], x, y), x * cell, y * cell, cell + 0.5, cell + 0.5);
+    const u = sel && E.byId(s, sel);
+    if (u) {
+      reach.forEach(t => { g.fillStyle = 'rgba(255,255,255,.34)'; g.fillRect(t.x * cell + 1, t.y * cell + 1, cell - 2, cell - 2); });
+      box(u.x, u.y, '#fff');
+      if (to && (to.x !== u.x || to.y !== u.y)) box(to.x, to.y, '#f5d547');
+      hittable(u).forEach(d => box(d.x, d.y, d.id === foe ? '#fff' : '#e0202e', d.id === foe ? 4 : 3));
+    }
+    s.units.concat(Object.values(ghosts)).sort((a, b) => a.y - b.y).forEach(o => {
+      const pv = o.id === sel && to && !busy ? to : null;
+      drawUnit(o, pos[o.id] || pv || o, o.side === 'dr' && o.done && !busy);
+    });
+    for (const k in E.FORTS) { const [x, y] = k.split(',').map(Number); label(E.FORTS[k], (x + 0.5) * cell, (y + 1) * cell + 6, Math.max(10, cell * 0.21), '#ffe9a8'); }
+    label('SANTIAGO', 4.5 * cell, 11.85 * cell, Math.max(11, cell * 0.25), '#ffe9a8');
+    label('↑ Oeste', 8.2 * cell, 11.6 * cell, Math.max(10, cell * 0.22));
+    fx.forEach(f => {
+      if (f.text) label(f.text, (f.x + 0.5) * cell, (f.y + 0.4 - f.a * 0.5) * cell, Math.max(15, cell * 0.42), f.col);
+      else { g.globalAlpha = 1 - f.a; g.fillStyle = f.col; g.beginPath(); g.arc((f.x + 0.5) * cell, (f.y + 0.5) * cell, cell * (0.15 + f.a * f.size), 0, 7); g.fill(); g.globalAlpha = 1; }
+    });
+  }
+  function box(x, y, col, w) { g.strokeStyle = col; g.lineWidth = w || 3; g.strokeRect(x * cell + 2, y * cell + 2, cell - 4, cell - 4); }
+  function anim(ms, fn) {
+    return new Promise(res => {
+      const t0 = performance.now(), dur = calm ? Math.min(ms, 80) : ms;
+      let over = false;
+      const finish = () => { if (over) return; over = true; fn(1); draw(); res(); };
+      const step = t => { if (over) return; const k = Math.min(1, (t - t0) / dur); fn(Math.max(0, k)); draw(); k < 1 ? requestAnimationFrame(step) : finish(); };
+      requestAnimationFrame(step);
+      setTimeout(finish, dur + 250); // por si la pestaña está oculta
+    });
+  }
+
+  /* ---------- Reproducir sucesos ---------- */
+  async function perform(fn) {
+    const before = {};
+    s.units.forEach(u => { before[u.id] = Object.assign({}, u); });
+    const ev = fn() || [];
+    // El motor ya aplicó el resultado; aquí se muestra paso a paso.
+    const real = s.units.map(u => [u, u.hp]);
+    real.forEach(([u]) => { if (before[u.id]) u.hp = before[u.id].hp; });
+    for (const id in before) if (!E.byId(s, +id)) ghosts[id] = before[id];
+    for (const u of Object.values(before)) pos[u.id] = { x: u.x, y: u.y };
+    for (const e of ev) {
+      if (e.t === 'move') {
+        for (let i = 1; i < e.path.length; i++) {
+          const a = e.path[i - 1], b = e.path[i];
+          await anim(95, k => { pos[e.id] = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }; });
+        }
+      } else if (e.t === 'attack') {
+        sound(e.type === 'art' ? 'art' : e.charge ? 'charge' : 'shot');
+        const puff = { x: e.from.x, y: e.from.y, a: 0, size: e.type === 'art' ? 0.8 : 0.4, col: '#f2efe6' }; fx.push(puff);
+        if (e.charge) banner('¡A la carga!', 500);
+        const dx = e.to.x - e.from.x, dy = e.to.y - e.from.y, lunge = e.type === 'art' ? -0.08 : 0.28;
+        await anim(e.type === 'art' ? 260 : 190, k => {
+          puff.a = k; const w = Math.sin(k * Math.PI) * lunge;
+          pos[e.id] = { x: e.from.x + dx * w, y: e.from.y + dy * w };
+          shake = e.type === 'art' && !calm ? 6 * (1 - k) : 0;
+        });
+        shake = 0; fx = fx.filter(f => f !== puff);
+        if (e.side === 'dr' && e.grape && e.splash) card('metralla');
+        if (e.charge) card('andulleros');
+      } else if (e.t === 'hit') {
+        const u = E.byId(s, e.id) || ghosts[e.id];
+        if (u) u.hp = Math.max(0, u.hp - e.n);
+        const f = { x: e.x, y: e.y, a: 0, text: '-' + e.n, col: e.side === 'dr' ? '#ffd0c8' : '#fff2a8' }; fx.push(f);
+        anim(420, k => { f.a = k; }).then(() => { fx = fx.filter(o => o !== f); draw(); });
+        await sleep(calm ? 60 : 150);
+        if (e.dead) delete ghosts[e.id];
+        if (e.river && e.side === 'ht') card('rio');
+      }
+    }
+    real.forEach(([u, hp]) => { u.hp = hp; });
+    pos = {}; ghosts = {}; draw();
+    return ev;
+  }
+  function banner(t, ms) {
+    $('banner').textContent = t; $('banner').classList.add('on');
+    return sleep(ms).then(() => $('banner').classList.remove('on'));
+  }
+
+  /* ---------- Fichas y diálogos ---------- */
+  function fichaHTML(k) {
+    const f = window.FICHAS[k];
+    return `<h3>${f.title}</h3><span class="tag ${f.tag}">${window.TAGS[f.tag]}</span><p>${f.text}</p><p class="src">Fuentes: ${f.src.map(a => `<a href="${a[1]}" target="_blank" rel="noopener">${a[0]}</a>`).join(', ')}</p>`;
+  }
+  function ask(html, btns) {
+    return new Promise(res => {
+      const d = $('dlg'), last = btns[btns.length - 1][1];
+      $('dlgbody').innerHTML = html; $('dlgbtns').innerHTML = '';
+      const done = v => { d.oncancel = null; d.close(); res(v); };
+      btns.forEach(([t, v], i) => {
+        const b = document.createElement('button'); b.textContent = t; if (!i) b.className = 'main';
+        b.onclick = () => done(v); $('dlgbtns').append(b);
+      });
+      d.oncancel = e => { e.preventDefault(); done(last); };
+      d.showModal(); d.scrollTop = 0;
+    });
+  }
+  function card(k) { if (!seen.has(k)) { seen.add(k); queue.push(k); } }
+  async function flush() { while (queue.length) await ask(fichaHTML(queue.shift()), [['Seguir', 1]]); }
+  async function archive() {
+    if (busy) return;
+    busy = true;
+    const list = [...seen];
+    await ask('<h2>Fichas históricas</h2>' + (list.length ? list.map(k => `<div class="ficha">${fichaHTML(k)}</div>`).join('') : '<p>Las fichas se abren cuando ocurre algo en la batalla.</p>'), [['Cerrar', 1]]);
+    busy = false; panel();
+  }
+
+  /* ---------- Turno del jugador ---------- */
+  function hittable(u) {
+    if (to) return E.targets(s, u, to);
+    const m = new Map(); reach.forEach(t => E.targets(s, u, t).forEach(d => m.set(d.id, d)));
+    return [...m.values()];
+  }
+  function bestTile(u, d) {
+    let best = null;
+    reach.forEach(t => {
+      if (!E.targets(s, u, t).includes(d)) return;
+      const f = E.forecast(s, u, t, d), v = f.dmg * 1.5 - f.counter + E.terr(t.x, t.y).def * 0.6 - t.cost * 0.05;
+      if (!best || v > best.v) best = { v, t };
+    });
+    return best && best.t;
+  }
+  function clear() { sel = to = foe = null; reach = []; }
+  function select(u) { clear(); sel = u.id; reach = E.reachable(s, u); }
+  const TIPS = {
+    inf: 'Dispara a la casilla de al lado. Resiste mejor en fosos y fuertes.',
+    gren: 'Infantería de choque. Pega más fuerte.',
+    cav: 'Rápida. Pierde fuerza contra las lanzas.',
+    and: 'Si avanzan 2 casillas o más antes de atacar, cargan: más daño y sin respuesta.',
+    art: 'Alcance 3. A 2 casillas o menos usa metralla, que también hiere a los enemigos pegados al blanco. No mueve y dispara en el mismo turno.',
+  };
+  function describe(u) {
+    const t = E.terr(u.x, u.y);
+    return `<p><b>${u.name}</b></p><p>${E.TYPES[u.type].name}, fuerza ${u.hp}/10. ${t.name}${t.def > 0 ? `: defensa +${t.def}` : t.def < 0 ? ': recibe más daño' : ''}.</p><p>${TIPS[u.type]}</p>`;
+  }
+  function panel(html) {
+    const u = sel && E.byId(s, sel), d = foe && E.byId(s, foe), left = s.units.filter(o => o.side === 'dr' && !o.done).length;
+    $('clock').textContent = `${E.clock(s.turn)} · ${s.turn}/${E.MAX_TURN}`;
+    $('attack').hidden = !d; $('wait').hidden = !(u && to && !d); $('wait').textContent = u && to && (to.x !== u.x || to.y !== u.y) ? 'Mover aquí' : 'Esperar'; $('cancel').hidden = !u; $('end').hidden = !!u;
+    $('end').disabled = $('cards').disabled = busy; $('end').className = left ? '' : 'main'; $('end').textContent = left && !busy ? `Terminar turno (${left} sin actuar)` : 'Terminar turno';
+    if (html) $('info').innerHTML = html;
+    else if (u && d) {
+      const f = E.forecast(s, u, to || u, d);
+      $('info').innerHTML = `<p><b>${u.name} contra ${d.name}</b></p><p>Haces ${f.dmg} de daño${f.dmg >= d.hp ? ' y rompes la unidad' : ''}. ${f.counter ? `Recibes ${f.counter}.` : 'No hay respuesta.'}</p>` +
+        (f.charge ? '<p>Carga de los andulleros.</p>' : '') + (f.grape ? `<p>Metralla${f.splash.length ? `: también hiere a ${f.splash.length} más` : ''}.</p>` : '');
+    } else if (u) $('info').innerHTML = describe(u);
+    else if (busy) $('info').innerHTML = '<p>Turno haitiano…</p>';
+    else $('info').innerHTML = `<p><b>Tu turno</b></p><p>${left ? `Las unidades con flecha amarilla aún pueden actuar (${left}). Toca una, o termina el turno si ya están bien colocadas.` : 'Todas tus unidades actuaron. Termina el turno.'}</p><p>Resiste hasta las 5:00 p. m.</p>`;
+    draw();
+  }
+  async function commit() {
+    const u = sel && E.byId(s, sel); if (!u || busy) return;
+    const dest = to || { x: u.x, y: u.y }, id = u.id, f = foe;
+    clear(); busy = true; panel('<p>…</p>');
+    await perform(() => E.act(s, id, dest, f));
+    await flush();
+    busy = false;
+    if (s.over) return finish();
+    panel();
+  }
+  cv.addEventListener('click', e => {
+    if (busy) return;
+    const b = cv.getBoundingClientRect(), x = Math.floor((e.clientX - b.left) / cell), y = Math.floor((e.clientY - b.top) / cell);
+    if (x < 0 || y < 0 || x >= E.W || y >= E.H) return;
+    const o = E.unitAt(s, x, y), u = sel && E.byId(s, sel);
+    if (u && o && o.side === 'ht') {
+      if (foe === o.id) return commit();
+      if (to && !E.targets(s, u, to).includes(o)) to = null;
+      const t = to || bestTile(u, o);
+      if (t) { to = { x: t.x, y: t.y }; foe = o.id; return panel(); }
+      return panel(describe(o) + '<p>Fuera de alcance.</p>');
+    }
+    if (o && o.side === 'dr' && o.id !== sel) {
+      if (o.done) { clear(); return panel(describe(o) + '<p>Ya actuó en este turno.</p>'); }
+      select(o); return panel();
+    }
+    if (u && reach.some(t => t.x === x && t.y === y)) {
+      if (to && to.x === x && to.y === y && !foe) return commit();
+      to = { x, y }; foe = null; return panel();
+    }
+    clear();
+    const t = E.terr(x, y);
+    panel(o ? describe(o) : `<p><b>${t.name}</b></p><p>Cuesta ${t.cost} de movimiento. ${t.def > 0 ? `Defensa +${t.def}.` : t.def < 0 ? 'Quien lo cruza recibe más daño.' : 'Sin protección.'}</p>`);
+  });
+  $('attack').onclick = commit; $('wait').onclick = commit;
+  $('cancel').onclick = () => { clear(); panel(); };
+  $('cards').onclick = archive;
+  $('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? 'Sin sonido' : 'Sonido'; $('mute').setAttribute('aria-pressed', muted); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && sel && !busy) { clear(); panel(); } });
+
+  $('end').onclick = async () => {
+    if (busy) return;
+    clear(); busy = true; panel();
+    await banner('Turno haitiano', 600);
+    E.startEnemy(s);
+    while (!s.over && s.units.some(u => u.side === 'ht' && !u.done)) { await perform(() => E.enemyStep(s)); await sleep(60); }
+    await flush();
+    if (s.over) return finish();
+    const w = E.nextTurn(s);
+    if (s.over) return finish();
+    draw();
+    await banner(w ? `Otro ataque por el flanco ${w.side}` : E.clock(s.turn), w ? 1300 : 700);
+    if (w && w.side === 'derecho') card('derecha');
+    if (s.turn === 5) card('fuerza');
+    await flush();
+    busy = false; panel();
+  };
+
+  /* ---------- Inicio y final ---------- */
+  async function finish() {
+    busy = true; clear(); panel('<p>La batalla terminó.</p>');
+    if (!s.over.win) {
+      await ask(`<h2>Santiago ha caído</h2><p>${s.over.why === 'ciudad' ? 'Una unidad haitiana entró en la ciudad.' : 'El ejército haitiano tomó dos fuertes.'} No fue lo que pasó en 1844: la línea aguantó.</p><p><b>Consejo:</b> deja los cañones en los fuertes, espera a que las columnas se acerquen a 2 casillas y guarda la reserva para tapar huecos.</p>`, [['Volver a intentar', 1]]);
+      return start(false);
+    }
+    seen.add('tregua');
+    const c = await ask(`<h2>Pierrot pide tregua</h2>${fichaHTML('tregua')}<p>Tienes en la mano una hoja impresa: dice que Hérard cayó en Azua. Es falsa.</p>`, [['Mostrarle la hoja', 'hoja'], ['Solo dejarlo retirarse', 'no']]);
+    seen.add('hoja');
+    await ask(`<h2>${c === 'hoja' ? 'Pierrot lee la hoja' : 'La hoja se queda en tu mano'}</h2><p>${c === 'hoja' ? 'Si Hérard ha muerto, la presidencia está en juego. Pierrot ordena levantar el campo.' : 'Pierrot se retira de todos modos. Pero esto es lo que se cuenta que pasó:'}</p>${fichaHTML('hoja')}`, [['Seguir', 1]]);
+    ['bajas', 'herard', 'juana'].forEach(k => seen.add(k));
+    const rank = !s.lost ? 'Ni una sola unidad perdida, como en el parte de Imbert.' : s.lost <= 3 ? 'Una defensa firme.' : 'Ganaste, pero a un precio alto.';
+    await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p><p>Unidades dominicanas perdidas: ${s.lost}. Unidades haitianas derrotadas: ${s.killed}.</p>${['bajas', 'herard', 'juana'].map(k => `<div class="ficha">${fichaHTML(k)}</div>`).join('')}`, [['Jugar otra vez', 1]]);
+    start(false);
+  }
+  async function start(first) {
+    s = E.create(); clear(); pos = {}; ghosts = {}; fx = []; queue.length = 0; busy = true; panel('<p>…</p>');
+    if (first) await ask(`<h2>Santiago, 30 de marzo de 1844</h2>
+      <p>La República Dominicana tiene un mes de vida. El ejército haitiano del general Jean-Louis Pierrot avanza por el norte para recuperar el territorio. Si Santiago cae, el Cibao queda abierto.</p>
+      <p>Mella está reclutando hombres en San José de las Matas. La defensa queda en manos de José María Imbert. Tú das las órdenes.</p>
+      <ul><li>En cada turno, cada unidad puede actuar una vez: moverse, atacar o ambas cosas. No tienes que usarlas todas.</li><li>Resiste hasta las 5:00 p. m. (10 turnos).</li><li>Pierdes si el enemigo entra en Santiago o toma dos fuertes.</li><li>Los cañones hieren a varias unidades si vienen pegadas.</li></ul>
+      <p class="src">Prototipo. El mapa es esquemático, el arte es provisional y la historia aún no la ha revisado un historiador.</p>`, [['A las armas', 1]]);
+    await banner('12:00. Atacan por la izquierda', 1200);
+    card('izquierda'); await flush();
+    busy = false; panel();
+  }
+  new ResizeObserver(resize).observe($('wrap'));
+  resize(); start(true);
+  window.__game = { get s() { return s; }, get busy() { return busy; } };
+})();
