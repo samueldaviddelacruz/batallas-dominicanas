@@ -16,18 +16,26 @@ A turn-based tactics game about Dominican historical battles, where players lear
 3. **Proud, not sanitized.** Told from the Dominican side, in plain words.
 4. **Easy to pick up.** Opens in a phone browser, nothing to install, one battle in one sitting.
 
+**Not now:** campaign, multiplayer, accounts, level editor, native apps, English version. Revisit after battle 2.
+
+**Session length (target, unmeasured):** 15-20 minutes for a first win.
+
 **Audience (assumption, to test):** Dominicans at home and abroad who like casual games; later, students and teachers.
 
 ## 2. Decisions
 
-| Decision | Why |
-|---|---|
-| Turn-based tactics, in the style of Advance Wars | Terrain and position teach how battles were won; needs far less art than a Metal Slug-style shooter and less engineering than an RTS |
-| Browser game, plain JavaScript, no dependencies | Shareable by link, runs on phones |
-| Spanish first | It is the players' history and language |
-| Portrait map, 9 x 12 | Squares large enough to tap on a phone |
-| No randomness in combat | The forecast is exact, so a loss is a lesson and not bad luck |
-| Santiago as the first battle | Natural defense map with distinct units and two flanks |
+| Decision | Why | What we give up |
+|---|---|---|
+| Turn-based tactics, in the style of Advance Wars | Terrain and position teach how battles were won; should need far less art than a Metal Slug-style shooter and less engineering than an RTS (judgment, not costed) | Slower start, rules to learn, less instant thrill |
+| Browser game, plain JavaScript, no dependencies | Shareable by link, runs on phones | App store presence, engine tooling |
+| Spanish first | It is the players' history and language | Diaspora players who read only English |
+| Portrait map, 9 x 12 | Squares large enough to tap on a phone | Small battlefields; empty space on desktop |
+| No randomness in combat | The forecast is exact, so losses come from choices, not dice | The same moves always give the same battle, which limits replay |
+| Santiago as the first battle | Natural defense map with distinct units and two flanks | Defense only; says nothing yet about attacking |
+| Hosted on GitHub Pages from `main` | Free, updates on push: https://samueldaviddelacruz.github.io/batallas-dominicanas/ | Repo must be public; every push goes live |
+| Upcoming waves and enemy range are hidden | Not a deliberate choice yet; see open questions | Players can be surprised |
+
+**What would reopen the genre choice:** if most playtesters quit before turn 5, or would not play a second battle.
 
 ## 3. Tone and history rules
 
@@ -37,8 +45,21 @@ A turn-based tactics game about Dominican historical battles, where players lear
 - Characters may be partisan. The narrator sticks to facts.
 - Test for every line: "Is it true, or would this person have said it?"
 - Invented dialogue is never presented as a quote.
-- Each card is marked **Documentado**, **En debate** or **Tradición**, and must have an entry in the battle's fact file.
-- A historian reviews the content before any wide public release.
+- Every card has a row in the battle's fact file. `node tests/fichas.js` fails if the badges differ.
+- A card's badge is the status of its **weakest** claim:
+
+| Badge | Meaning |
+|---|---|
+| Documentado | At least two independent sources agree. Wikipedia in two languages counts as one |
+| Una sola fuente | Found in only one source, even a good one |
+| En debate | Sources conflict, or a figure comes only from one side |
+| Tradición | Often repeated, but the source we read does not say where it comes from |
+
+**Review gate.** Sharing the link with friends is fine while the "not reviewed" notice stays in the game. Posting it on social
+media, or sending it to schools or press, waits for a historian's review. The link is public, so friends can forward it.
+
+**When a claim is wrong.** Reports come in through the link in *Fichas* (GitHub issues) or directly. The owner decides. Card,
+fact file and badge change in the same commit. If a claim loses its only source, the card comes out.
 
 ## 4. Core loop
 
@@ -46,7 +67,7 @@ A turn-based tactics game about Dominican historical battles, where players lear
 2. Act with any units you choose: each may move, attack, or both, once per turn. Using them all is optional.
 3. End the turn; the opponent moves and attacks.
 4. A first-time event opens a short history card.
-5. Survive to the end, make a closing choice, and compare the result with what really happened.
+5. Win or lose, see what really happened. Winners also make a closing choice.
 
 ## 5. Rules
 
@@ -69,6 +90,9 @@ strike back, except against a charge; artillery never strikes back. Dominican un
 | Fuerte | 1 | 3 |
 | Río | 3 | -2 (takes more damage) |
 
+The two-fort loss is checked after every action, not only at the end of a turn. Cavalry's weakness applies when it attacks andulleros.
+The damage formula is `hit()` in `js/engine.js`.
+
 **Opponent AI.** Enters the city if it can; otherwise makes the best attack in reach; otherwise advances on the city.
 
 ## 6. Battle 1: Santiago, March 30, 1844 (built)
@@ -78,15 +102,38 @@ strike back, except against a charge; artillery never strikes back. Dominican un
 - **Lose:** a Haitian unit enters the city, or they hold two forts at once.
 - **Waves:** turns 1, 3 and 6 on the left; turns 4 and 7 on the right.
 - **What it teaches:** why closed columns failed against grapeshot, and how the two flanks were held.
-- **Ending:** Pierrot asks for a truce, and the player chooses whether to show him the forged leaflet.
+- **Ending:** Pierrot asks for a truce, and the player chooses whether to show him the forged leaflet. The choice is flavor: both options lead to the same retreat.
 - **Facts, conflicts and invented parts:** `docs/santiago-1844-fuentes.md`
 
-**Balance (automated players, `node tests/sim.js`):** careful 84.5% wins, reckless 70%, doing nothing always loses.
+**How much of the history is actually played**
+
+| Fact | In the game | Notes |
+|---|---|---|
+| Grapeshot against closed columns | Mechanic | Decides the battle: without it, careful bots fall from 84.5% to 26% wins |
+| Attacks on two flanks, about five hours | Mechanic | Waves and clock; the duration is disputed |
+| Andulleros' charge | Mechanic, weak | Without it bots win as often or more (92% careful); they may use it badly. Watch how people use it |
+| Drownings in the Yaque | Card only | Opponents avoid the river: none stopped there in 400 bot games |
+| Cavalry withdrew and did not return | Not represented | Undecided; see open questions |
+| Artillery hit hardest on the right | Card only | In bot games the right-hand gun does no more than the others |
+
+**Difficulty target (proposed):** about half of first-time players win on the first try, most by the third.
+
+**Balance (`node tests/sim.js`):** careful bot 84.5% wins, reckless 70%, doing nothing always loses. The test fails outside 70-95%
+and 50-85%. Both bots only act when they can attack; they never plug gaps or retreat, and never won with fewer than 4 units lost.
+No bot game in the current rules ended by losing two forts. These numbers catch big changes; they do not show how people do.
 
 ## 7. Art and sound
 
 Current art is placeholder pixel art drawn in code; sounds are synthesized. Uniforms and colors are **not researched**.
-Target style, and who makes the final art, are undecided.
+Art is one of the project's biggest challenges, so:
+
+1. After the friends' playtest, research uniforms and flags and add them to the fact file.
+2. Then make one finished unit and one finished tile in the target style, to learn the real cost.
+3. Only then choose who makes the rest.
+
+**Assets for Santiago:** 5 unit types (7 sprites across both sides), 8 terrain tiles, 3 kinds of sound.
+
+**Accessibility:** touch or mouse only. The map does not work with a keyboard or screen reader; accepted for the prototype.
 
 ## 8. Playtest log
 
@@ -94,35 +141,43 @@ Target style, and who makes the final art, are undecided.
 |---|---|---|---|
 | 2026-12-25 | Creator | Fun, difficulty feels right, won. Unclear at first how unit turns worked | Intro rule, arrows on units that can act, count on the end-turn button |
 
-**Next: 3-5 friends who have not seen it.** Watch or ask:
+**Next: 5 friends who have not seen it.** Do not explain the rules.
 
-1. Where did you get stuck in the first two turns?
-2. Did the cards add to the battle or interrupt it?
-3. What do you remember about the battle? (Ask the next day.)
-4. Would you play another one?
+- **Before:** What do you know about the battle of March 30?
+- **Right after:** Where did you get stuck? Did the cards add or interrupt? Would you play another one?
+- **Next day:** Why did the Haitian attack fail? What else do you remember, and did you know it before?
+- **Write down:** phone, minutes played, won or lost, turn reached, tries.
+
+**Bar for moving on (proposed):** 3 of 5 explain the cannon fire into packed columns unprompted and did not know it before, and
+3 of 5 would play another battle. If not, rework Santiago before starting battle 2.
 
 ## 9. Roadmap (proposed, not committed)
 
 1. Friends' playtest, then fix what confuses people.
-2. **El Memiso (1844):** small map, using height and boulders. Research first; the boulder story is not yet sourced.
-3. Later candidates: Beler, Las Carreras, Santomé, then the Restoration War against Spain.
+2. **El Memiso, research:** the boulder story is not yet sourced. Decide whether it plays as defense or ambush.
+3. **Move battles into data files.** Santiago is hard-coded today. A battle file needs: map and terrain, sides, units, waves, win and
+   lose rules, opponent's goal (now always the city), clock, cards and their triggers, intro and ending. Santiago must play the same after.
+4. **El Memiso, build:** needs height, which the rules do not have yet, and boulders.
+5. Later candidates: Beler, Las Carreras, Santomé, then the Restoration War against Spain.
 
 Each new battle needs a fact file before any map or card, and one mechanic of its own.
 
 ## 10. Open questions
 
 - Final title.
-- Where to host it.
+- Should the cavalry's withdrawal and the river be playable, or stay as cards?
+- Should players see enemy range and the next wave in advance?
+- Should weakened Haitian units retreat? Today the truce often comes with one or two units left.
 - Free, funded or paid?
 - Do battles link into a campaign with units or story carried over?
-- English version for the diaspora?
 - Which historian can review it?
 
 ## 11. Risks
 
 | Risk | Response |
 |---|---|
-| Wrong or one-sided history | Fact files, visible status on cards, historian review, original documents |
-| Art cost | Reuse tiles and units across battles; settle the style after playtests |
+| Wrong or one-sided history | Fact files, badges checked by a test, correction process, historian review, original documents |
+| Art cost | Reuse tiles and units across battles; price one finished sample first |
+| Players have fun but learn nothing | Playtest bar in section 8 |
 | Too many battles too soon | One battle at a time, each playtested |
 | Cards feel like homework | Keep them short, tied to events, and test it |

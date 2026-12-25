@@ -33,5 +33,8 @@ for (const mode of ['passive', 'reckless', 'skilled']) {
   for (let i = 1; i <= n; i++) g.push(play(mode, i * 7919));
   const w = g.filter(s => s.over.win), avg = f => (g.reduce((a, s) => a + f(s), 0) / n).toFixed(1);
   console.log(mode.padEnd(9), 'victorias', (100 * w.length / n) + '%', 'perdidas', avg(s => s.lost), 'rechazadas', avg(s => s.killed), 'turno final', avg(s => s.turn), 'sin perder unidades', g.filter(s => s.over.win && !s.lost).length);
+  // Márgenes amplios: avisan si un cambio altera mucho la dificultad.
+  const pct = 100 * w.length / n, band = { reckless: [50, 85], skilled: [70, 95] }[mode];
+  if (band) assert(pct >= band[0] && pct <= band[1], `${mode}: ${pct}% fuera de ${band}`);
   if (mode === 'passive') assert(!w.length, 'no hacer nada no debe ganar');
 }

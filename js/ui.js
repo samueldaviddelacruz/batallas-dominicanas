@@ -154,11 +154,12 @@
   }
   function card(k) { if (!seen.has(k)) { seen.add(k); queue.push(k); } }
   async function flush() { while (queue.length) await ask(fichaHTML(queue.shift()), [['Seguir', 1]]); }
+  const AVISO = '<p class="src ficha">Prototipo sin revisar por un historiador. ¿Viste un error? <a href="https://github.com/samueldaviddelacruz/batallas-dominicanas/issues" target="_blank" rel="noopener">Avísanos</a>.</p>';
   async function archive() {
     if (busy) return;
     busy = true;
     const list = [...seen];
-    await ask('<h2>Fichas históricas</h2>' + (list.length ? list.map(k => `<div class="ficha">${fichaHTML(k)}</div>`).join('') : '<p>Las fichas se abren cuando ocurre algo en la batalla.</p>'), [['Cerrar', 1]]);
+    await ask('<h2>Fichas históricas</h2>' + (list.length ? list.map(k => `<div class="ficha">${fichaHTML(k)}</div>`).join('') : '<p>Las fichas se abren cuando ocurre algo en la batalla.</p>') + AVISO, [['Cerrar', 1]]);
     busy = false; panel();
   }
 
@@ -258,31 +259,32 @@
     draw();
     await banner(w ? `Otro ataque por el flanco ${w.side}` : E.clock(s.turn), w ? 1300 : 700);
     if (w && w.side === 'derecho') card('derecha');
-    if (s.turn === 5) card('fuerza');
+    const porTurno = { 3: 'ocupacion', 5: 'fuerza', 8: 'rio' }[s.turn];
+    if (porTurno) card(porTurno);
     await flush();
     busy = false; panel();
   };
 
   /* ---------- Inicio y final ---------- */
+  // Quien pierde también ve lo que pasó.
+  const despues = () => ['bajas', 'herard', 'juana'].map(k => `<div class="ficha">${fichaHTML(k)}</div>`).join('');
   async function finish() {
+    ['tregua', 'hoja', 'bajas', 'herard', 'juana'].forEach(k => seen.add(k));
     busy = true; clear(); panel('<p>La batalla terminó.</p>');
     if (!s.over.win) {
-      await ask(`<h2>Santiago ha caído</h2><p>${s.over.why === 'ciudad' ? 'Una unidad haitiana entró en la ciudad.' : 'El ejército haitiano tomó dos fuertes.'} No fue lo que pasó en 1844: la línea aguantó.</p><p><b>Consejo:</b> deja los cañones en los fuertes, espera a que las columnas se acerquen a 2 casillas y guarda la reserva para tapar huecos.</p>`, [['Volver a intentar', 1]]);
+      await ask(`<h2>Santiago ha caído</h2><p>${s.over.why === 'ciudad' ? 'Una unidad haitiana entró en la ciudad.' : 'El ejército haitiano tomó dos fuertes.'} No fue lo que pasó en 1844: la línea aguantó.</p><p><b>Consejo:</b> deja los cañones en los fuertes, espera a que las columnas se acerquen a 2 casillas y guarda la reserva para tapar huecos.</p><h2>Lo que pasó en 1844</h2>${['tregua', 'hoja'].map(k => `<div class="ficha">${fichaHTML(k)}</div>`).join('')}${despues()}`, [['Volver a intentar', 1]]);
       return start(false);
     }
-    seen.add('tregua');
-    const c = await ask(`<h2>Pierrot pide tregua</h2>${fichaHTML('tregua')}<p>Tienes en la mano una hoja impresa: dice que Hérard cayó en Azua. Es falsa.</p>`, [['Mostrarle la hoja', 'hoja'], ['Solo dejarlo retirarse', 'no']]);
-    seen.add('hoja');
-    await ask(`<h2>${c === 'hoja' ? 'Pierrot lee la hoja' : 'La hoja se queda en tu mano'}</h2><p>${c === 'hoja' ? 'Si Hérard ha muerto, la presidencia está en juego. Pierrot ordena levantar el campo.' : 'Pierrot se retira de todos modos. Pero esto es lo que se cuenta que pasó:'}</p>${fichaHTML('hoja')}`, [['Seguir', 1]]);
-    ['bajas', 'herard', 'juana'].forEach(k => seen.add(k));
+    const c = await ask(`<h2>Pierrot pide tregua</h2>${fichaHTML('tregua')}<p>Tienes en la mano una hoja impresa: dice que Hérard fue herido o muerto en Azua. Es falsa.</p>`, [['Mostrarle la hoja', 'hoja'], ['Solo dejarlo retirarse', 'no']]);
+    await ask(`<h2>${c === 'hoja' ? 'Pierrot lee la hoja' : 'La hoja se queda en tu mano'}</h2><p>${c === 'hoja' ? 'Si es cierto, la presidencia de Haití está en juego. Pierrot ordena levantar el campo.' : 'Pierrot se retira de todos modos. Pero esto es lo que se cuenta que pasó:'}</p>${fichaHTML('hoja')}`, [['Seguir', 1]]);
     const rank = !s.lost ? 'Ni una sola unidad perdida, como en el parte de Imbert.' : s.lost <= 3 ? 'Una defensa firme.' : 'Ganaste, pero a un precio alto.';
-    await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p><p>Unidades dominicanas perdidas: ${s.lost}. Unidades haitianas derrotadas: ${s.killed}.</p>${['bajas', 'herard', 'juana'].map(k => `<div class="ficha">${fichaHTML(k)}</div>`).join('')}`, [['Jugar otra vez', 1]]);
+    await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p><p>Unidades dominicanas perdidas: ${s.lost}. Unidades haitianas derrotadas: ${s.killed}.</p>${despues()}`, [['Jugar otra vez', 1]]);
     start(false);
   }
   async function start(first) {
     s = E.create(); clear(); pos = {}; ghosts = {}; fx = []; queue.length = 0; busy = true; panel('<p>…</p>');
     if (first) await ask(`<h2>Santiago, 30 de marzo de 1844</h2>
-      <p>La República Dominicana tiene un mes de vida. El ejército haitiano del general Jean-Louis Pierrot avanza por el norte para recuperar el territorio. Si Santiago cae, el Cibao queda abierto.</p>
+      <p>Haití ocupó esta parte de la isla durante 22 años. El 27 de febrero, los dominicanos declararon su independencia. Un mes después, el ejército haitiano del general Jean-Louis Pierrot avanza por el norte para imponer otra vez el dominio de Haití.</p>
       <p>Mella está reclutando hombres en San José de las Matas. La defensa queda en manos de José María Imbert. Tú das las órdenes.</p>
       <ul><li>En cada turno, cada unidad puede actuar una vez: moverse, atacar o ambas cosas. No tienes que usarlas todas.</li><li>Resiste hasta las 5:00 p. m. (10 turnos).</li><li>Pierdes si el enemigo entra en Santiago o toma dos fuertes.</li><li>Los cañones hieren a varias unidades si vienen pegadas.</li></ul>
       <p class="src">Prototipo. El mapa es esquemático, el arte es provisional y la historia aún no la ha revisado un historiador.</p>`, [['A las armas', 1]]);

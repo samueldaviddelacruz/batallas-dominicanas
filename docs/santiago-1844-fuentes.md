@@ -4,30 +4,67 @@ Consultado el 25 de diciembre de 2026. **Todas las fuentes leídas son secundari
 El parte de guerra de Imbert solo se leyó a través de citas de prensa. Antes de publicar, un historiador
 debe revisar este archivo y cotejarlo con los documentos originales.
 
-Etiquetas: **Documentado** = lo recogen las fuentes sin contradicción importante entre las leídas (o es lo que
-dice textualmente un documento citado). **En debate** = las fuentes se contradicen o la cifra es de una sola
-parte. **Tradición** = se repite, pero sin fuente comprobada.
+Etiquetas:
+
+- **Documentado**: lo recogen al menos dos fuentes independientes sin contradecirse. Dos Wikipedias cuentan como una.
+- **Una sola fuente**: solo lo encontramos en una, aunque sea seria.
+- **En debate**: las fuentes se contradicen, o la cifra viene solo de uno de los bandos.
+- **Tradición**: se repite, pero la fuente que leímos no dice de dónde sale.
+
+## Fichas del juego
+
+La etiqueta de una ficha es la de su afirmación más débil. `node tests/fichas.js` compara esta tabla con el juego.
+
+| Ficha | Etiqueta | Motivo |
+|---|---|---|
+| `ocupacion` | Documentado | Fechas, abolición, despojo y cierre de la universidad: [DO] y [WO] |
+| `izquierda` | Una sola fuente | El mediodía es de [DL]; el movimiento de Michel, de [WP] |
+| `metralla` | Documentado | Parte de Imbert citado en [EC]; [WP] |
+| `andulleros` | En debate | [EC] describe la carga con lanzas; [WP] no la menciona |
+| `rio` | Una sola fuente | [EC], que cita a Llenas |
+| `derecha` | Documentado | [EC] y [WP] |
+| `fuerza` | En debate | Estimaciones de 8,000 a 15,000 |
+| `tregua` | En debate | La tregua está en [DL] y [LC], pero la duración se contradice |
+| `hoja` | Tradición | [LC] no cita fuente |
+| `bajas` | En debate | Cifras del bando vencedor; [WP] anota un herido |
+| `herard` | Una sola fuente | La rebelión de Pierrot solo está en [LC] |
+| `juana` | Tradición | [AC] no cita fuente |
 
 ## Hechos usados en el juego
 
 | Hecho | Estado | Fuente |
 |---|---|---|
 | Imbert dirigió la defensa; Pierrot mandaba la columna haitiana del norte | Documentado | [WP] [EC] [DL] |
-| Mella estaba reclutando hombres en San José de las Matas | Documentado (una fuente) | [EC] |
-| Fuertes Dios, Patria y Libertad, con fosos y artillería | Documentado | [EC] |
+| Mella estaba reclutando hombres en San José de las Matas | Una sola fuente | [EC] |
+| Fuertes Dios y Libertad, con artillería | Documentado | [EC] [WP] |
+| Fuerte Patria y los fosos | Una sola fuente | [EC] |
 | José María López mandaba la artillería | Documentado | [WP] [EC] [DL] |
 | El cañón de 8 pulgadas estaba en el fuerte Dios | Una sola fuente | [WP] |
-| Batallón La Flor (Ángel Reyes) en el fuerte Dios; tropas de La Vega en Libertad | Una sola fuente para la posición | [WP] |
+| Batallón La Flor (Ángel Reyes) en el fuerte Dios; tropas de La Vega en Libertad | Una sola fuente | [WP] |
 | Valerio y la gente de Sabana Iglesia, junto al cementerio viejo | Documentado | [WP] [EC] |
 | Salcedo cubría la retaguardia en la fortaleza San Luis | Una sola fuente | [WP] |
 | Michel llevó parte del centro a reforzar la izquierda | Una sola fuente | [WP] |
 | El combate empezó hacia el mediodía por la izquierda y duró unas cinco horas | En debate: [ED] dice dos horas | [DL] |
 | Cinco ataques sobre dos flancos | Una sola fuente | [DL] |
 | La metralla destrozó las columnas cerradas, sobre todo por la derecha | Documentado (parte de Imbert, citado) | [EC] [WP] |
-| La caballería haitiana se retiró y no volvió al combate | Documentado (parte de Imbert, citado) | [EC] |
-| Soldados haitianos ahogados en el Yaque crecido | Una sola fuente, que cita a Llenas | [EC] |
+| La caballería haitiana se retiró y no volvió al combate | Una sola fuente (parte de Imbert, citado) | [EC] |
+| Soldados haitianos ahogados en el Yaque crecido | Una sola fuente (cita a Llenas) | [EC] |
 | Pierrot pidió tregua para recoger muertos y heridos | Documentado | [DL] [LC] |
-| Pierrot y sus oficiales se rebelaron contra Hérard, que cayó el 3 de mayo de 1844 | Documentado; los detalles varían ([EC] destaca a Guerrier) | [LC] [EC] |
+| Hérard fue derrocado | Documentado; [EC] destaca a Guerrier | [LC] [EC] |
+| Pierrot se rebeló con sus oficiales y culpó a Hérard de la derrota | Una sola fuente | [LC] |
+
+## Contexto: la ocupación haitiana
+
+| Hecho | Estado | Fuente |
+|---|---|---|
+| Del 9 de febrero de 1822 al 27 de febrero de 1844: 22 años | Documentado | [DO] [WO] |
+| Se abolió la esclavitud | Documentado | [DO] [WO] |
+| Al principio hubo apoyo popular, sobre todo de negros y mulatos | Documentado | [DO] [WOE] |
+| Propietarios y la Iglesia perdieron tierras y bienes | Documentado | [DO] [WO] |
+| La universidad cerró | Documentado | [DO] [WO] |
+| Límites al español, servicio militar e impuestos para pagar la deuda con Francia | Una sola fuente; no se usa en el juego | [WO] [WOE] |
+
+Las fuentes usan "ocupación", "dominación" y "anexión". El juego dice "ocupación".
 
 ## En debate
 
@@ -68,6 +105,9 @@ parte. **Tradición** = se repite, pero sin fuente comprobada.
 - [LC] "La caída de Hérard", Diario Libre, 7-2-2009: https://www.diariolibre.com/opinion/lecturas/la-cada-de-hrard-GBDL187809
 - [ED] Katherine Reyes, El Día, 30-3-2016: https://eldia.com.do/la-batalla-del-30-de-marzo-una-victoria-que-conjuro-la-amenaza-haitiana/
 - [AC] Nestor Piron, Acento, 30-3-2026: https://acento.com.do/actualidad/conocias-esto-sobre-la-batalla-del-30-de-marzo-9650217.html
+- [DO] Emilia Pereyra, Diario Libre, 16-2-2017 (cita a Moya Pons y Rodríguez Demorizi): https://www.diariolibre.com/especiales/la-dominacion-haitiana-sacudio-a-la-poblacion-de-la-epoca-DX6154713
+- [WO] https://es.wikipedia.org/wiki/Ocupaci%C3%B3n_haitiana_de_Santo_Domingo
+- [WOE] https://en.wikipedia.org/wiki/Haitian_occupation_of_Santo_Domingo
 
 ## Por conseguir
 

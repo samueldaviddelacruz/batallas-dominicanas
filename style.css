@@ -32,7 +32,7 @@ dialog ul{padding-left:20px}
 #dlgbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 #dlgbtns button{flex:1 1 auto}
 .tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:4px;color:#fff;margin-bottom:8px}
-.doc{background:#276749}.deb{background:#8a5200}.tra{background:#6b3f7a}
+.doc{background:#276749}.una{background:#35597a}.deb{background:#8a5200}.tra{background:#6b3f7a}
 .src{font-size:13px}.src a{color:var(--blue)}
 .ficha{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 @media(min-width:800px){
