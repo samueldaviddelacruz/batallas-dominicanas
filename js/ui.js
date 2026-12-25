@@ -219,7 +219,7 @@
     await ask(lista(ks), [['Volver a la batalla', 1]]);
     busy = false; panel();
   }
-  const AVISO = '<p class="src ficha">Prototipo sin revisar por un historiador. ¿Viste un error? <a href="https://github.com/samueldaviddelacruz/batallas-dominicanas/issues" target="_blank" rel="noopener">Avísanos</a>.</p>';
+  const AVISO = '<p class="src ficha">Cada ficha indica sus fuentes. Un historiador aún no ha revisado el juego. ¿Viste un error? <a href="https://github.com/samueldaviddelacruz/batallas-dominicanas/issues" target="_blank" rel="noopener">Avísanos</a>.</p>';
   async function archive() {
     if (busy) return;
     busy = true; unread.clear();
@@ -354,7 +354,7 @@
       <p>Haití ocupó esta parte de la isla durante 22 años. El 27 de febrero, los dominicanos declararon su independencia. Un mes después, el ejército haitiano del general Jean-Louis Pierrot avanza por el norte para imponer otra vez el dominio de Haití.</p>
       <p>Mella está reclutando hombres en San José de las Matas. La defensa queda en manos de José María Imbert. Tú das las órdenes.</p>
       <ul><li>En cada turno, cada unidad puede actuar una vez: moverse, atacar o ambas cosas. No tienes que usarlas todas.</li><li>Resiste hasta las 5:00 p. m. (10 turnos).</li><li>Pierdes si el enemigo entra en Santiago o toma dos fuertes.</li><li>Los cañones hieren a varias unidades si vienen pegadas.</li></ul>
-      <p class="src">Prototipo. El mapa es esquemático, el arte es provisional y la historia aún no la ha revisado un historiador.</p>`, [['A las armas', 1]]);
+      <p class="src">Basado en trabajos de historiadores y en prensa; ningún historiador ha revisado aún el juego. Mapa esquemático y arte provisional.</p>`, [['A las armas', 1]]);
     await banner('12:00. Atacan por la izquierda', 1200);
     card('izquierda');
     busy = false; panel();
