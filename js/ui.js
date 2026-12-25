@@ -91,6 +91,7 @@
     const before = {};
     s.units.forEach(u => { before[u.id] = Object.assign({}, u); });
     const ev = fn() || [];
+    let bolted = false;
     // El motor ya aplicó el resultado; aquí se muestra paso a paso.
     const real = s.units.map(u => [u, u.hp]);
     real.forEach(([u]) => { if (before[u.id]) u.hp = before[u.id].hp; });
@@ -115,6 +116,10 @@
         shake = 0; fx = fx.filter(f => f !== puff);
         if (e.side === 'dr' && e.grape && e.splash) card('metralla');
         if (e.charge) card('andulleros');
+      } else if (e.t === 'flee') {
+        if (!bolted) { bolted = true; banner('¡La caballería huye!', 900); card('caballeria'); }
+        await anim(420, k => { pos[e.id] = { x: e.from.x, y: e.from.y + (e.to.y - e.from.y) * k * k }; });
+        delete ghosts[e.id];
       } else if (e.t === 'hit') {
         const u = E.byId(s, e.id) || ghosts[e.id];
         if (u) u.hp = Math.max(0, u.hp - e.n);
@@ -137,7 +142,7 @@
   /* ---------- Fichas y diálogos ---------- */
   function fichaHTML(k) {
     const f = window.FICHAS[k];
-    return `<h3>${f.title}</h3><span class="tag ${f.tag}">${window.TAGS[f.tag]}</span><p>${f.text}</p><p class="src">Fuentes: ${f.src.map(a => `<a href="${a[1]}" target="_blank" rel="noopener">${a[0]}</a>`).join(', ')}</p>`;
+    return `<h3>${f.title}</h3><span class="tag ${f.tag}">${window.TAGS[f.tag]}</span><p>${f.text}</p><p class="src">Fuentes: ${f.src.map(a => a[1] ? `<a href="${a[1]}" target="_blank" rel="noopener">${a[0]}</a>` : a[0]).join(', ')}</p>`;
   }
   function ask(html, btns) {
     return new Promise(res => {
@@ -185,7 +190,7 @@
     gren: 'Infantería de choque. Pega más fuerte.',
     cav: 'Rápida. Pierde fuerza contra las lanzas.',
     and: 'Si avanzan 2 casillas o más antes de atacar, cargan: más daño y sin respuesta.',
-    art: 'Alcance 3. A 2 casillas o menos usa metralla, que también hiere a los enemigos pegados al blanco. No mueve y dispara en el mismo turno.',
+    art: 'Alcance 3. El primer cañonazo espanta a la caballería. A 2 casillas o menos usa metralla, que también hiere a los enemigos pegados al blanco. No mueve y dispara en el mismo turno.',
   };
   function describe(u) {
     const t = E.terr(u.x, u.y);
@@ -257,7 +262,7 @@
     const w = E.nextTurn(s);
     if (s.over) return finish();
     draw();
-    await banner(w ? `Otro ataque por el flanco ${w.side}` : E.clock(s.turn), w ? 1300 : 700);
+    await banner(w ? (w.join ? 'Se juntan y atacan por la derecha' : `Otro ataque por la ${w.side.replace(/o$/, 'a')}`) : E.clock(s.turn), w ? 1300 : 700);
     if (w && w.side === 'derecho') card('derecha');
     const porTurno = { 3: 'ocupacion', 5: 'fuerza', 8: 'rio' }[s.turn];
     if (porTurno) card(porTurno);
@@ -275,10 +280,10 @@
       await ask(`<h2>Santiago ha caído</h2><p>${s.over.why === 'ciudad' ? 'Una unidad haitiana entró en la ciudad.' : 'El ejército haitiano tomó dos fuertes.'} No fue lo que pasó en 1844: la línea aguantó.</p><p><b>Consejo:</b> deja los cañones en los fuertes, espera a que las columnas se acerquen a 2 casillas y guarda la reserva para tapar huecos.</p><h2>Lo que pasó en 1844</h2>${['tregua', 'hoja'].map(k => `<div class="ficha">${fichaHTML(k)}</div>`).join('')}${despues()}`, [['Volver a intentar', 1]]);
       return start(false);
     }
-    const c = await ask(`<h2>Pierrot pide tregua</h2>${fichaHTML('tregua')}<p>Tienes en la mano una hoja impresa: dice que Hérard fue herido o muerto en Azua. Es falsa.</p>`, [['Mostrarle la hoja', 'hoja'], ['Solo dejarlo retirarse', 'no']]);
+    const c = await ask(`<h2>Pierrot pide tregua</h2>${fichaHTML('tregua')}<p>Se cuenta que hubo un engaño. Tienes en la mano una hoja impresa: dice que Hérard fue herido o muerto en Azua. Es falsa.</p>`, [['Mostrarle la hoja', 'hoja'], ['Solo dejarlo retirarse', 'no']]);
     await ask(`<h2>${c === 'hoja' ? 'Pierrot lee la hoja' : 'La hoja se queda en tu mano'}</h2><p>${c === 'hoja' ? 'Si es cierto, la presidencia de Haití está en juego. Pierrot ordena levantar el campo.' : 'Pierrot se retira de todos modos. Pero esto es lo que se cuenta que pasó:'}</p>${fichaHTML('hoja')}`, [['Seguir', 1]]);
     const rank = !s.lost ? 'Ni una sola unidad perdida, como en el parte de Imbert.' : s.lost <= 3 ? 'Una defensa firme.' : 'Ganaste, pero a un precio alto.';
-    await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p><p>Unidades dominicanas perdidas: ${s.lost}. Unidades haitianas derrotadas: ${s.killed}.</p>${despues()}`, [['Jugar otra vez', 1]]);
+    await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p><p>Unidades dominicanas perdidas: ${s.lost}. Unidades haitianas derrotadas: ${s.killed}${s.fled ? `, y ${s.fled} en fuga` : ''}.</p>${despues()}`, [['Jugar otra vez', 1]]);
     start(false);
   }
   async function start(first) {

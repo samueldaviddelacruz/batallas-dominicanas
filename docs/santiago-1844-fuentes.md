@@ -1,12 +1,13 @@
 # Batalla de Santiago, 30 de marzo de 1844: hechos y fuentes
 
-Consultado el 25 de diciembre de 2026. **Todas las fuentes leídas son secundarias** (prensa y Wikipedia).
-El parte de guerra de Imbert solo se leyó a través de citas de prensa. Antes de publicar, un historiador
-debe revisar este archivo y cotejarlo con los documentos originales.
+Actualizado el 25 de diciembre de 2026. La fuente principal es ahora [BE], un artículo académico que cita textualmente
+la parte central del **parte oficial de Imbert** y lo compara con otros testigos. No hemos visto el documento original.
+Un historiador debe revisar este archivo antes de una publicación amplia.
 
 Etiquetas:
 
-- **Documentado**: lo recogen al menos dos fuentes independientes sin contradecirse. Dos Wikipedias cuentan como una.
+- **Documentado**: lo recogen al menos dos fuentes independientes sin contradecirse, o lo dice un documento de la época
+  citado textualmente sobre algo que su autor vio. Las cifras de bajas de un solo bando no cuentan. Dos Wikipedias son una.
 - **Una sola fuente**: solo lo encontramos en una, aunque sea seria.
 - **En debate**: las fuentes se contradicen, o la cifra viene solo de uno de los bandos.
 - **Tradición**: se repite, pero la fuente que leímos no dice de dónde sale.
@@ -18,40 +19,44 @@ La etiqueta de una ficha es la de su afirmación más débil. `node tests/fichas
 | Ficha | Etiqueta | Motivo |
 |---|---|---|
 | `ocupacion` | Documentado | Fechas, abolición, despojo y cierre de la universidad: [DO] y [WO] |
-| `izquierda` | Una sola fuente | El mediodía es de [DL]; el movimiento de Michel, de [WP] |
-| `metralla` | Documentado | Parte de Imbert citado en [EC]; [WP] |
-| `andulleros` | En debate | [EC] describe la carga con lanzas; [WP] no la menciona |
-| `rio` | Una sola fuente | [EC], que cita a Llenas |
-| `derecha` | Documentado | [EC] y [WP] |
-| `fuerza` | En debate | Estimaciones de 8,000 a 15,000 |
-| `tregua` | En debate | La tregua está en [DL] y [LC], pero la duración se contradice |
+| `izquierda` | Documentado | Parte de Imbert en [BE] p. 55; [WP] |
+| `metralla` | Documentado | Parte de Imbert en [BE] p. 56; juicio de Beras, p. 63; [EC] |
+| `andulleros` | En debate | Imbert: lanzas y machetes. Llenas nombra a Valerio. García la ignora. El resto es deducción de Beras, pp. 59-63 |
+| `caballeria` | Documentado | Parte de Imbert en [BE] p. 56; [EC] |
+| `rio` | Una sola fuente | Todo viene de Llenas, citado en [BE] p. 62 y [EC] |
+| `derecha` | Documentado | Parte de Imbert en [BE] p. 56; [WP] |
+| `fuerza` | En debate | Estimaciones de 8,000 a 15,000, [BE] p. 66 |
+| `tregua` | Documentado | Parte de Imbert en [BE] p. 56; [DL] [LC] |
+| `bajas` | En debate | Cifras contradictorias, [BE] pp. 63-65 |
+| `herard` | Documentado | [CA] [LC] [EC] |
 | `hoja` | Tradición | [LC] no cita fuente |
-| `bajas` | En debate | Cifras del bando vencedor; [WP] anota un herido |
-| `herard` | Una sola fuente | La rebelión de Pierrot solo está en [LC] |
 | `juana` | Tradición | [AC] no cita fuente |
 
 ## Hechos usados en el juego
 
 | Hecho | Estado | Fuente |
 |---|---|---|
-| Imbert dirigió la defensa; Pierrot mandaba la columna haitiana del norte | Documentado | [WP] [EC] [DL] |
-| Mella estaba reclutando hombres en San José de las Matas | Una sola fuente | [EC] |
+| Imbert dirigió la defensa; Pierrot mandaba la columna haitiana del norte | Documentado | [BE] [WP] [EC] [DL] |
+| Mella estaba reclutando hombres en San José de las Matas | Documentado | [BE] p. 52; Moreta Castillo, Clío 190 (2015); [EC] |
+| Mella dejó tres clavos de acero para inutilizar los cañones si todo se perdía | Una sola fuente; no se usa aún | [BE] p. 52 |
 | Fuertes Dios y Libertad, con artillería | Documentado | [EC] [WP] |
-| Fuerte Patria y los fosos | Una sola fuente | [EC] |
-| José María López mandaba la artillería | Documentado | [WP] [EC] [DL] |
-| El cañón de 8 pulgadas estaba en el fuerte Dios | Una sola fuente | [WP] |
-| Batallón La Flor (Ángel Reyes) en el fuerte Dios; tropas de La Vega en Libertad | Una sola fuente | [WP] |
-| Valerio y la gente de Sabana Iglesia, junto al cementerio viejo | Documentado | [WP] [EC] |
-| Salcedo cubría la retaguardia en la fortaleza San Luis | Una sola fuente | [WP] |
-| Michel llevó parte del centro a reforzar la izquierda | Una sola fuente | [WP] |
-| El combate empezó hacia el mediodía por la izquierda y duró unas cinco horas | En debate: [ED] dice dos horas | [DL] |
-| Cinco ataques sobre dos flancos | Una sola fuente | [DL] |
-| La metralla destrozó las columnas cerradas, sobre todo por la derecha | Documentado (parte de Imbert, citado) | [EC] [WP] |
-| La caballería haitiana se retiró y no volvió al combate | Una sola fuente (parte de Imbert, citado) | [EC] |
-| Soldados haitianos ahogados en el Yaque crecido | Una sola fuente (cita a Llenas) | [EC] |
-| Pierrot pidió tregua para recoger muertos y heridos | Documentado | [DL] [LC] |
-| Hérard fue derrocado | Documentado; [EC] destaca a Guerrier | [LC] [EC] |
-| Pierrot se rebeló con sus oficiales y culpó a Hérard de la derrota | Una sola fuente | [LC] |
+| Fuerte Patria y los fosos | Documentado | [BE] pp. 52-54; [EC] |
+| Dios al norte, Patria al sur de Dios, Libertad más al sur; el cementerio al oeste de Libertad | Una sola fuente | [BE] p. 54 |
+| José María López mandaba la artillería | Documentado | [BE] [WP] [EC] [DL] |
+| Cañón "de a ocho", el mayor, en Dios; "de a dos" en Libertad | Una sola fuente | [BE] pp. 54 y 61 |
+| Batallón La Flor (Ángel Reyes) en Dios; tropas de La Vega en Libertad | Una sola fuente | [BE] pp. 54-55 |
+| Valerio y la gente de Sabana Iglesia, junto al cementerio viejo | Documentado | [BE] p. 55; [EC] |
+| Salcedo cubría la retaguardia en el fuerte San Luis | Una sola fuente | [BE] p. 55 |
+| Michel llevó la mitad del centro a reforzar la izquierda | Documentado | Parte de Imbert, [BE] p. 55 |
+| Empezó a las doce por la izquierda y siguió hasta las cinco | Documentado. [ED] dice dos horas, sin citar un documento | Parte de Imbert, [BE] pp. 55-56; [DL] |
+| Tres ataques por la izquierda; luego se juntan y atacan varias veces la derecha | Documentado | Parte de Imbert, [BE] p. 56 |
+| Cinco ataques en total | Una sola fuente | [DL] |
+| Dejaron avanzar la columna cerrada y le dispararon metralla | Documentado | Parte de Imbert, [BE] p. 56; [EC] |
+| La caballería huyó al abrir fuego los cañones y no volvió | Documentado | Parte de Imbert, [BE] p. 56; [EC] |
+| Soldados haitianos ahogados en el Yaque crecido | Una sola fuente (Llenas) | [BE] p. 62; [EC] |
+| Los haitianos mandaron un parlamentario al terminar | Documentado | Parte de Imbert, [BE] p. 56; [DL] [LC] |
+| Pierrot desconoció a Hérard, que fue derrocado; lo sustituyó Guerrier | Documentado | [CA] [LC] [EC] |
+| Pierrot y sus oficiales culparon a Hérard de la derrota | Una sola fuente; no se usa | [LC] |
 
 ## Contexto: la ocupación haitiana
 
@@ -68,17 +73,20 @@ Las fuentes usan "ocupación", "dominación" y "anexión". El juego dice "ocupac
 
 ## En debate
 
-- **Fuerza haitiana.** Se suele decir 10,000. [WP] recoge estimaciones de 8,000 (Llenas), 12,000 (Heneken) y
-  15,000, y que solo unos 4,000 llegaron a combatir.
-- **Fuerza dominicana.** No está bien documentada. [WP] da 2,900 infantes, 100 jinetes y 3 cañones, y también
-  cita una carta de López de 1881: los haitianos eran cuatro por cada dominicano.
-- **Bajas.** El parte de Imbert habla de no menos de 600 muertos haitianos y ningún muerto ni herido dominicano.
-  Es el informe del bando vencedor. [WP] anota 1 herido. No encontramos un recuento haitiano.
-- **La carga de los andulleros.** [EC] la describe con lanzas y en el cementerio viejo. [WP] sitúa allí a
-  Valerio, pero no menciona la carga. La imagen popular es con machete.
+- **Fuerza haitiana.** 15,000 (Hérard y versiones haitianas), 12,000 (Heneken), 8,000 (Llenas). Imbert vio dos columnas de
+  cerca de 2,000. [BE] pp. 55, 58 y 66.
+- **Fuerza dominicana.** Sin cifra segura. López calculó cuatro haitianos por dominicano: unos 3,000, o quizá no más
+  de 1,000 si solo contó a los que combatieron. [BE] p. 66. [WP] da 2,900 infantes y 100 jinetes.
+- **Bajas haitianas.** No menos de 600 muertos (Imbert); 715 (cónsul Saint-Denys, 24-5-1844); 200 pérdidas (carta desde Cabo
+  Haitiano, 8-4-1844, en un periódico de Nueva York). [BE] pp. 63-65. No sabemos quién escribió la carta.
+- **Bajas dominicanas.** Ninguna (Imbert); un muerto (Saint-Denys); un herido leve (carta de Puerto Plata, 8-5-1844). Un autor
+  posterior calculó 250 muertos y heridos con entrevistas a ancianos; Rodríguez Demorizi lo rechazó. [BE] pp. 63-66.
+- **La carga de los andulleros.** Beras deduce que fue el primer choque, junto al fuerte Libertad, contra una columna
+  avanzada, y que no decidió la batalla. También discute si eran jinetes, infantes o ambos. [BE] pp. 59-63.
+- **Artillería haitiana.** Según Torrente, citado en [BE] p. 65, las balas que traían no servían para sus cañones.
 - **Persecución.** [EC] dice que Valerio persiguió a Pierrot hasta más allá de la frontera; [DL] cuenta una
   retirada pactada con Imbert. No se usa en el juego.
-- **Felipe Vásquez.** [WP] dice que dejó el mando por salud; [EC], que reorganizó las tropas. No se usa.
+- **Felipe Vásquez.** [BE] p. 52 y [WP] dicen que dejó el mando por salud; [EC], que reorganizó las tropas. No se usa.
 
 ## Tradición o sin fuente comprobada
 
@@ -89,9 +97,10 @@ Las fuentes usan "ocupación", "dominación" y "anexión". El juego dice "ocupac
 
 ## Decisiones de diseño, NO hechos
 
-- El mapa es esquemático. El orden de los fuertes, los caminos y la posición de cada unidad son interpretación.
-- Que cada columna usara un camino concreto es interpretación: [EC] nombra los caminos de Entre los Ríos y de
-  Navarrete; [WP] nombra Paso Real, la Otra Banda, Cuesta Colorada y Gurabito.
+- El mapa es esquemático: el orden de los fuertes, el cementerio y el río siguen a [BE] p. 54, pero no las distancias.
+- Los caminos están simplificados. Según [BE] p. 55, una columna cruzó el Yaque por el Paso Real y la otra llegó por
+  Navarrete y Gurabito.
+- En el juego la caballería huye al primer cañonazo del jugador, aunque ocurra antes del segundo ataque.
 - Composición y horario exacto de las oleadas, fuerza de las unidades y capacidad de moverlas: equilibrio de juego.
 - Los uniformes y colores son arte provisional, sin investigar.
 - "Pelletier" manda una unidad de infantería por conveniencia; su puesto exacto no consta en lo leído.
@@ -101,6 +110,8 @@ Las fuentes usan "ocupación", "dominación" y "anexión". El juego dice "ocupac
 
 - [WP] https://en.wikipedia.org/wiki/Battle_of_Santiago_(1844) (la página pide más citas)
 - [EC] Lenin Ramos, El Caribe, 28-3-2026: https://www.elcaribe.com.do/gente/cultura/zona-retro/santiago-en-armas-la-gesta-que-sostuvo-la-independencia-dominicana/
+- [BE] Francisco Elpidio Beras, "Las Batallas de Marzo". Beras, Clío 118-119 (1962), pp. 35-67. Academia Dominicana de la Historia. PDF.
+- [CA] Cassá, Historia de la República Dominicana (2009), edición popular. PDF.
 - [DL] Emilia Pereyra, Diario Libre, 30-3-2019: https://www.diariolibre.com/actualidad/la-batalla-del-30-de-marzo-triunfo-que-afianzo-la-independencia-LD12448074
 - [LC] "La caída de Hérard", Diario Libre, 7-2-2009: https://www.diariolibre.com/opinion/lecturas/la-cada-de-hrard-GBDL187809
 - [ED] Katherine Reyes, El Día, 30-3-2016: https://eldia.com.do/la-batalla-del-30-de-marzo-una-victoria-que-conjuro-la-amenaza-haitiana/
@@ -111,7 +122,7 @@ Las fuentes usan "ocupación", "dominación" y "anexión". El juego dice "ocupac
 
 ## Por conseguir
 
-1. Texto completo del parte de Imbert.
+1. *Guerra Domínico-Haitiana*, de Emilio Rodríguez Demorizi: trae el parte de Imbert (p. 92) y las cartas de Curiel y López.
 2. Madiou, *Histoire d'Haïti*, sobre la campaña de 1844.
 3. José Gabriel García, Alejandro Llenas y Adriano Miguel Tejada (*El Diario de la Independencia*).
-4. El artículo de la revista *Clío* (1962) que cita Wikipedia.
+4. El reglamento de uniformes del 6 de noviembre de 1845 (posterior a la batalla).

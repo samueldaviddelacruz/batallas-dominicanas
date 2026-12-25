@@ -36,18 +36,20 @@
     art: { name: 'Artillería', atk: 6, move: 1, range: 3 },
   };
   const DR = [
-    ['art', 2, 7, 'Cañón de Libertad'], ['art', 4, 7, 'Cañón de Patria'], ['art', 6, 7, 'López · cañón de 8 pulgadas', 1],
+    ['art', 2, 7, 'Libertad · cañón de a dos', -1], ['art', 4, 7, 'Cañón de Patria'], ['art', 6, 7, 'López · cañón de a ocho', 1],
     ['and', 1, 6, 'Valerio · Sabana Iglesia'], ['inf', 3, 7, 'Tropas de La Vega'],
     ['inf', 7, 7, 'Batallón La Flor'], ['inf', 5, 7, 'Pelletier'],
     ['inf', 4, 8, 'Michel · reserva'], ['inf', 4, 10, 'Salcedo · San Luis'],
   ];
+  // Parte de Imbert: tres ataques por la izquierda; luego se juntan y atacan la derecha.
   const WAVES = {
     1: { side: 'izquierdo', units: [['cav', 3, 1], ['cav', 2, 1], ['inf', 3, 0], ['inf', 2, 0]] },
     3: { side: 'izquierdo', units: [['inf', 3, 1], ['inf', 3, 0], ['gren', 2, 1]] },
-    4: { side: 'derecho', units: [['inf', 7, 1], ['inf', 7, 0], ['gren', 6, 0]] },
-    6: { side: 'izquierdo', units: [['gren', 3, 1], ['inf', 3, 0]] },
-    7: { side: 'derecho', units: [['gren', 7, 1], ['gren', 6, 1], ['inf', 7, 0], ['inf', 6, 0]] },
+    4: { side: 'izquierdo', units: [['gren', 3, 1], ['inf', 3, 0], ['inf', 2, 1]] },
+    6: { side: 'derecho', join: true, units: [['inf', 7, 1], ['inf', 7, 0], ['gren', 6, 0]] },
+    7: { side: 'derecho', units: [['gren', 7, 1], ['gren', 6, 1], ['inf', 7, 0], ['inf', 6, 0], ['inf', 8, 0], ['gren', 8, 1]] },
   };
+  const LAST_WAVE = Math.max(...Object.keys(WAVES).map(Number));
   const key = (x, y) => x + ',' + y;
   const terr = (x, y) => TERRAIN[MAP[y][x]];
   const unitAt = (s, x, y) => s.units.find(u => u.x === x && u.y === y);
@@ -67,13 +69,14 @@
     s.units.push({ id: s.nextId++, side, type, x, y, hp: 10, done: false, name: name || TYPES[type].name, bonus: bonus || 0 });
   }
   function create() {
-    const s = { turn: 1, units: [], nextId: 1, over: null, lost: 0, killed: 0 };
+    const s = { turn: 1, units: [], nextId: 1, over: null, lost: 0, killed: 0, fled: 0, guns: false };
     DR.forEach(d => add(s, 'dr', ...d));
     spawn(s);
     return s;
   }
   function spawn(s) {
     const w = WAVES[s.turn];
+    if (w && w.join) s.units.forEach(u => { if (u.side === 'ht' && u.x <= 4) u.joining = true; });
     if (w) w.units.forEach(u => add(s, 'ht', ...u));
     return w || null;
   }
@@ -151,6 +154,15 @@
       hurt(s, d, f.dmg, ev);
       f.splash.forEach(p => { const o = byId(s, p.id); if (o) hurt(s, o, p.dmg, ev); });
       if (f.counter) hurt(s, u, f.counter, ev);
+      // Al abrir fuego los cañones, la caballería haitiana huye y no vuelve.
+      if (u.type === 'art' && !s.guns) {
+        s.guns = true;
+        s.units.filter(o => o.type === 'cav' && o.side === 'ht').forEach(o => {
+          ev.push({ t: 'flee', id: o.id, from: { x: o.x, y: o.y }, to: { x: o.x, y: -1 } });
+          s.units = s.units.filter(k => k !== o);
+          s.fled++;
+        });
+      }
     }
     u.done = true;
     check(s);
@@ -161,7 +173,7 @@
     const ht = s.units.filter(u => u.side === 'ht');
     if (ht.some(u => MAP[u.y][u.x] === 'C')) s.over = { win: false, why: 'ciudad' };
     else if (ht.filter(u => MAP[u.y][u.x] === 'F').length >= 2) s.over = { win: false, why: 'fuertes' };
-    else if (!ht.length && s.turn >= 7) s.over = { win: true, why: 'rechazo' };
+    else if (!ht.length && s.turn >= LAST_WAVE) s.over = { win: true, why: 'rechazo' };
   }
   function goalMap(s, u) {
     const d = {}, q = [];
@@ -184,6 +196,13 @@
     const u = s.units.filter(o => o.side === 'ht' && !o.done).sort((a, b) => b.y - a.y || a.id - b.id)[0];
     if (!u) return null;
     const tiles = reachable(s, u);
+    if (u.joining) {
+      if (u.x >= 5) u.joining = false;
+      else {
+        const d = t => Math.abs(t.x - 6) + Math.max(0, t.y - 4);
+        return act(s, u.id, tiles.slice().sort((a, b) => d(a) - d(b) || a.cost - b.cost)[0]);
+      }
+    }
     const city = tiles.find(t => MAP[t.y][t.x] === 'C');
     if (city) return act(s, u.id, city);
     let best = null;

@@ -8,7 +8,7 @@ const rows = Object.fromEntries([...doc.matchAll(/^\| `(\w+)` \| ([^|]+) \|/gm)]
 assert.deepEqual(Object.keys(rows).sort(), Object.keys(w.FICHAS).sort(), 'faltan o sobran fichas en la tabla');
 for (const [k, f] of Object.entries(w.FICHAS)) {
   assert.equal(w.TAGS[f.tag], rows[k], `etiqueta distinta: ${k}`);
-  assert(f.src.length && f.src.every(a => a && doc.includes(a[1])), `fuente que no está en el archivo: ${k}`);
+  assert(f.src.length && f.src.every(a => a && doc.includes(a[1] || a[0].replace(/, pp?\. .*/, ''))), `fuente que no está en el archivo: ${k}`);
   assert(ui.includes(`'${k}'`), `ficha que nunca aparece: ${k}`);
 }
 console.log(Object.keys(rows).length, 'fichas coinciden con las fuentes');

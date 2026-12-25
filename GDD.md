@@ -50,7 +50,7 @@ A turn-based tactics game about Dominican historical battles, where players lear
 
 | Badge | Meaning |
 |---|---|
-| Documentado | At least two independent sources agree. Wikipedia in two languages counts as one |
+| Documentado | At least two independent sources agree, or a document from the time, quoted word for word, reports what its author saw. One side's casualty figures do not count. Wikipedia in two languages counts as one |
 | Una sola fuente | Found in only one source, even a good one |
 | En debate | Sources conflict, or a figure comes only from one side |
 | Tradición | Often repeated, but the source we read does not say where it comes from |
@@ -93,15 +93,15 @@ strike back, except against a charge; artillery never strikes back. Dominican un
 The two-fort loss is checked after every action, not only at the end of a turn. Cavalry's weakness applies when it attacks andulleros.
 The damage formula is `hit()` in `js/engine.js`.
 
-**Opponent AI.** Enters the city if it can; otherwise makes the best attack in reach; otherwise advances on the city.
+**Opponent AI.** Cavalry leaves the map at the first Dominican cannon shot. From turn 6, units on the left march to the right before attacking again. Enters the city if it can; otherwise makes the best attack in reach; otherwise advances on the city.
 
 ## 6. Battle 1: Santiago, March 30, 1844 (built)
 
 - **Length:** 10 turns of 30 minutes, noon to 5:00 p.m.
 - **Win:** hold until 5:00 p.m., or defeat every unit after the last wave arrives.
 - **Lose:** a Haitian unit enters the city, or they hold two forts at once.
-- **Waves:** turns 1, 3 and 6 on the left; turns 4 and 7 on the right.
-- **What it teaches:** why closed columns failed against grapeshot, and how the two flanks were held.
+- **Waves (following Imbert's report):** turns 1, 3 and 4 on the left. On turn 6 the survivors there break off to join a new attack on the right; the main assault on the right comes on turn 7.
+- **What it teaches:** why closed columns failed against grapeshot, and how the defense held first the left, then the right.
 - **Ending:** Pierrot asks for a truce, and the player chooses whether to show him the forged leaflet. The choice is flavor: both options lead to the same retreat.
 - **Facts, conflicts and invented parts:** `docs/santiago-1844-fuentes.md`
 
@@ -109,18 +109,18 @@ The damage formula is `hit()` in `js/engine.js`.
 
 | Fact | In the game | Notes |
 |---|---|---|
-| Grapeshot against closed columns | Mechanic | Decides the battle: without it, careful bots fall from 84.5% to 26% wins |
-| Attacks on two flanks, about five hours | Mechanic | Waves and clock; the duration is disputed |
-| Andulleros' charge | Mechanic, weak | Without it bots win as often or more (92% careful); they may use it badly. Watch how people use it |
-| Drownings in the Yaque | Card only | Opponents avoid the river: none stopped there in 400 bot games |
-| Cavalry withdrew and did not return | Not represented | Undecided; see open questions |
-| Artillery hit hardest on the right | Card only | In bot games the right-hand gun does no more than the others |
+| Grapeshot against closed columns | Mechanic | Decides the battle: without it, careful bots fall from 88.5% to 20% wins |
+| Three attacks on the left, then all on the right, noon to five | Mechanic | Waves and clock, from Imbert's report |
+| Andulleros' charge | Mechanic | Helps without deciding: careful bots fall to 67% wins without it. Beras (1962) reads the real charge the same way |
+| Drownings in the Yaque | Card only | Opponents avoid the river |
+| Cavalry fled when the guns opened fire | Mechanic | The player's first cannon shot drives off all remaining cavalry |
+| Biggest gun at fort Dios, smallest at Libertad | Mechanic | +1 and -1 attack |
 
 **Difficulty target (proposed):** about half of first-time players win on the first try, most by the third.
 
-**Balance (`node tests/sim.js`):** careful bot 84.5% wins, reckless 70%, doing nothing always loses. The test fails outside 70-95%
+**Balance (`node tests/sim.js`):** careful bot 88.5% wins, reckless 73%, doing nothing always loses. The test fails outside 70-95%
 and 50-85%. Both bots only act when they can attack; they never plug gaps or retreat, and never won with fewer than 4 units lost.
-No bot game in the current rules ended by losing two forts. These numbers catch big changes; they do not show how people do.
+Losing two forts ended only 3 of 400 bot games. These numbers catch big changes; they do not show how people do.
 
 ## 7. Art and sound
 
@@ -139,6 +139,7 @@ Art is one of the project's biggest challenges, so:
 
 | Date | Who | Finding | Change |
 |---|---|---|---|
+| 2026-12-25 | (sources) | Imbert's report contradicted our attack order, cavalry and cannon name | Battle reworked to follow it; difficulty kept close to the version the creator liked |
 | 2026-12-25 | Creator | Fun, difficulty feels right, won. Unclear at first how unit turns worked | Intro rule, arrows on units that can act, count on the end-turn button |
 
 **Next: 5 friends who have not seen it.** Do not explain the rules.
@@ -154,20 +155,20 @@ Art is one of the project's biggest challenges, so:
 ## 9. Roadmap (proposed, not committed)
 
 1. Friends' playtest, then fix what confuses people.
-2. **El Memiso, research:** the boulder story is not yet sourced. Decide whether it plays as defense or ambush.
+2. **El Memiso, research:** García and the French consul both mention stones (Beras 1962, p. 49; the consul as hearsay). Terrain and troops still need sources. Decide whether it plays as defense or ambush.
 3. **Move battles into data files.** Santiago is hard-coded today. A battle file needs: map and terrain, sides, units, waves, win and
    lose rules, opponent's goal (now always the city), clock, cards and their triggers, intro and ending. Santiago must play the same after.
 4. **El Memiso, build:** needs height, which the rules do not have yet, and boulders.
-5. Later candidates: Beler, Las Carreras, Santomé, then the Restoration War against Spain.
+5. Later candidates: Tortuguero (naval; we have Cambiaso's ship's log), Beler, Las Carreras, Santomé, then the Restoration War against Spain.
 
 Each new battle needs a fact file before any map or card, and one mechanic of its own.
 
 ## 10. Open questions
 
 - Final title.
-- Should the cavalry's withdrawal and the river be playable, or stay as cards?
+- Should the river be playable, or stay as a card?
 - Should players see enemy range and the next wave in advance?
-- Should weakened Haitian units retreat? Today the truce often comes with one or two units left.
+- Should weakened Haitian units retreat? Today the truce usually comes with two to five units left.
 - Free, funded or paid?
 - Do battles link into a campaign with units or story carried over?
 - Which historian can review it?
