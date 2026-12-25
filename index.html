@@ -17,6 +17,11 @@
   <div id="wrap"><canvas id="board" aria-label="Mapa de la batalla. El oeste está arriba."></canvas><div id="banner" role="status"></div></div>
   <section id="panel">
     <div id="info" aria-live="polite"></div>
+    <div id="ficha" aria-live="polite">
+      <button id="leer" disabled></button>
+      <div id="completa"></div>
+      <div id="paso"><button id="antes">Anterior</button><span id="cual"></span><button id="luego">Siguiente</button></div>
+    </div>
     <div id="actions">
       <button id="attack" class="main">Atacar</button>
       <button id="wait">Mover aquí</button>

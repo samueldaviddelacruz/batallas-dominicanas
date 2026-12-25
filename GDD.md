@@ -33,6 +33,8 @@ A turn-based tactics game about Dominican historical battles, where players lear
 | No randomness in combat | The forecast is exact, so losses come from choices, not dice | The same moves always give the same battle, which limits replay |
 | Santiago as the first battle | Natural defense map with distinct units and two flanks | Defense only; says nothing yet about attacking |
 | Hosted on GitHub Pages from `main` | Free, updates on push: https://samueldaviddelacruz.github.io/batallas-dominicanas/ | Repo must be public; every push goes live |
+| History cards never interrupt the battle | The creator found popups broke the flow | Cards are easier to ignore; the playtest must check whether people read them |
+| A selected unit shows its move and attack range; cannons also show grapeshot range | Players could not tell how far a cannon fires | Busier map while a unit is selected |
 | Upcoming waves and enemy range are hidden | Not a deliberate choice yet; see open questions | Players can be surprised |
 
 **What would reopen the genre choice:** if most playtesters quit before turn 5, or would not play a second battle.
@@ -66,7 +68,7 @@ fact file and badge change in the same commit. If a claim loses its only source,
 1. Read the map and the incoming attack.
 2. Act with any units you choose: each may move, attack, or both, once per turn. Using them all is optional.
 3. End the turn; the opponent moves and attacks.
-4. A first-time event opens a short history card.
+4. A first-time event adds a short history card without stopping play: in the side panel on wide screens, behind a tappable strip on phones. Cards left unread on a phone appear on the final screen.
 5. Win or lose, see what really happened. Winners also make a closing choice.
 
 ## 5. Rules
@@ -139,13 +141,17 @@ Art is one of the project's biggest challenges, so:
 
 | Date | Who | Finding | Change |
 |---|---|---|---|
+| 2026-12-25 | Creator | Reworked battle: cavalry flight and the shift to the right were clear; won with one unit left | None; watch whether others find the end too tight |
+| 2026-12-25 | Creator | Card popups interrupt the flow | Side panel and phone strip |
+| 2026-12-25 | Creator | Card strip went blank after resizing the window | Strip always keeps the latest card |
+| 2026-12-25 | Creator | No way to see how far a unit can attack | Range shown on the map |
 | 2026-12-25 | (sources) | Imbert's report contradicted our attack order, cavalry and cannon name | Battle reworked to follow it; difficulty kept close to the version the creator liked |
 | 2026-12-25 | Creator | Fun, difficulty feels right, won. Unclear at first how unit turns worked | Intro rule, arrows on units that can act, count on the end-turn button |
 
 **Next: 5 friends who have not seen it.** Do not explain the rules.
 
 - **Before:** What do you know about the battle of March 30?
-- **Right after:** Where did you get stuck? Did the cards add or interrupt? Would you play another one?
+- **Right after:** Where did you get stuck? Did you open any history cards during the battle, and why or why not? Would you play another one?
 - **Next day:** Why did the Haitian attack fail? What else do you remember, and did you know it before?
 - **Write down:** phone, minutes played, won or lost, turn reached, tries.
 
@@ -181,4 +187,4 @@ Each new battle needs a fact file before any map or card, and one mechanic of it
 | Art cost | Reuse tiles and units across battles; price one finished sample first |
 | Players have fun but learn nothing | Playtest bar in section 8 |
 | Too many battles too soon | One battle at a time, each playtested |
-| Cards feel like homework | Keep them short, tied to events, and test it |
+| Cards feel like homework, or nobody opens them | Keep them short, tied to events, never blocking; ask playtesters whether they read them |
