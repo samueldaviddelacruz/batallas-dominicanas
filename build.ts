@@ -1,7 +1,7 @@
 // bun run build : genera los archivos de js/ que salen de src/. No los edites a mano.
 export const SALIDAS = {
-  'js/engine.js': 'src/navegador.ts',
-  'js/datos.js': 'src/navegador-datos.ts',
+  'js/juego.js': 'src/ui.ts',
+  'js/sprites.js': 'src/navegador-sprites.ts',
 } as const;
 
 export async function construir(salida: keyof typeof SALIDAS): Promise<string> {

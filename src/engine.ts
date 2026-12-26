@@ -1,4 +1,4 @@
-/* Reglas del juego. Sin DOM: lo usan el navegador (src/navegador.ts) y las pruebas.
+/* Reglas del juego. Sin DOM: las usan la interfaz (src/ui.ts) y las pruebas.
    Los tipos describen solo situaciones posibles: una que no debe existir no compila. */
 export type Side = 'dr' | 'ht';
 export type UnitType = 'inf' | 'gren' | 'cav' | 'and' | 'art';
@@ -129,7 +129,7 @@ const GRID: readonly (readonly Tile[])[] = MAP.map((row, y) => {
   return tiles;
 });
 if (GRID.length !== H) throw new Error(`el mapa debe tener ${H} filas`);
-function tile(x: number, y: number): Tile {
+export function tile(x: number, y: number): Tile {
   const c = GRID[y]?.[x];
   if (!c) throw new Error(`casilla fuera del mapa: ${x},${y}`);
   return c;

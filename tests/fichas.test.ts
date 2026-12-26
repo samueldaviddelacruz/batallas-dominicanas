@@ -4,7 +4,7 @@ import { expect, test } from 'bun:test';
 import { ESCENAS, FICHAS, FRASES, TAGS, type Ficha } from '../src/datos';
 
 const leer = (f: string) => Bun.file(`${import.meta.dir}/../${f}`).text();
-const doc = await leer('docs/santiago-1844-fuentes.md'), ui = await leer('js/ui.js');
+const doc = await leer('docs/santiago-1844-fuentes.md'), ui = await leer('src/ui.ts');
 const fichas: [string, Ficha][] = Object.entries(FICHAS);
 
 test('cada ficha coincide con la tabla de fuentes', () => {
@@ -23,16 +23,16 @@ test('líneas cortas y sin comillas de cita', () => {
     expect(t.length > 0 && t.length <= 140 && !/[«»]/.test(t), `línea inválida en ${k}: ${t}`).toBe(true);
 });
 
-// js/ui.js todavía es JavaScript: sus nombres se comparan aquí, en los dos sentidos.
-test('la interfaz usa todo lo que existe, y nada que no exista', () => {
+// Que un nombre exista lo garantizan los tipos; que todo lo escrito llegue a usarse, esta prueba.
+test('la interfaz usa todo lo que existe', () => {
   for (const [k] of fichas) expect(ui.includes(`'${k}'`), `ficha que nunca aparece: ${k}`).toBe(true);
   for (const k of Object.keys(FRASES)) expect(ui.includes(`dice('${k}'`), `frase que nunca aparece: ${k}`).toBe(true);
   const ramales = new Set<string>(Object.values(ESCENAS).flat().flatMap(l => (l[3] ?? []).map(o => o[1])));
   for (const k of Object.keys(ESCENAS)) expect(ramales.has(k) || ui.includes(`escena('${k}'`), `escena que nunca aparece: ${k}`).toBe(true);
-  const llamadas = { card: FICHAS, dice: FRASES, escena: ESCENAS };
-  for (const [fn, lista] of Object.entries(llamadas)) {
-    const usados = [...ui.matchAll(new RegExp(`\\b${fn}\\('(\\w+)'`, 'g'))].map(m => m[1] ?? '');
-    expect(usados.length).toBeGreaterThan(0);
-    for (const k of usados) expect(k in lista, `la interfaz pide algo que no existe: ${fn}('${k}')`).toBe(true);
-  }
+});
+
+test('index.html tiene todos los elementos que usa la interfaz', async () => {
+  const html = await leer('index.html'), ids = ui.slice(ui.indexOf('const IDS'), ui.indexOf('} as const')).match(/\w+(?=: HTML)/g) ?? [];
+  expect(ids.length).toBeGreaterThan(20);
+  for (const id of ids) expect(html.includes(`id="${id}"`), `falta #${id}`).toBe(true);
 });
