@@ -35,7 +35,7 @@ A turn-based tactics game about Dominican historical battles, where players lear
 | Hosted on GitHub Pages from `main` | Free, updates on push: https://samueldaviddelacruz.github.io/batallas-dominicanas/ | Repo must be public; every push goes live |
 | History cards never interrupt the battle | The creator found popups broke the flow | Cards are easier to ignore; the playtest must check whether people read them |
 | A selected unit shows its move and attack range; cannons also show grapeshot range | Players could not tell how far a cannon fires | Busier map while a unit is selected |
-| History answers a question the player already has: a button on some units ("¿Por qué metralla?"), and "Tu batalla y la real" on the final screen | Curiosity at the moment of play should teach better than text nobody asked for (idea to test) | More text to source and maintain; a longer final screen |
+| History answers a question the player already has: a button on some units ("¿Por qué metralla?"), and "Tu batalla y la real" on the final screen | Curiosity at the moment of play should teach better than text nobody asked for (idea to test) | More text to source and maintain; a longer final screen, so its cards start closed |
 | The turn panel always shows how to lose and how many forts have fallen | After several games, the creator still had to ask what makes you lose | Less room in the panel on small phones |
 | The story is told on the battle map, through Toño, an invented gunner's helper: short scenes at natural breaks, and one-line bubbles that never stop play. Modeled on Final Fantasy Tactics | Players may care more about a person than about facts; replaces most of the intro text (idea to test) | A second voice next to the cards; lines to write for every battle |
 | Upcoming waves and enemy range are hidden | Not a deliberate choice yet; see open questions | Players can be surprised |
@@ -73,7 +73,7 @@ fact file and badge change in the same commit. If a claim loses its only source,
 1. Watch the opening scene (or skip it), then read the map and the incoming attack.
 2. Act with any units you choose: each may move, attack, or both, once per turn. Using them all is optional.
 3. End the turn; the opponent moves and attacks.
-4. A first-time event adds a short history card without stopping play: in the side panel on wide screens, behind a tappable strip on phones. Cards left unread on a phone appear on the final screen.
+4. A first-time event adds a short history card without stopping play: in the side panel on wide screens, behind a tappable strip on phones. Cards left unread on a phone appear on the final screen, where every card is a title that opens on tap.
 5. Some units offer an optional history question when selected. Its answer carries the badge of the matching card.
 6. Win or lose, compare your battle with the real one and see what really happened. Winners also make a closing choice.
 

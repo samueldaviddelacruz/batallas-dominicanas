@@ -24,6 +24,7 @@ canvas{display:block;touch-action:manipulation;cursor:pointer}
 #actions button{flex:1 1 auto}
 [hidden]{display:none!important}
 dialog{border:0;border-radius:8px;background:var(--paper);color:var(--ink);padding:18px;width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto}
+dialog:focus{outline:none}
 dialog::backdrop{background:rgba(12,22,18,.72)}
 dialog h2{font:700 22px/1.2 Rockwell,"Roboto Slab",Georgia,serif;margin:0 0 8px}
 dialog h3{margin:0 0 4px;font-size:17px}
@@ -70,6 +71,14 @@ dialog ul{padding-left:20px}
 .real h3{margin:0 0 4px}
 .real p{display:grid;grid-template-columns:44px 1fr;gap:8px;margin:0 0 4px}
 .real .tag{font-style:normal;white-space:nowrap}
+.plegada{border-top:1px solid #d8cdb2}
+.plegada summary{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 0;cursor:pointer;font-weight:600;line-height:1.25;list-style:none}
+.plegada summary::-webkit-details-marker{display:none}
+.plegada summary span:first-child{flex:1}
+.plegada summary .tag{flex:none;margin:0}
+.plegada summary::after{content:"+";flex:none;width:16px;text-align:center;font-size:22px;color:var(--red)}
+.plegada[open] summary::after{content:"−"}
+.plegada summary:focus-visible{outline:3px solid #f0b429}
 .peligro{color:var(--red);font-weight:700}
 main{position:relative}
 #escena{position:absolute;left:0;right:0;bottom:0;z-index:2;background:var(--paper);border-top:3px solid var(--blue);padding:12px 12px calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:56px 1fr;grid-template-rows:1fr auto;gap:10px 12px;cursor:pointer}

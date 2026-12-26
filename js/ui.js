@@ -285,9 +285,11 @@
   }
 
   /* ---------- Fichas y diálogos ---------- */
-  function fichaHTML(k) {
+  const etiqueta = f => `<span class="tag ${f.tag}">${window.TAGS[f.tag]}</span>`;
+  const fichaHTML = k => `<h3>${window.FICHAS[k].title}</h3>${etiqueta(window.FICHAS[k])}${cuerpo(k)}`;
+  function cuerpo(k) {
     const f = window.FICHAS[k];
-    return `<h3>${f.title}</h3><span class="tag ${f.tag}">${window.TAGS[f.tag]}</span><p>${f.text}</p><p class="src">Fuentes: ${f.src.map(a => a[1] ? `<a href="${a[1]}" target="_blank" rel="noopener">${a[0]}</a>` : a[0]).join(', ')}</p>`;
+    return `<p>${f.text}</p><p class="src">Fuentes: ${f.src.map(a => a[1] ? `<a href="${a[1]}" target="_blank" rel="noopener">${a[0]}</a>` : a[0]).join(', ')}</p>`;
   }
   function ask(html, btns) {
     return new Promise(res => {
@@ -299,7 +301,9 @@
         b.onclick = () => done(v); $('dlgbtns').append(b);
       });
       d.oncancel = e => { e.preventDefault(); done(last); };
-      d.showModal(); d.scrollTop = 0;
+      d.showModal();
+      if (d.querySelector('summary')) d.focus(); // que el primer título no parezca elegido
+      d.scrollTop = 0;
     });
   }
   // La historia no detiene la batalla: en pantallas anchas se lee al lado; en el móvil, al tocar el aviso.
@@ -322,6 +326,8 @@
     $('leer').disabled = busy || !last;
   }
   const lista = ks => ks.map(k => `<div class="ficha">${fichaHTML(k)}</div>`).join('');
+  // En la pantalla final solo se ven los títulos: se abre la ficha que interese.
+  const titulos = ks => ks.map(k => `<details class="plegada"><summary><span>${window.FICHAS[k].title}</span>${etiqueta(window.FICHAS[k])}</summary>${cuerpo(k)}</details>`).join('');
   async function read() {
     if (busy || shown < 0) return;
     const ks = unread.size ? [...unread].reverse() : [[...seen][shown]];
@@ -474,8 +480,8 @@
 
   /* ---------- Inicio y final ---------- */
   // Quien pierde también ve lo que pasó.
-  const despues = () => lista(['bajas', 'herard', 'juana']);
-  const pendientes = () => { const ks = [...unread]; unread.clear(); return ks.length ? `<h2 class="ficha">Lo que no leíste durante la batalla</h2>${lista(ks)}` : ''; };
+  const despues = () => `<h2 class="ficha">Lo que pasó en 1844</h2><p class="src">Toca un título para leer más.</p>${titulos(['tregua', 'hoja', 'bajas', 'herard', 'juana'])}`;
+  const pendientes = () => { const ks = [...unread]; unread.clear(); return ks.length ? `<h2 class="ficha">Lo que no leíste durante la batalla</h2>${titulos(ks)}` : ''; };
   function comparar() {
     const n = (c, uno, varios) => c === 1 ? `1 ${uno}` : `${c} ${varios}`;
     const tuya = {
@@ -494,7 +500,7 @@
     ['tregua', 'hoja', 'bajas', 'herard', 'juana'].forEach(k => seen.add(k));
     busy = true; clear(); panel('<p>La batalla terminó.</p>');
     if (!s.over.win) {
-      await ask(`<h2>Santiago ha caído</h2><p>${s.over.why === 'ciudad' ? 'Una unidad haitiana entró en la ciudad.' : 'El ejército haitiano tomó dos fuertes.'} No fue lo que pasó en 1844: la línea aguantó.</p><p><b>Consejo:</b> deja los cañones en los fuertes, espera a que las columnas se acerquen a 2 casillas y guarda la reserva para tapar huecos.</p>${comparar()}<h2 class="ficha">Lo que pasó en 1844</h2>${lista(['tregua', 'hoja'])}${despues()}${pendientes()}`, [['Volver a intentar', 1]]);
+      await ask(`<h2>Santiago ha caído</h2><p>${s.over.why === 'ciudad' ? 'Una unidad haitiana entró en la ciudad.' : 'El ejército haitiano tomó dos fuertes.'} No fue lo que pasó en 1844: la línea aguantó.</p><p><b>Consejo:</b> deja los cañones en los fuertes, espera a que las columnas se acerquen a 2 casillas y guarda la reserva para tapar huecos.</p>${comparar()}${despues()}${pendientes()}`, [['Volver a intentar', 1]]);
       return start(false);
     }
     if (s.over.why === 'tiempo') $('clock').textContent = '5:00 p. m.';
@@ -502,7 +508,7 @@
     s.units = s.units.filter(u => u.side === 'dr'); draw();
     const nota = c === 'hoja' ? '<p>Mostraste la hoja falsa. Es lo que se cuenta que hicieron en 1844.</p>' : c === 'sinhoja' ? '<p>No mostraste la hoja falsa. Se cuenta que en 1844 sí lo hicieron.</p>' : '';
     const rank = !s.lost ? 'Ni una sola unidad perdida, como en el parte de Imbert.' : s.lost <= 3 ? 'Una defensa firme.' : 'Ganaste, pero a un precio alto.';
-    await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p>${nota}${comparar()}<h2 class="ficha">Lo que pasó en 1844</h2>${lista(['tregua', 'hoja'])}${despues()}${pendientes()}`, [['Jugar otra vez', 1]]);
+    await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p>${nota}${comparar()}${despues()}${pendientes()}`, [['Jugar otra vez', 1]]);
     start(false);
   }
   async function start(first) {
