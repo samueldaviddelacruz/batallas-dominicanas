@@ -102,7 +102,8 @@ Las fuentes usan "ocupación", "dominación" y "anexión". El juego dice "ocupac
   Navarrete y Gurabito.
 - En el juego la caballería huye al primer cañonazo del jugador, aunque ocurra antes del segundo ataque.
 - Composición y horario exacto de las oleadas, fuerza de las unidades y capacidad de moverlas: equilibrio de juego.
-- Los uniformes y colores son arte provisional, sin investigar.
+- Los uniformes y colores son arte provisional. No encontramos ninguna descripción de cómo vestían los andulleros ese día; lo que
+  sí hallamos (guardias sin uniforme en 1846; hombres descalzos, en camisa y pantalón corto en 1871) está en `docs/arte-andullero.md`.
 - "Pelletier" manda una unidad de infantería por conveniencia; su puesto exacto no consta en lo leído.
 - Los diálogos son inventados, salvo que se indique que son cita.
 - **Toño, el ayudante de artillero, no existió.** Es el narrador del juego. Lo que dicen Imbert y López en las escenas es recreado:

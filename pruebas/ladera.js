@@ -1,0 +1,402 @@
+/* Prueba visual, aparte del juego: el mismo terreno con altura en dos vistas. Mapa y reglas son inventados. */
+(function () {
+  'use strict';
+  const ALT = ['33332211', '33322110', '33221100', '33311000', '33110000', '22100001', '21100012', '11000122', '00000122'].map(r => [...r].map(Number));
+  const SUELO = ['.w....w.', 'w......r', '......r.', '.w...rr.', '....rr..', '.w.rr..w', '...r..w.', '..rr....', 'rrr....w'];
+  const W = 8, H = 9, MAXH = 3, MOVER = 4, ALCANCE = 2;
+  const $ = id => document.getElementById(id), cv = $('board'), g = cv.getContext('2d');
+  const units = [
+    { type: 'inf', side: 'dr', x: 2, y: 2, name: 'Tiradores' }, { type: 'and', side: 'dr', x: 1, y: 6, name: 'Andulleros' },
+    { type: 'art', side: 'dr', x: 3, y: 1, name: 'Cañón' },
+    { type: 'inf', side: 'ht', x: 4, y: 4, name: 'Infantería haitiana' }, { type: 'gren', side: 'ht', x: 5, y: 3, name: 'Granaderos haitianos' },
+    { type: 'inf', side: 'ht', x: 5, y: 6, name: 'Infantería haitiana' },
+  ];
+  let vista = 'diagonal', numeros = false, sel = null, reach = new Map(), tw, th, lift, ox, oy;
+  const alt = (x, y) => ALT[y] && ALT[y][x] !== undefined ? ALT[y][x] : -1;
+  const at = (x, y) => units.find(u => u.x === x && u.y === y);
+  const casillas = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) casillas.push({ x, y });
+  const orden = () => vista === 'frente' ? casillas : [...casillas].sort((a, b) => a.x + a.y - b.x - b.y || a.x - b.x);
+
+  /* ---------- Proyección ---------- */
+  /* Cámara: z = 1 muestra todo el mapa; cx, cy = punto del mapa (0 a 1) que queda en el centro. */
+  const CERCA = 76, MAXIMO = 150, AIRE = 28; // ancho de casilla al abrir en un móvil, ancho máximo y margen al arrastrar
+  let z = 1, cx = 0.5, cy = 0.5, vw = 0, vh = 0, mw = 0, mh = 0, justo = 1;
+  function camara() {
+    const f = vista === 'frente';
+    justo = f ? Math.min(vw / W, vh / (H + MAXH * 0.42 + 0.6)) : Math.min(vw / ((W + H) / 2), vh / ((W + H) / 4 + 2));
+    z = Math.max(1, Math.min(z, Math.max(1, MAXIMO / justo)));
+    tw = justo * z; th = f ? tw : tw / 2; lift = f ? tw * 0.42 : th * 0.75;
+    const alto = MAXH * lift + (f ? th * 0.25 : th); // espacio sobre la primera fila
+    mw = f ? tw * W : (W + H) * tw / 2; mh = f ? th * H + alto + th * 0.35 : (W + H) * th / 2 + alto + th * 0.5;
+    const lim = (c, m, v) => { const a = (v / 2 - AIRE) / m; return m <= v ? 0.5 : Math.max(a, Math.min(1 - a, c)); };
+    cx = lim(cx, mw, vw); cy = lim(cy, mh, vh);
+    ox = Math.round(vw / 2 - cx * mw + (f ? 0 : H * tw / 2)); oy = Math.round(vh / 2 - cy * mh + alto);
+  }
+  // Acerca o aleja sin mover el punto que está bajo los dedos o el cursor.
+  function zoom(n, X = vw / 2, Y = vh / 2) {
+    const a = cx + (X - vw / 2) / mw, b = cy + (Y - vh / 2) / mh;
+    z = n; camara(); cx = a - (X - vw / 2) / mw; cy = b - (Y - vh / 2) / mh; camara(); draw(); botonesZoom();
+  }
+  function mover(dx, dy) { cx -= dx / mw; cy -= dy / mh; camara(); draw(); }
+  const medio = (x, y) => { const [a, , c] = cara(x, y); return [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]; };
+  // Lo mínimo para que la unidad y sus blancos queden a la vista.
+  function mostrar(u) {
+    const ps = [u, ...units.filter(e => e.side !== u.side && puedeTirar(u, e.x, e.y))].map(o => medio(o.x, o.y));
+    const falta = (vs, v, m) => { const a = Math.min(...vs) - m, b = Math.max(...vs) + m; return a < 0 ? -a : b > v ? v - b : 0; };
+    deslizar(falta(ps.map(q => q[0]), vw, tw * 0.6), falta(ps.map(q => q[1]), vh, tw * 0.7));
+  }
+  let viaje = 0;
+  function deslizar(dx, dy) {
+    const id = ++viaje; if (!dx && !dy) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return mover(dx, dy);
+    let hecho = 0; const t0 = performance.now();
+    const paso = () => {
+      if (id !== viaje) return;
+      const k = Math.min(1, (performance.now() - t0) / 220), e = k * (2 - k);
+      mover(dx * (e - hecho), dy * (e - hecho)); hecho = e;
+      if (k < 1) setTimeout(paso, 16);
+    };
+    paso();
+  }
+  // Esquinas de la cara superior: norte, este, sur, oeste (o las cuatro esquinas del cuadrado).
+  function cara(x, y, h = alt(x, y)) {
+    const p = (a, b) => vista === 'frente' ? [ox + a * tw, oy + b * th - h * lift] : [ox + (a - b) * tw / 2, oy + (a + b) * th / 2 - h * lift];
+    return [p(x, y), p(x + 1, y), p(x + 1, y + 1), p(x, y + 1)];
+  }
+  // Paredes visibles: hacia el sur y, en diagonal, también hacia el este.
+  function paredes(x, y) {
+    const [, b, c, d] = cara(x, y), out = [], h = alt(x, y);
+    const cae = (v, p, q, tono) => { const n = (h - v) * lift; if (n > 0) out.push({ pts: [p, q, [q[0], q[1] + n], [p[0], p[1] + n]], tono }); };
+    const base = v => v < 0 ? -0.5 : v;
+    cae(base(alt(x, y + 1)), d, c, 0);
+    if (vista === 'diagonal') cae(base(alt(x + 1, y)), c, b, 1);
+    return out;
+  }
+  function figura(x, y) {
+    const [a, , c] = cara(x, y), n = vista === 'frente' ? tw * 0.94 : tw * 0.86;
+    return vista === 'frente' ? [a[0] + (tw - n) / 2, a[1] - tw * 0.06, n] : [a[0] - n / 2, (a[1] + c[1]) / 2 - n * 0.84, n];
+  }
+  /* Imágenes de prueba para el andullero: se eligen en la página y no salen del navegador. */
+  const pruebas = []; let cual = 0;
+  // Ocho vistas del andullero hechas con PixelLab. Todas comparten recorte, para que no salte al girar.
+  const VISTAS = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'], girado = {}, infante = {}; // infante: línea haitiana, solo de pie
+  function traer(archivo, lista, n = 4) {
+    const i = new Image();
+    i.onload = () => { lista(i); draw(); };
+    i.onerror = () => { if (n) setTimeout(traer, 400, archivo, lista, n - 1); };
+    i.src = `arte/${archivo}?v=10${n < 4 ? '&otra=' + n : ''}`;
+  }
+  [['andullero-1', girado], ['infante-1', infante]].forEach(([carpeta, vistas]) => traer(carpeta + '/tira.png', i => VISTAS.forEach((v, k) => { vistas[v] = { img: i, borde: [k * 64, 2, 64, 60] }; })));
+  /* Movimiento: cuadros de 84 px. Cada grupo de 4 filas va en orden sureste, suroeste, noroeste, noreste.
+     Andullero: 0 caminar, 4 machetazo, 8 caída, 12 victoria (solo sureste). Infante: 0 caminar, 4 disparo, 8 caída, 12 victoria (solo suroeste). */
+  const hojas = {}; let ocupado = false;
+  traer('andullero-1/moviendo.png', i => { hojas.and = i; }); traer('infante-1/moviendo.png', i => { hojas.inf = i; });
+  /* Campo: suelo.png y plantas.png salen de arte/campo-1/hacer.py. Solo se usan en diagonal. */
+  traer('campo-1/suelo.png', i => { hojas.suelo = i; }); traer('campo-1/plantas.png', i => { hojas.plantas = i; });
+  const PLANTAS = { palma: [0, 83, 41], arbol: [85, 92, 45], arbusto: [179, 48, 24], hierba: [229, 37, 18] }; // izquierda, ancho y eje; 124 px de alto, pie en el 118
+  const campo = () => vista === 'diagonal' && hojas.suelo && hojas.plantas;
+  const escala = alto => { const r = window.devicePixelRatio || 1, e = tw * r / alto; return (e >= 1 ? Math.round(e) : e) / r; };
+  const animado = u => u.type === 'and' || (u.type === 'inf' && u.side === 'ht');
+  const cuadro = (u, fila, col) => ({ img: hojas[u.type], borde: [col * 84, fila * 84, 84, 84], alto: 60, sobra: 12 });
+  const GOLPE = [70, 80, 80, 90, 130, 80, 130, 100, 80], TIRO = [100, 120, 160, 160, 120, 120, 120, 120, 100], CAIDA = [80, 110, 120, 120, 120, 130, 120, 100, 1400], GRITO = [100, 80, 90, 110, 220, 120, 110, 120, 260];
+  const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const espera = ms => new Promise(ok => setTimeout(ok, ms));
+  // En diagonal, avanzar en x es bajar a la derecha; de frente, es ir al este.
+  const lado = u => { const [dx, dy] = u.d || [1, 0]; return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3); };
+  // Cuánto se aparta la unidad del centro de su casilla mientras camina o recibe un golpe.
+  function aparte(u) {
+    if (!u.paso) return [u.sacude || 0, 0];
+    const { de, a, k } = u.paso, [p, q, m] = [de, a, u].map(o => medio(o.x, o.y)), salto = alt(de.x, de.y) === alt(a.x, a.y) ? 0 : Math.sin(Math.PI * k) * lift * 0.5;
+    return [p[0] + (q[0] - p[0]) * k - m[0], p[1] + (q[1] - p[1]) * k - m[1] - salto];
+  }
+  function mirando(u) {
+    const a = lado(u);
+    if (u.cuadro && hojas[u.type] && animado(u)) return cuadro(u, ...u.cuadro);
+    return (u.type === 'and' ? girado : infante)[(vista === 'frente' ? ['east', 'south', 'west', 'north'] : ['south-east', 'south-west', 'north-west', 'north-east'])[a]];
+  }
+  const imagen = u => u.type === 'and' ? pruebas[cual] || mirando(u) : u.type === 'inf' && u.side === 'ht' && mirando(u);
+  // Los haitianos miran al dominicano más cercano.
+  function encarar() {
+    const lejos = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+    units.filter(u => u.side === 'ht').forEach(e => { const c = units.filter(u => u.side === 'dr').sort((a, b) => lejos(a, e) - lejos(b, e))[0]; e.d = [c.x - e.x, c.y - e.y]; });
+  }
+  // Dónde se dibuja una unidad. La imagen se recorta a lo visible, apoya los pies en la casilla y usa píxeles enteros.
+  function caja(u) {
+    const f = imagen(u), [ax, ay] = aparte(u); if (!f) { const [x, y, n] = figura(u.x, u.y); return [x + ax, y + ay, n, n]; }
+    const [, , w, h] = f.borde, s = escala(f.alto || h);
+    const [px, py] = medio(u.x, u.y);
+    return [Math.round(px + ax - w * s / 2), Math.round(py + ay + th * 0.18 - (h - (f.sobra || 0)) * s), w * s, h * s];
+  }
+  async function cargar(archivos) {
+    const avisos = [], antes = pruebas.length;
+    for (const a of archivos) {
+      try {
+        const img = await createImageBitmap(a), c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+        const k = c.getContext('2d'); k.drawImage(img, 0, 0);
+        const d = k.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+        for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 20) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        if (x1 < 0) { avisos.push(`${a.name}: está vacía.`); continue; }
+        const esquinas = [0, c.width - 1, (c.height - 1) * c.width, c.width * c.height - 1];
+        if (esquinas.every(i => d[i * 4 + 3] > 20)) avisos.push(`${a.name}: tiene fondo. Pídela con fondo transparente.`);
+        pruebas.push({ img, borde: [x0, y0, x1 - x0 + 1, y1 - y0 + 1], name: a.name });
+      } catch (_) { avisos.push(`${a.name}: no se pudo abrir.`); }
+    }
+    if (pruebas.length > antes) cual = antes;
+    verPrueba(avisos);
+  }
+  function verPrueba(avisos = []) {
+    const f = pruebas[cual], u = units.find(o => o.type === 'and');
+    $('otra').hidden = pruebas.length < 2; $('otra').textContent = `Siguiente (${cual + 1} de ${pruebas.length})`;
+    draw(); if (f) mostrar(u);
+    const lineas = f ? [`Andullero: ${f.name}`, `Figura de ${f.borde[2]} × ${f.borde[3]} píxeles.`] : [];
+    $('info').replaceChildren(...[...lineas, ...avisos].map((t, i) => { const p = document.createElement('p'); p.textContent = t; if (!i && f) p.style.fontWeight = 700; if (i >= lineas.length) p.className = 'peligro'; return p; }));
+  }
+  const traza = pts => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); };
+
+  /* ---------- Reglas mínimas, solo para probar ---------- */
+  // El andullero pelea a machete: solo alcanza la casilla de al lado, y no a través de un barranco.
+  const puedeTirar = (u, x, y) => u.type === 'and' ? Math.abs(u.x - x) + Math.abs(u.y - y) === 1 && Math.abs(alt(u.x, u.y) - alt(x, y)) <= 1 : Math.abs(u.x - x) + Math.abs(u.y - y) <= ALCANCE + (alt(u.x, u.y) - alt(x, y) >= 2 ? 1 : 0);
+  const desde = new Map(); // de qué casilla se llega a cada una
+  function alcanzables(u) {
+    desde.clear();
+    const m = new Map([[u.x + ',' + u.y, 0]]), q = [[u.x, u.y]];
+    while (q.length) {
+      const [x, y] = q.shift(), c = m.get(x + ',' + y);
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+        const a = x + dx, b = y + dy, sube = alt(a, b) - alt(x, y), k = a + ',' + b;
+        if (alt(a, b) < 0 || Math.abs(sube) > 1 || at(a, b)) return;
+        const n = c + 1 + Math.max(0, sube) + (SUELO[b][a] === 'w' ? 1 : 0);
+        if (n <= MOVER && n < (m.has(k) ? m.get(k) : 99)) { m.set(k, n); desde.set(k, { x, y }); q.push([a, b]); }
+      });
+    }
+    m.delete(u.x + ',' + u.y);
+    return m;
+  }
+
+  async function caminar(u, t) { // quien llama libera el tablero
+    const ruta = []; for (let c = { x: t.x, y: t.y }; c.x !== u.x || c.y !== u.y; c = desde.get(c.x + ',' + c.y)) ruta.unshift(c);
+    ocupado = true; reach = new Map(); const t0 = performance.now(), sitio = c => orden().findIndex(o => o.x === c.x && o.y === c.y);
+    let de = { x: u.x, y: u.y };
+    for (const a of ruta) {
+      u.d = [a.x - de.x, a.y - de.y];
+      for (let ini = performance.now(), k = 0; k < 1 && !quieto();) {
+        k = Math.min(1, (performance.now() - ini) / 420);
+        const c = sitio(de) > sitio(a) ? de : a; // se dibuja con la casilla de delante, para que el suelo no le tape los pies
+        u.x = c.x; u.y = c.y; u.paso = { de, a, k }; u.cuadro = [lado(u), Math.floor((performance.now() - t0) / 70) % 8];
+        draw(); await espera(16);
+      }
+      u.x = a.x; u.y = a.y; de = a;
+    }
+    u.paso = u.cuadro = null; encarar();
+  }
+  // Pasa los cuadros de una fila. Al llegar al cuadro "toca", avisa: ahí llega el golpe o la bala.
+  async function pasar(u, fila, tiempos, toca = 8, aviso = () => {}, desde0 = 0) {
+    if (quieto()) { u.cuadro = [fila, toca]; aviso(); draw(); await espera(700); } else for (let i = desde0; i < tiempos.length; i++) {
+      u.cuadro = [fila, i]; if (i === toca) aviso(); draw(); await espera(tiempos[i]);
+    }
+    u.cuadro = null;
+  }
+  async function sacudir(e) { if (!quieto()) for (const n of [5, -4, 2]) { e.sacude = n * tw / 76; draw(); await espera(90); } e.sacude = 0; draw(); }
+  // Recibir un golpe: el tambaleo con que empieza la caída, y vuelve a pararse.
+  async function herir(u) {
+    if (!animado(u)) return sacudir(u);
+    const mas = u.type === 'and' && lado(u) === 1 ? 1 : 0, empuje = [0, 0, 5, -4, 2, 0], ms = [90, 120, 90, 90, 120, 90];
+    for (const [i, c] of (quieto() ? [2] : [1, 2, 2, 2, 2, 1]).entries()) { u.cuadro = [8 + lado(u), c + mas]; u.sacude = quieto() ? 0 : empuje[i] * tw / 76; draw(); await espera(quieto() ? 500 : ms[i]); }
+    u.cuadro = null; u.sacude = 0; draw();
+  }
+  // En esta prueba, quien cae vuelve a levantarse.
+  const caer = u => animado(u) ? pasar(u, 8 + lado(u), CAIDA) : sacudir(u);
+  async function machetazo(u, e) { // el primer golpe hiere, el segundo tumba
+    if (e) { u.d = [e.x - u.x, e.y - u.y]; e.d = [-u.d[0], -u.d[1]]; }
+    let cae; await pasar(u, 4 + lado(u), GOLPE, lado(u) === 2 ? 3 : 5, () => { if (e) { e.herido = !e.herido; cae = e.herido ? herir(e) : caer(e); } }); await cae;
+  }
+  async function victoria(u, veces = 3) { u.d = u.type === 'and' ? [1, 0] : [0, 1]; for (let i = 0; i < veces; i++) { await pasar(u, 12, GRITO, 4, undefined, i ? 3 : 0); if (quieto()) break; } }
+  function infanteCerca(u) {
+    const lejos = c => Math.abs(c.x - u.x) + Math.abs(c.y - u.y);
+    return units.filter(o => o.side === 'ht' && o.type === 'inf').sort((a, b) => lejos(a) - lejos(b))[0];
+  }
+  // Cae el andullero y el infante más cercano lo celebra.
+  async function derrota(u) { await pasar(u, 8 + lado(u), CAIDA.slice(0, 8)); u.cuadro = [8 + lado(u), 8]; const e = infanteCerca(u); mostrar(e); await victoria(e, 2); encarar(); }
+  // El infante más cercano avanza hasta tener tiro, sin pegarse, y dispara.
+  async function turnoEnemigo(u) {
+    const lejos = c => Math.abs(c.x - u.x) + Math.abs(c.y - u.y), e = infanteCerca(u);
+    mostrar(e); await espera(quieto() ? 0 : 260);
+    if (!puedeTirar(e, u.x, u.y)) {
+      const pasos = [...alcanzables(e)].map(([k, n]) => { const [x, y] = k.split(',').map(Number), c = { ...e, x, y }; return { x, y, n, tiro: puedeTirar(c, u.x, u.y) && lejos(c) > 1, d: lejos(c) }; });
+      const a = pasos.sort((p, q) => q.tiro - p.tiro || (p.tiro ? p.n - q.n : p.d - q.d || p.n - q.n))[0];
+      if (a) await caminar(e, a);
+    }
+    if (!puedeTirar(e, u.x, u.y)) return;
+    e.d = [u.x - e.x, u.y - e.y]; mostrar(e);
+    let golpe; await pasar(e, 4 + lado(e), TIRO, [5, 5, 3, 3][lado(e)], () => { golpe = herir(u); }); await golpe;
+  }
+  // Una acción a la vez. Al terminar se recalcula lo que puede hacer la unidad elegida.
+  async function hacer(accion, u) {
+    if (ocupado) return;
+    ocupado = true; sel = units.indexOf(u) + 1; reach = new Map(); mostrar(u); draw();
+    try { await accion(); } finally { units.forEach(o => { o.cuadro = o.paso = null; o.sacude = 0; }); ocupado = false; elegir(u); }
+  }
+
+  /* ---------- Dibujo ---------- */
+  function arbol(x, y) {
+    const [a, , c] = cara(x, y), cx = vista === 'frente' ? a[0] + tw / 2 : a[0], cy = (a[1] + c[1]) / 2, p = tw / 16;
+    const r = (col, m, n, w, h) => { g.fillStyle = col; g.fillRect(cx + m * p, cy + n * p, w * p, h * p); };
+    [[-5, -1], [1, 2]].forEach(([m, n]) => { r('rgba(0,0,0,.25)', m - 1, n + 1, 7, 1.5); r('#5a3a20', m + 2, n - 3, 1.5, 5); r('#2f6334', m - 1, n - 9, 7, 6); r('#478546', m, n - 10, 4, 3); });
+  }
+  /* Suelo y plantas dibujados, en píxeles del mismo tamaño que las figuras. */
+  function piso(x, y, pts) {
+    const s = tw / 64, pasto = (a, b) => SUELO[b] && SUELO[b][a] && SUELO[b][a] !== 'r', camino = SUELO[y][x] === 'r';
+    traza(pts); g.fillStyle = camino ? '#c2a066' : '#86a84a'; g.fill();
+    const col = camino ? [[0, -1], [1, 0], [0, 1], [-1, 0]].reduce((n, [a, b], i) => n + (pasto(x + a, y + b) ? 1 << i : 0), 0) : x % 4 + 4 * ((x * 7 + y * 3) % 4);
+    g.drawImage(hojas.suelo, col * 64, (camino ? 4 : 0) * 32 + (camino ? (x + y * 3) % 4 : y % 4) * 32, 64, 32, pts[3][0], pts[0][1], 64 * s, 32 * s);
+  }
+  function pared(x, y, w) {
+    const s = tw / 64, col = (SUELO[y][x] === 'r' ? 8 : 0) + (x * 3 + y * 5) % 8;
+    g.save(); traza(w.pts); g.clip(); g.drawImage(hojas.suelo, col * 32, 256 + w.tono * 104, 32, 104, w.pts[0][0], Math.min(w.pts[0][1], w.pts[1][1]), 32 * s, 104 * s); g.restore();
+  }
+  function planta(cual, X, Y, tenue) {
+    const [a, w, eje] = PLANTAS[cual], s = escala(60); if (tenue) g.globalAlpha = 0.38;
+    g.drawImage(hojas.plantas, a, 0, w, 124, Math.round(X - eje * s), Math.round(Y - 118 * s), w * s, 124 * s); g.globalAlpha = 1;
+  }
+  const bosque = casillas.filter(c => SUELO[c.y][c.x] === 'w');
+  // El árbol se ve tenue si taparía a una unidad o una casilla a la que se puede ir.
+  function tapa(x, y, cual, X, Y) {
+    const [, w, eje] = PLANTAS[cual], s = escala(60), bajo = cual === 'arbusto' || cual === 'hierba', a = X - (eje - 8) * s, b = X + (w - eje - 8) * s, c = Y - (bajo ? 34 : 112) * s, d = Y - (bajo ? 2 : 14) * s;
+    const pisa = (l, t, r, m) => l < b && r > a && t < d && m > c;
+    if (units.some(u => u.x + u.y < x + y && (([l, t, n, m]) => pisa(l + n * 0.3, t + m * 0.15, l + n * 0.7, t + m))(caja(u)))) return true;
+    return [...reach.keys()].some(k => { const [p, q] = k.split(',').map(Number), [l, t] = medio(p, q); return p + q < x + y && pisa(l, t, l, t); });
+  }
+  function plantas(x, y) {
+    const [X, Y] = medio(x, y), k = bosque.findIndex(c => c.x === x && c.y === y);
+    if (k >= 0) {
+      const cual = k % 2 ? 'arbol' : 'palma', ty = Y - th * 0.12, tx = X + tw * 0.06, pon = (p, a, b) => planta(p, a, b, tapa(x, y, p, a, b));
+      pon(cual, tx, ty); pon('arbusto', X - tw * 0.2, Y + th * 0.1);
+    } else if (SUELO[y][x] === '.' && (x * 5 + y * 11) % 17 === 3) planta('hierba', X + tw * 0.18, Y - th * 0.02, tapa(x, y, 'hierba', X + tw * 0.18, Y - th * 0.02));
+  }
+  function texto(t, x, y, n, col) {
+    g.font = `700 ${n}px "Avenir Next","Segoe UI",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 3; g.strokeStyle = 'rgba(20,28,24,.9)'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y);
+  }
+  function unidad(u) {
+    const f = imagen(u), [x, y, n, alto] = caja(u);
+    if (f) { const [a, b, w, h] = f.borde; g.drawImage(f.img, a, b, w, h, x, y, n, alto); } else g.drawImage(window.sprite(u.type, u.side), x, y, n, n);
+  }
+  function draw() {
+    const r = window.devicePixelRatio || 1, base = () => g.setTransform(r, 0, 0, r, 0, 0);
+    base(); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false;
+    orden().forEach(({ x, y }) => {
+      const pts = cara(x, y), h = alt(x, y), k = x + ',' + y, u = at(x, y), ch = SUELO[y][x];
+      paredes(x, y).forEach(w => {
+        if (campo()) return pared(x, y, w);
+        traza(w.pts); g.fillStyle = w.tono ? '#6b4a30' : '#87603f'; g.fill();
+        g.save(); g.clip(); g.fillStyle = w.tono ? '#5a3d27' : '#735034';
+        const [p, q, , s] = w.pts, alto = s[1] - p[1];
+        for (let i = 0.35; i * lift < alto; i += 0.5) { traza([[p[0], p[1] + i * lift], [q[0], q[1] + i * lift], [q[0], q[1] + (i + 0.13) * lift], [p[0], p[1] + (i + 0.13) * lift]]); g.fill(); }
+        g.restore();
+      });
+      const t = window.tile(ch === 'w' ? '.' : ch, x, y);
+      if (campo()) piso(x, y, pts); else if (vista === 'frente') g.drawImage(t, pts[0][0], pts[0][1], tw + 0.5, th + 0.5);
+      else { g.transform(tw / 32, th / 32, -tw / 32, th / 32, pts[0][0], pts[0][1]); g.drawImage(t, 0, 0, 16.4, 16.4); base(); }
+      traza(pts); g.fillStyle = ['rgba(20,40,30,.20)', 'rgba(20,40,30,.06)', 'rgba(255,250,210,.10)', 'rgba(255,250,210,.24)'][h]; g.fill();
+      // Borde claro donde el terreno cae y sombra al pie de lo más alto.
+      const [a, b, c, d] = pts, linea = (p, q, col, n) => { g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.strokeStyle = col; g.lineWidth = n; g.stroke(); };
+      [[0, -1, a, b], [1, 0, b, c], [0, 1, c, d], [-1, 0, d, a]].forEach(([dx, dy, p, q]) => {
+        const v = alt(x + dx, y + dy); if (v < 0 || v === h) return;
+        linea(p, q, v < h ? `rgba(255,246,205,${campo() ? 0.45 : 0.75})` : 'rgba(20,28,20,.45)', v < h ? 1.5 : 3);
+      });
+      if (sel) {
+        const S = units[sel - 1];
+        if (reach.has(k)) { traza(pts); g.fillStyle = 'rgba(255,255,255,.42)'; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.8)'; g.stroke(); }
+        if (u && u.side === 'ht' && puedeTirar(S, x, y)) { traza(pts); g.fillStyle = 'rgba(214,30,44,.5)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#e0202e'; g.stroke(); }
+        if (u === S) { traza(pts); g.lineWidth = 3; g.strokeStyle = '#f5d547'; g.stroke(); }
+      }
+      if (campo()) plantas(x, y); else if (ch === 'w') arbol(x, y);
+      if (u) unidad(u);
+    });
+    // Lo que tapa una loma se ve tenue, para no perder unidades.
+    g.globalAlpha = 0.35; units.forEach(unidad); g.globalAlpha = 1;
+    if (numeros) casillas.forEach(({ x, y }) => { const [a, , c, d] = cara(x, y); vista === 'frente' ? texto(alt(x, y), a[0] + tw * 0.16, a[1] + th * 0.2, Math.max(10, tw * 0.24), '#ffe9a8') : texto(alt(x, y), a[0], c[1] - th * 0.3, Math.max(9, tw * 0.22), '#ffe9a8'); });
+  }
+  let abierto = false;
+  function resize() {
+    const r = window.devicePixelRatio || 1; vw = $('wrap').clientWidth; vh = $('wrap').clientHeight;
+    cv.style.width = vw + 'px'; cv.style.height = vh + 'px'; cv.width = Math.round(vw * r); cv.height = Math.round(vh * r);
+    camara(); if (!abierto && vw) { abierto = true; cerca(); }
+    draw(); botonesZoom();
+  }
+  // Al abrir: si el mapa entero deja casillas pequeñas, empieza de cerca y sobre las unidades propias.
+  function cerca() {
+    z = Math.max(1, CERCA / justo); cx = cy = 0.5; camara();
+    const ps = units.filter(u => u.side === 'dr').map(u => medio(u.x, u.y)), m = i => ps.reduce((n, q) => n + q[i], 0) / ps.length;
+    cx += (m(0) - vw / 2) / mw; cy += (m(1) - vh / 2) / mh; camara();
+  }
+
+  /* ---------- Toques ---------- */
+  function dentro(pts, X, Y) {
+    let ok = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [a, b] = pts[i], [c, d] = pts[j];
+      if (b > Y !== d > Y && X < (c - a) * (Y - b) / (d - b) + a) ok = !ok;
+    }
+    return ok;
+  }
+  // De delante hacia atrás: gana lo que se ve encima. Tocar una pared cuenta como tocar su casilla.
+  const suelo = (X, Y) => orden().slice().reverse().find(({ x, y }) => dentro(cara(x, y), X, Y) || paredes(x, y).some(p => dentro(p.pts, X, Y)));
+  // El andullero ocupa solo el centro de su imagen; el resto es aire y no debe tapar al vecino.
+  const quien = (X, Y) => orden().slice().reverse().map(t => at(t.x, t.y)).find(u => { if (!u) return false; const [x, y, n, alto] = caja(u), aire = imagen(u) && imagen(u) === mirando(u) ? 0.27 : 0.1; return X > x + n * aire && X < x + n * (1 - aire) && Y > y && Y < y + alto; });
+  function info() {
+    const u = sel && units[sel - 1];
+    if (!u) { $('info').innerHTML = '<p><b>Toca una de tus unidades</b> (sombrero amarillo).</p><p>Arrastra para mover el mapa. Acerca con dos dedos, con la rueda o con los botones.</p>'; return; }
+    const h = alt(u.x, u.y), n = units.filter(e => e.side === 'ht' && puedeTirar(u, e.x, e.y)).length;
+    if (u.type === 'and') { $('info').innerHTML = `<p><b>${u.name}</b> · altura ${h}</p><p>${n ? 'Toca al enemigo en rojo para darle un machetazo.' : 'Toca una casilla blanca para caminar. Acércalos a un enemigo para atacar.'}</p>`; return; }
+    $('info').innerHTML = `<p><b>${u.name}</b> · altura ${h}</p><p>${n ? `Tiene ${n} ${n === 1 ? 'enemigo' : 'enemigos'} a tiro (en rojo).` : 'Nadie a tiro desde aquí.'} Blanco: a dónde puede ir.</p><p class="src">Idea en prueba: tira una casilla más lejos si está 2 niveles por encima. Subir cuesta más y no se trepan barrancos.</p>`;
+  }
+  const nuestro = units.find(o => o.type === 'and');
+  Object.entries({ golpe: machetazo, victoria, caida: derrota, enemigo: turnoEnemigo }).forEach(([id, f]) => { $(id).onclick = () => hacer(() => f(nuestro), nuestro); });
+  function elegir(u) { sel = u ? units.indexOf(u) + 1 : null; reach = u ? alcanzables(u) : new Map(); info(); draw(); if (u) mostrar(u); }
+  function tocar(X, Y) {
+    if (ocupado) return;
+    const t = suelo(X, Y), u = sel && units[sel - 1], q = quien(X, Y) || (t && at(t.x, t.y));
+    if (u && u.type === 'and' && q && q.side === 'ht' && puedeTirar(u, q.x, q.y)) return hacer(() => machetazo(u, q), u);
+    if (u && t && reach.has(t.x + ',' + t.y)) return hacer(() => caminar(u, t), u);
+    elegir(q && q.side === 'dr' && q !== u ? q : null);
+  }
+  // Un dedo toca o arrastra; dos dedos acercan. Un toque que se mueve menos de 8 px sigue siendo un toque.
+  const dedos = new Map(); let inicio = null, arrastra = false;
+  const punto = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  const par = () => { const [a, b] = [...dedos.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])) }; };
+  cv.onpointerdown = e => {
+    if (e.button) return;
+    viaje++; try { cv.setPointerCapture(e.pointerId); } catch (_) { /* puntero simulado */ }
+    dedos.set(e.pointerId, punto(e));
+    if (dedos.size === 1) { inicio = punto(e); arrastra = false; } else arrastra = true;
+  };
+  cv.onpointermove = e => {
+    if (!dedos.has(e.pointerId)) return;
+    const p = punto(e), v = dedos.get(e.pointerId);
+    if (dedos.size === 2) {
+      const a = par(); dedos.set(e.pointerId, p); const b = par();
+      mover(b.x - a.x, b.y - a.y); return zoom(z * b.d / a.d, b.x, b.y);
+    }
+    if (!arrastra && Math.hypot(p[0] - inicio[0], p[1] - inicio[1]) < 8) return;
+    arrastra = true; dedos.set(e.pointerId, p); if (dedos.size === 1) mover(p[0] - v[0], p[1] - v[1]);
+  };
+  cv.onpointerup = e => { if (dedos.delete(e.pointerId) && !dedos.size && !arrastra) tocar(...inicio); };
+  cv.onpointercancel = e => { dedos.delete(e.pointerId); arrastra = true; };
+  cv.addEventListener('wheel', e => { e.preventDefault(); viaje++; zoom(z * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.006), ...punto(e)); }, { passive: false });
+  function botonesZoom() { $('menos').disabled = $('todo').disabled = z <= 1.001; $('mas').disabled = tw >= MAXIMO - 0.5; }
+  $('mas').onclick = () => { viaje++; zoom(z * 1.3); }; $('menos').onclick = () => { viaje++; zoom(z / 1.3); }; $('todo').onclick = () => { viaje++; zoom(1); };
+  const botones = [...document.querySelectorAll('[data-v]')];
+  const ver = v => { vista = v; botones.forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); abierto = false; resize(); };
+  botones.forEach(b => { b.onclick = () => ver(b.dataset.v); });
+  $('num').onclick = () => { numeros = !numeros; $('num').setAttribute('aria-pressed', numeros); draw(); };
+  $('elige').onclick = () => $('archivo').click();
+  $('archivo').onchange = e => { cargar([...e.target.files]); e.target.value = ''; };
+  $('otra').onclick = () => { cual = (cual + 1) % pruebas.length; verPrueba(); };
+  addEventListener('dragover', e => e.preventDefault());
+  addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) cargar([...e.dataTransfer.files]); });
+  new ResizeObserver(resize).observe($('wrap'));
+  encarar(); ver('diagonal'); info();
+  window.__ladera = { medio, get ocupado() { return ocupado; }, units, casillas, cara, suelo, tocar, get sel() { return sel; }, get reach() { return reach; }, get size() { return [tw, th]; }, get cam() { return { z, cx, cy, vw, vh, mw, mh }; } };
+})();

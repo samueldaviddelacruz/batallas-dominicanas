@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Prueba de terreno con altura</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+#wrap{background:#26382f;padding:0;overflow:hidden}
+#board{touch-action:none;cursor:grab}
+#zoom{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
+#zoom button{min-width:44px;min-height:44px;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+#vistas{display:flex;gap:6px;margin-bottom:8px}
+#vistas button{flex:1}
+.fila{display:flex;gap:6px;margin-bottom:8px}.fila button{flex:1}
+#vistas button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+#info{height:120px}@media(min-width:800px){#info{height:auto}}
+</style>
+</head>
+<body>
+<header><h1>Prueba: una ladera</h1><p id="clock">Terreno inventado</p></header>
+<main>
+  <div id="wrap"><canvas id="board" aria-label="Ladera de prueba"></canvas><div id="zoom"><button id="todo">Ver todo</button><button id="menos" aria-label="Alejar">−</button><button id="mas" aria-label="Acercar">+</button></div></div>
+  <section id="panel">
+    <div id="vistas"><button data-v="frente">De frente</button><button data-v="diagonal">En diagonal</button><button id="num" aria-pressed="false">Alturas</button></div>
+    <div class="fila"><button id="golpe">Machetazo</button><button id="victoria">Victoria</button><button id="caida">Caída</button></div>
+    <div class="fila"><button id="enemigo">Turno enemigo</button><button id="elige">Probar otra imagen</button><input id="archivo" type="file" accept="image/*" multiple hidden><button id="otra" hidden></button></div>
+    <div id="info" aria-live="polite"></div>
+  </section>
+</main>
+<script src="../js/sprites.js"></script>
+<script src="ladera.js"></script>
+</body>
+</html>
