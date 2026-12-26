@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const E = window.Engine, $ = id => document.getElementById(id);
-  const cv = $('board'), g = cv.getContext('2d');
+  const cv = $('board'), vista = $('vista'), g = cv.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let s = E.create(), cell = 40, busy = true, sel = null, to = null, foe = null, reach = [];
   let pos = {}, ghosts = {}, fx = [], shake = 0, muted = false, ac = null;
@@ -31,11 +31,33 @@
   /* ---------- Dibujo ---------- */
   function resize() {
     const w = $('wrap').clientWidth - 8, h = $('wrap').clientHeight - 8, r = window.devicePixelRatio || 1;
-    cell = Math.max(24, Math.floor(Math.min(w / E.W, h / E.H)));
+    const fit = Math.floor(Math.min(w / E.W, h / E.H)), medio = (vista.scrollTop + vista.clientHeight / 2) / cell;
+    // Si el mapa entero dejaría casillas muy pequeñas para el dedo, llena el ancho y se arrastra.
+    cell = fit >= 32 ? fit : Math.max(fit, Math.min(44, Math.floor(w / E.W)));
     cv.style.width = cell * E.W + 'px'; cv.style.height = cell * E.H + 'px';
     cv.width = Math.round(cell * E.W * r); cv.height = Math.round(cell * E.H * r);
-    draw();
+    vista.scrollTop = medio * cell - vista.clientHeight / 2;
+    bordes(); draw();
   }
+  const largo = () => vista.scrollHeight - vista.clientHeight > 1; // el mapa no cabe entero
+  function bordes() {
+    const t = vista.scrollTop, max = vista.scrollHeight - vista.clientHeight;
+    $('wrap').classList.toggle('arriba', t > 2); $('wrap').classList.toggle('abajo', t < max - 2);
+  }
+  /* Mueve el mapa lo justo para que se vean estas filas. Si no caben todas, manda la última, con las demás que quepan. */
+  async function mirar(...filas) {
+    if (!largo() || !filas.length) return;
+    const caja = vista.getBoundingClientRect(), tapa = $('escena').hidden || wide.matches ? caja.bottom : $('escena').getBoundingClientRect().top;
+    const alto = Math.min(caja.bottom, tapa) - caja.top, ult = filas[filas.length - 1];
+    let lo = Math.min(...filas) - 0.3, hi = Math.max(...filas) + 1.3;
+    if ((hi - lo) * cell > alto) { if (ult === Math.min(...filas)) hi = lo + alto / cell; else lo = hi - alto / cell; }
+    const de = vista.scrollTop;
+    let a = Math.max(de, hi * cell - alto); a = Math.min(a, lo * cell);
+    a = Math.max(0, Math.min(vista.scrollHeight - vista.clientHeight, a));
+    if (Math.abs(a - de) > 2) await anim(280, k => { vista.scrollTop = de + (a - de) * k * (2 - k); });
+  }
+  // La línea, sin la reserva de la ciudad, para que también se vea a quien se acerca.
+  const linea = () => mirar(...s.units.filter(u => u.side === 'dr' && u.y < 9).map(u => u.y).sort((a, b) => b - a));
   function label(t, x, y, size, col) {
     g.font = `700 ${size}px "Avenir Next","Segoe UI",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineWidth = 3; g.strokeStyle = 'rgba(20,28,24,.9)'; g.strokeText(t, x, y); g.fillStyle = col || '#fff'; g.fillText(t, x, y);
@@ -155,11 +177,13 @@
     for (const u of Object.values(before)) pos[u.id] = { x: u.x, y: u.y };
     for (const e of ev) {
       if (e.t === 'move') {
+        await mirar(e.path[0].y, e.path[e.path.length - 1].y);
         for (let i = 1; i < e.path.length; i++) {
           const a = e.path[i - 1], b = e.path[i];
           await anim(95, k => { pos[e.id] = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }; });
         }
       } else if (e.t === 'attack') {
+        await mirar(e.from.y, e.to.y);
         sound(e.type === 'art' ? 'art' : e.charge ? 'charge' : 'shot');
         const puff = { x: e.from.x, y: e.from.y, a: 0, size: e.type === 'art' ? 0.8 : 0.4, col: '#f2efe6' }; fx.push(puff);
         if (e.charge) banner('¡A la carga!', 500);
@@ -175,7 +199,7 @@
         if (e.side === 'dr' && e.grape && e.splash) { card('metralla'); if (!ev.some(o => o.t === 'flee')) dice('metralla'); }
         if (e.charge) { card('andulleros'); dice('carga'); }
       } else if (e.t === 'flee') {
-        if (!bolted) { bolted = true; banner('¡La caballería huye!', 900); card('caballeria'); dice('huida', true); }
+        if (!bolted) { bolted = true; await mirar(e.from.y); banner('¡La caballería huye!', 900); card('caballeria'); dice('huida', true); }
         await anim(420, k => { pos[e.id] = { x: e.from.x, y: e.from.y + (e.to.y - e.from.y) * k * k }; });
         delete ghosts[e.id];
       } else if (e.t === 'hit') {
@@ -204,10 +228,11 @@
   function colocar() {
     const el = $('globo'), u = !el.hidden && lugar();
     if (!u) return;
-    const p = pos[u.id] || u, W = $('wrap').clientWidth, top = cv.offsetTop, h = el.offsetHeight;
+    const p = pos[u.id] || u, W = $('wrap').clientWidth, top = cv.offsetTop - vista.scrollTop, h = el.offsetHeight;
     el.style.left = Math.max(4, Math.min(W - el.offsetWidth - 4, cv.offsetLeft + (p.x + 0.5) * cell - el.offsetWidth / 2)) + 'px';
     // Debajo de la unidad, para no tapar a los que atacan.
-    el.style.top = (p.y < 9 ? top + (p.y + 1) * cell + 16 : top + p.y * cell - h - 8) + 'px';
+    const y = p.y < 9 ? top + (p.y + 1) * cell + 16 : top + p.y * cell - h - 8;
+    el.style.top = Math.max(4, Math.min($('wrap').clientHeight - h - 4, y)) + 'px';
   }
   // Una frase solo vale en su momento. Si Toño ya habla, lo urgente lo interrumpe y lo demás espera a repetirse.
   function dice(k, urgente) {
@@ -274,6 +299,9 @@
       const sigue = new Promise(r => { seguir = r; });
       el.onclick = opciones ? null : () => seguir('seguir');
       el.onkeydown = opciones ? null : e => { if (e.key === 'Escape') seguir('saltar'); };
+      const filas = tropas.map(u => u.y).sort((a, b) => b - a);
+      const foco = { columnas: filas, marcha: [0], retirada: [3, 0], enviado: [my], encuentro: [my], regreso: [my] }[m] || (quien ? [quien.y] : inicio ? [9] : []);
+      mirar(...foco);
       if (m) mueve[m](); else draw();
       (opciones ? el : bs[1]).focus({ preventScroll: true });
       const r = await sigue;
@@ -442,6 +470,7 @@
     const t = E.terr(x, y);
     panel(o ? describe(o) : `<p><b>${t.name}</b></p><p>Cuesta ${t.cost} de movimiento. ${t.def > 0 ? `Defensa +${t.def}.` : t.def < 0 ? 'Quien lo cruza recibe más daño.' : 'Sin protección.'}${cura(x, y) ? ' Tus unidades recuperan 1 de fuerza por turno.' : ''}</p>${E.MAP[y][x] === 'C' ? '<p>Si entra una unidad haitiana, pierdes.</p>' : E.MAP[y][x] === 'F' ? '<p>Si los haitianos toman dos fuertes, pierdes.</p>' : ''}`);
   });
+  vista.addEventListener('scroll', () => { bordes(); colocar(); }, { passive: true });
   $('attack').onclick = commit; $('wait').onclick = commit;
   $('cancel').onclick = () => { clear(); panel(); };
   $('info').onclick = e => { const b = e.target.closest('.porque'); if (b) porque(b.dataset.k); };
@@ -470,7 +499,9 @@
     panel('<p>…</p>');
     if (w && w.join) await escena('giro', s.units.filter(u => !ya.has(u.id)));
     draw();
+    if (w) await mirar(...s.units.filter(u => !ya.has(u.id)).map(u => u.y));
     await banner(w ? (w.join ? 'Se juntan y atacan por la derecha' : `Otro ataque por la ${w.side.replace(/o$/, 'a')}`) : E.clock(s.turn), w ? 1300 : 700);
+    await linea();
     if (w && w.side === 'derecho') card('derecha');
     const porTurno = { 3: 'ocupacion', 5: 'fuerza', 8: 'rio' }[s.turn];
     if (porTurno) card(porTurno);
@@ -516,9 +547,11 @@
     if (first) await escena('inicio', s.units.filter(u => u.side === 'ht'));
     if (first) await ask(`<h2>Santiago, 30 de marzo de 1844</h2>
       <p>Defiende la ciudad del ejército haitiano. José María Imbert está al mando; tú das sus órdenes.</p>
-      <ul><li>En cada turno, cada unidad puede actuar una vez: moverse, atacar o ambas cosas. No tienes que usarlas todas.</li><li>Resiste hasta las 5:00 p. m. (10 turnos).</li><li>Pierdes si el enemigo entra en Santiago o toma dos fuertes.</li><li>Los cañones hieren a varias unidades si vienen pegadas.</li></ul>
+      <ul><li>En cada turno, cada unidad puede actuar una vez: moverse, atacar o ambas cosas. No tienes que usarlas todas.</li><li>Resiste hasta las 5:00 p. m. (10 turnos).</li><li>Pierdes si el enemigo entra en Santiago o toma dos fuertes.</li><li>Los cañones hieren a varias unidades si vienen pegadas.</li>${largo() ? '<li>Arrastra el mapa para ver el resto.</li>' : ''}</ul>
       <p class="src">Basado en trabajos de historiadores y en prensa; ningún historiador ha revisado aún el juego. Toño es un personaje inventado, y los diálogos son recreados. Mapa esquemático y arte provisional.</p>`, [['A las armas', 1]]);
+    await mirar(...s.units.filter(u => u.side === 'ht').map(u => u.y));
     await banner('12:00. Atacan por la izquierda', 1200);
+    await linea();
     card('izquierda');
     busy = false; panel();
   }
