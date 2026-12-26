@@ -1,6 +1,6 @@
 # Game Design Document
 
-Working title: **Batallas de la historia dominicana** · Status: playable prototype, one battle · Updated: 2026-12-25
+Working title: **Batallas de la historia dominicana** · Status: playable prototype, one battle · Updated: 2026-12-26
 
 This file records what the game is and why. Exact numbers live in `js/engine.js`; if they disagree, the code is right
 and this file needs an update. Historical claims live in `docs/`.
@@ -35,6 +35,8 @@ A turn-based tactics game about Dominican historical battles, where players lear
 | Hosted on GitHub Pages from `main` | Free, updates on push: https://samueldaviddelacruz.github.io/batallas-dominicanas/ | Repo must be public; every push goes live |
 | History cards never interrupt the battle | The creator found popups broke the flow | Cards are easier to ignore; the playtest must check whether people read them |
 | A selected unit shows its move and attack range; cannons also show grapeshot range | Players could not tell how far a cannon fires | Busier map while a unit is selected |
+| History answers a question the player already has: a button on some units ("¿Por qué metralla?"), and "Tu batalla y la real" on the final screen | Curiosity at the moment of play should teach better than text nobody asked for (idea to test) | More text to source and maintain; a longer final screen |
+| The turn panel always shows how to lose and how many forts have fallen | After several games, the creator still had to ask what makes you lose | Less room in the panel on small phones |
 | Upcoming waves and enemy range are hidden | Not a deliberate choice yet; see open questions | Players can be surprised |
 
 **What would reopen the genre choice:** if most playtesters quit before turn 5, or would not play a second battle.
@@ -69,12 +71,14 @@ fact file and badge change in the same commit. If a claim loses its only source,
 2. Act with any units you choose: each may move, attack, or both, once per turn. Using them all is optional.
 3. End the turn; the opponent moves and attacks.
 4. A first-time event adds a short history card without stopping play: in the side panel on wide screens, behind a tappable strip on phones. Cards left unread on a phone appear on the final screen.
-5. Win or lose, see what really happened. Winners also make a closing choice.
+5. Some units offer an optional history question when selected. Its answer carries the badge of the matching card.
+6. Win or lose, compare your battle with the real one and see what really happened. Winners also make a closing choice.
 
 ## 5. Rules
 
 **Combat.** Damage depends on unit type, remaining strength (out of 10) and the defender's terrain. Adjacent survivors
-strike back, except against a charge; artillery never strikes back. Dominican units on a fort or in the city recover 1 strength per turn.
+strike back, except against a charge; artillery never strikes back. Dominican units on a fort or in the city recover 1 strength per turn;
+the game says so when one is selected there.
 
 | Unit | Move | Range | Attack | Special |
 |---|---|---|---|---|
@@ -101,7 +105,7 @@ The damage formula is `hit()` in `js/engine.js`.
 
 - **Length:** 10 turns of 30 minutes, noon to 5:00 p.m.
 - **Win:** hold until 5:00 p.m., or defeat every unit after the last wave arrives.
-- **Lose:** a Haitian unit enters the city, or they hold two forts at once.
+- **Lose:** a Haitian unit enters the city, or they hold two forts at once. The turn panel shows both rules and the count; a captured fort gets a red outline, an ✕ and a warning.
 - **Waves (following Imbert's report):** turns 1, 3 and 4 on the left. On turn 6 the survivors there break off to join a new attack on the right; the main assault on the right comes on turn 7.
 - **What it teaches:** why closed columns failed against grapeshot, and how the defense held first the left, then the right.
 - **Ending:** Pierrot asks for a truce, and the player chooses whether to show him the forged leaflet. The choice is flavor: both options lead to the same retreat.
@@ -141,6 +145,7 @@ Art is one of the project's biggest challenges, so:
 
 | Date | Who | Finding | Change |
 |---|---|---|---|
+| 2026-12-26 | Creator | Did not know what makes you lose | Losing rules and fort count in the turn panel, captured forts marked, healing explained |
 | 2026-12-25 | Creator | Reworked battle: cavalry flight and the shift to the right were clear; won with one unit left | None; watch whether others find the end too tight |
 | 2026-12-25 | Creator | Card popups interrupt the flow | Side panel and phone strip |
 | 2026-12-25 | Creator | Card strip went blank after resizing the window | Strip always keeps the latest card |
@@ -151,7 +156,7 @@ Art is one of the project's biggest challenges, so:
 **Next: 5 friends who have not seen it.** Do not explain the rules.
 
 - **Before:** What do you know about the battle of March 30?
-- **Right after:** Where did you get stuck? Did you open any history cards during the battle, and why or why not? Would you play another one?
+- **Right after:** Where did you get stuck? What makes you lose? Did you open any history cards or unit questions during the battle, and why or why not? Would you play another one?
 - **Next day:** Why did the Haitian attack fail? What else do you remember, and did you know it before?
 - **Write down:** phone, minutes played, won or lost, turn reached, tries.
 
@@ -175,6 +180,8 @@ Each new battle needs a fact file before any map or card, and one mechanic of it
 - Should the river be playable, or stay as a card?
 - Should players see enemy range and the next wave in advance?
 - Should weakened Haitian units retreat? Today the truce usually comes with two to five units left.
+- Should the truce include a real decision, clearly labeled as a "what if"?
+- Should a short story link one battle to the next? Needs a second battle first.
 - Free, funded or paid?
 - Do battles link into a campaign with units or story carried over?
 - Which historian can review it?

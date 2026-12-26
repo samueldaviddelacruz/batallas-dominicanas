@@ -26,5 +26,13 @@
     herard: { tag: 'doc', title: 'La derrota llegó hasta Puerto Príncipe', text: 'Después de la derrota, Pierrot desconoció la autoridad del presidente Hérard, que fue derrocado y sustituido por el general Guerrier. Según el historiador Roberto Cassá, la crisis en Haití ayudó a consolidar la independencia dominicana.', src: [CA, LC, EC] },
     juana: { tag: 'tra', title: 'Juana Saltitopa, «La Coronela»', text: 'La tradición recuerda a Juana Saltitopa entre quienes participaron en la defensa de Santiago. La fuente que leímos lo afirma sin citar documentos.', src: [AC] },
   };
+  // Comparación final. Cada línea resume su ficha y hereda su etiqueta: no puede afirmar nada que la ficha no diga.
+  window.REAL = {
+    tregua: { title: 'El final', text: 'Los ataques cesaron a las cinco y Pierrot se retiró hacia Haití.' },
+    bajas: { title: 'Las bajas', text: 'Imbert informó de no menos de 600 muertos haitianos y ningún dominicano. Otras fuentes dan cifras distintas.' },
+    metralla: { title: 'La metralla', text: 'Abrió «un claro espantoso» en la columna haitiana. Para Beras, decidió la batalla.' },
+    caballeria: { title: 'La caballería', text: 'Huyó cuando los cañones abrieron fuego y no volvió a aparecer.' },
+    andulleros: { title: 'Los andulleros', text: 'Según Beras, su carga abrió el combate, pero no lo decidió.' },
+  };
   window.TAGS = { doc: 'Documentado', una: 'Una sola fuente', deb: 'En debate', tra: 'Tradición' };
 })();

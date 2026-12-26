@@ -7,6 +7,7 @@
   let pos = {}, ghosts = {}, fx = [], shake = 0, muted = false, ac = null;
   const seen = new Set(), unread = new Set();
   const wide = matchMedia('(min-width: 800px)');
+  let cuenta = { metralla: 0, carga: 0 }; // para comparar con la batalla real
   let shown = -1; // ficha visible en el panel lateral
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -75,7 +76,12 @@
       const pv = o.id === sel && to && !busy ? to : null;
       drawUnit(o, pos[o.id] || pv || o, o.side === 'dr' && o.done && !busy);
     });
-    for (const k in E.FORTS) { const [x, y] = k.split(',').map(Number); label(E.FORTS[k], (x + 0.5) * cell, (y + 1) * cell + 6, Math.max(10, cell * 0.21), '#ffe9a8'); }
+    const lost = tomados();
+    for (const k in E.FORTS) {
+      const [x, y] = k.split(',').map(Number), t = lost.includes(k);
+      if (t) box(x, y, '#e0202e', 4);
+      label((t ? '✕ ' : '') + E.FORTS[k], (x + 0.5) * cell, (y + 1) * cell + 6, Math.max(10, cell * 0.21), t ? '#ff9a90' : '#ffe9a8');
+    }
     label('SANTIAGO', 4.5 * cell, 11.85 * cell, Math.max(11, cell * 0.25), '#ffe9a8');
     label('↑ Oeste', 8.2 * cell, 11.6 * cell, Math.max(10, cell * 0.22));
     fx.forEach(f => {
@@ -83,6 +89,11 @@
       else { g.globalAlpha = 1 - f.a; g.fillStyle = f.col; g.beginPath(); g.arc((f.x + 0.5) * cell, (f.y + 0.5) * cell, cell * (0.15 + f.a * f.size), 0, 7); g.fill(); g.globalAlpha = 1; }
     });
   }
+  // Fuertes con una unidad haitiana encima; durante la animación, solo cuando ya llegó.
+  const tomados = () => Object.keys(E.FORTS).filter(k => s.units.some(u => {
+    const p = pos[u.id] || u;
+    return u.side === 'ht' && u.x + ',' + u.y === k && Math.abs(p.x - u.x) + Math.abs(p.y - u.y) < 0.3;
+  }));
   /* Casillas que la unidad puede atacar este turno (y, si es cañón, las de metralla). */
   function zones(u) {
     const range = E.TYPES[u.type].range, fire = new Set(), grape = new Set();
@@ -149,6 +160,8 @@
           shake = e.type === 'art' && !calm ? 6 * (1 - k) : 0;
         });
         shake = 0; fx = fx.filter(f => f !== puff);
+        if (e.side === 'dr' && e.grape) cuenta.metralla++;
+        if (e.side === 'dr' && e.charge) cuenta.carga++;
         if (e.side === 'dr' && e.grape && e.splash) card('metralla');
         if (e.charge) card('andulleros');
       } else if (e.t === 'flee') {
@@ -219,6 +232,24 @@
     await ask(lista(ks), [['Volver a la batalla', 1]]);
     busy = false; panel();
   }
+  // Una pregunta por unidad, solo si alguna ficha la responde.
+  function pregunta(u) {
+    if (u.type === 'art') return ['metralla', '¿Por qué metralla?'];
+    if (u.type === 'and') return ['andulleros', '¿Qué se sabe?'];
+    if (u.type === 'cav') return ['caballeria', '¿Qué les pasó?'];
+    if (u.side === 'ht') return ['fuerza', '¿Cuántos eran?'];
+    if (/Michel/.test(u.name)) return ['izquierda', '¿Qué hizo?'];
+    return null;
+  }
+  async function porque(k) {
+    if (busy) return;
+    const html = sel ? null : $('info').innerHTML;
+    seen.add(k); unread.delete(k); shown = [...seen].indexOf(k);
+    if (wide.matches) { fichas(); $('completa').scrollTop = 0; return; }
+    busy = true;
+    await ask(fichaHTML(k), [['Volver a la batalla', 1]]);
+    busy = false; panel(html);
+  }
   const AVISO = '<p class="src ficha">Cada ficha indica sus fuentes. Un historiador aún no ha revisado el juego. ¿Viste un error? <a href="https://github.com/samueldaviddelacruz/batallas-dominicanas/issues" target="_blank" rel="noopener">Avísanos</a>.</p>';
   async function archive() {
     if (busy) return;
@@ -252,11 +283,13 @@
     and: 'Si avanzan 2 casillas o más antes de atacar, cargan: más daño y sin respuesta.',
     art: 'Alcance 3. El primer cañonazo espanta a la caballería. A 2 casillas o menos usa metralla, que también hiere a los enemigos pegados al blanco. No mueve y dispara en el mismo turno.',
   };
+  const cura = (x, y) => 'FC'.includes(E.MAP[y][x]);
   function describe(u, mine) {
     const gun = u.type === 'art', gone = gun && to && (to.x !== u.x || to.y !== u.y);
     const key = !mine ? '' : `<p class="clave"><i class="mv"></i>Mover ${gone ? 'Si se mueve, no dispara.' : `<i class="at"></i>${gun ? 'Bala' : 'Atacar'}${gun ? ' <i class="gr"></i>Metralla' : ''}`}</p>`;
     const t = E.terr(u.x, u.y);
-    return `<p><b>${u.name}</b></p>${key}<p>${E.TYPES[u.type].name}, fuerza ${u.hp}/10. ${t.name}${t.def > 0 ? `: defensa +${t.def}` : t.def < 0 ? ': recibe más daño' : ''}.</p><p>${TIPS[u.type]}</p>`;
+    const q = pregunta(u);
+    return `<p class="quien"><b>${u.name}</b>${q ? `<button class="porque" data-k="${q[0]}">${q[1]}</button>` : ''}</p>${key}<p>${E.TYPES[u.type].name}, fuerza ${u.hp}/10. ${t.name}${t.def > 0 ? `: defensa +${t.def}` : t.def < 0 ? ': recibe más daño' : ''}.${u.side === 'dr' && cura(u.x, u.y) ? ' Aquí recupera 1 de fuerza por turno.' : ''}</p><p>${TIPS[u.type]}</p>`;
   }
   function panel(html) {
     const u = sel && E.byId(s, sel), d = foe && E.byId(s, foe), left = s.units.filter(o => o.side === 'dr' && !o.done).length;
@@ -270,7 +303,7 @@
         (f.charge ? '<p>Carga de los andulleros.</p>' : '') + (f.grape ? `<p>Metralla${f.splash.length ? `: también hiere a ${f.splash.length} más` : ''}.</p>` : '');
     } else if (u) $('info').innerHTML = describe(u, true);
     else if (busy) $('info').innerHTML = '<p>Turno haitiano…</p>';
-    else $('info').innerHTML = `<p><b>Tu turno</b></p><p>${left ? `Las unidades con flecha amarilla aún pueden actuar (${left}). Toca una, o termina el turno si ya están bien colocadas.` : 'Todas tus unidades actuaron. Termina el turno.'}</p><p>Resiste hasta las 5:00 p. m.</p>`;
+    else $('info').innerHTML = `<p><b>Tu turno.</b> Resiste hasta las 5:00 p. m.</p><p>${left ? `Toca una unidad con flecha amarilla (${left} por actuar).` : 'Todas tus unidades actuaron. Termina el turno.'}</p><p>Pierdes si entran en Santiago o toman dos fuertes.</p><p class="${tomados().length ? 'peligro' : ''}">Fuertes tomados: ${tomados().length} de 2</p>`;
     fichas(); draw();
   }
   async function commit() {
@@ -304,10 +337,11 @@
     }
     clear();
     const t = E.terr(x, y);
-    panel(o ? describe(o) : `<p><b>${t.name}</b></p><p>Cuesta ${t.cost} de movimiento. ${t.def > 0 ? `Defensa +${t.def}.` : t.def < 0 ? 'Quien lo cruza recibe más daño.' : 'Sin protección.'}</p>`);
+    panel(o ? describe(o) : `<p><b>${t.name}</b></p><p>Cuesta ${t.cost} de movimiento. ${t.def > 0 ? `Defensa +${t.def}.` : t.def < 0 ? 'Quien lo cruza recibe más daño.' : 'Sin protección.'}${cura(x, y) ? ' Tus unidades recuperan 1 de fuerza por turno.' : ''}</p>${E.MAP[y][x] === 'C' ? '<p>Si entra una unidad haitiana, pierdes.</p>' : E.MAP[y][x] === 'F' ? '<p>Si los haitianos toman dos fuertes, pierdes.</p>' : ''}`);
   });
   $('attack').onclick = commit; $('wait').onclick = commit;
   $('cancel').onclick = () => { clear(); panel(); };
+  $('info').onclick = e => { const b = e.target.closest('.porque'); if (b) porque(b.dataset.k); };
   $('cards').onclick = archive; $('leer').onclick = read;
   $('antes').onclick = () => { shown--; fichas(); }; $('luego').onclick = () => { shown++; fichas(); };
   wide.addEventListener('change', fichas);
@@ -319,7 +353,13 @@
     clear(); busy = true; panel();
     await banner('Turno haitiano', 600);
     E.startEnemy(s);
-    while (!s.over && s.units.some(u => u.side === 'ht' && !u.done)) { await perform(() => E.enemyStep(s)); await sleep(60); }
+    while (!s.over && s.units.some(u => u.side === 'ht' && !u.done)) {
+      const antes = tomados();
+      await perform(() => E.enemyStep(s));
+      const cayo = tomados().find(k => !antes.includes(k));
+      if (cayo && !s.over) await banner(`¡Tomaron el fuerte ${E.FORTS[cayo]}! Si toman otro, pierdes`, 1500);
+      await sleep(60);
+    }
     if (s.over) return finish();
     const w = E.nextTurn(s);
     if (s.over) return finish();
@@ -335,21 +375,35 @@
   // Quien pierde también ve lo que pasó.
   const despues = () => lista(['bajas', 'herard', 'juana']);
   const pendientes = () => { const ks = [...unread]; unread.clear(); return ks.length ? `<h2 class="ficha">Lo que no leíste durante la batalla</h2>${lista(ks)}` : ''; };
+  function comparar() {
+    const n = (c, uno, varios) => c === 1 ? `1 ${uno}` : `${c} ${varios}`;
+    const tuya = {
+      tregua: !s.over.win ? `Santiago cayó a ${/^1:/.test(E.clock(s.turn)) ? 'la' : 'las'} ${E.clock(s.turn)}` : s.over.why === 'tiempo' ? 'Resististe hasta las 5:00 p. m.' : 'Rechazaste todos los ataques antes de las 5:00 p. m.',
+      bajas: `${s.lost ? `Perdiste ${n(s.lost, 'unidad', 'unidades')}` : 'No perdiste ninguna unidad'} y ${s.killed ? `derrotaste ${n(s.killed, 'unidad haitiana', 'unidades haitianas')}` : 'no derrotaste ninguna'}.`,
+      metralla: cuenta.metralla ? `La disparaste ${n(cuenta.metralla, 'vez', 'veces')}.` : 'No la usaste.',
+      caballeria: s.fled ? `${n(s.fled, 'unidad huyó', 'unidades huyeron')} al primer cañonazo.` : 'No llegó a huir.',
+      andulleros: cuenta.carga ? `Cargaron ${n(cuenta.carga, 'vez', 'veces')}.` : 'No cargaron.',
+    };
+    return `<h2 class="ficha">Tu batalla y la real</h2>${Object.entries(window.REAL).map(([k, r]) => {
+      const t = window.FICHAS[k].tag;
+      return `<div class="real"><h3>${r.title}</h3><p><b>Tú</b>${tuya[k]}</p><p><b>1844</b><span>${r.text} <i class="tag ${t}">${window.TAGS[t]}</i></span></p></div>`;
+    }).join('')}<p class="src">Una unidad del juego no equivale a una cantidad exacta de hombres. Las fuentes están en las fichas.</p>`;
+  }
   async function finish() {
     ['tregua', 'hoja', 'bajas', 'herard', 'juana'].forEach(k => seen.add(k));
     busy = true; clear(); panel('<p>La batalla terminó.</p>');
     if (!s.over.win) {
-      await ask(`<h2>Santiago ha caído</h2><p>${s.over.why === 'ciudad' ? 'Una unidad haitiana entró en la ciudad.' : 'El ejército haitiano tomó dos fuertes.'} No fue lo que pasó en 1844: la línea aguantó.</p><p><b>Consejo:</b> deja los cañones en los fuertes, espera a que las columnas se acerquen a 2 casillas y guarda la reserva para tapar huecos.</p><h2>Lo que pasó en 1844</h2>${lista(['tregua', 'hoja'])}${despues()}${pendientes()}`, [['Volver a intentar', 1]]);
+      await ask(`<h2>Santiago ha caído</h2><p>${s.over.why === 'ciudad' ? 'Una unidad haitiana entró en la ciudad.' : 'El ejército haitiano tomó dos fuertes.'} No fue lo que pasó en 1844: la línea aguantó.</p><p><b>Consejo:</b> deja los cañones en los fuertes, espera a que las columnas se acerquen a 2 casillas y guarda la reserva para tapar huecos.</p>${comparar()}<h2 class="ficha">Lo que pasó en 1844</h2>${lista(['tregua', 'hoja'])}${despues()}${pendientes()}`, [['Volver a intentar', 1]]);
       return start(false);
     }
     const c = await ask(`<h2>Pierrot pide tregua</h2>${fichaHTML('tregua')}<p>Se cuenta que hubo un engaño. Tienes en la mano una hoja impresa: dice que Hérard fue herido o muerto en Azua. Es falsa.</p>`, [['Mostrarle la hoja', 'hoja'], ['Solo dejarlo retirarse', 'no']]);
     await ask(`<h2>${c === 'hoja' ? 'Pierrot lee la hoja' : 'La hoja se queda en tu mano'}</h2><p>${c === 'hoja' ? 'Si es cierto, la presidencia de Haití está en juego. Pierrot ordena levantar el campo.' : 'Pierrot se retira de todos modos. Pero esto es lo que se cuenta que pasó:'}</p>${fichaHTML('hoja')}`, [['Seguir', 1]]);
     const rank = !s.lost ? 'Ni una sola unidad perdida, como en el parte de Imbert.' : s.lost <= 3 ? 'Una defensa firme.' : 'Ganaste, pero a un precio alto.';
-    await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p><p>Unidades dominicanas perdidas: ${s.lost}. Unidades haitianas derrotadas: ${s.killed}${s.fled ? `, y ${s.fled} en fuga` : ''}.</p>${despues()}${pendientes()}`, [['Jugar otra vez', 1]]);
+    await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p>${comparar()}${despues()}${pendientes()}`, [['Jugar otra vez', 1]]);
     start(false);
   }
   async function start(first) {
-    s = E.create(); clear(); pos = {}; ghosts = {}; fx = []; busy = true; panel('<p>…</p>');
+    s = E.create(); cuenta = { metralla: 0, carga: 0 }; clear(); pos = {}; ghosts = {}; fx = []; busy = true; panel('<p>…</p>');
     if (first) await ask(`<h2>Santiago, 30 de marzo de 1844</h2>
       <p>Haití ocupó esta parte de la isla durante 22 años. El 27 de febrero, los dominicanos declararon su independencia. Un mes después, el ejército haitiano del general Jean-Louis Pierrot avanza por el norte para imponer otra vez el dominio de Haití.</p>
       <p>Mella está reclutando hombres en San José de las Matas. La defensa queda en manos de José María Imbert. Tú das las órdenes.</p>

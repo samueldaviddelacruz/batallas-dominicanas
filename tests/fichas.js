@@ -11,4 +11,5 @@ for (const [k, f] of Object.entries(w.FICHAS)) {
   assert(f.src.length && f.src.every(a => a && doc.includes(a[1] || a[0].replace(/, pp?\. .*/, ''))), `fuente que no está en el archivo: ${k}`);
   assert(ui.includes(`'${k}'`), `ficha que nunca aparece: ${k}`);
 }
+for (const k of Object.keys(w.REAL)) assert(w.FICHAS[k], `comparación sin ficha: ${k}`);
 console.log(Object.keys(rows).length, 'fichas coinciden con las fuentes');
