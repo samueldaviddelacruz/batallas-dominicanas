@@ -32,7 +32,7 @@ A turn-based tactics game about Dominican historical battles, where players lear
 | Portrait map, 9 x 12 | Squares large enough to tap on a phone | Small battlefields; empty space on desktop |
 | No randomness in combat | The forecast is exact, so losses come from choices, not dice | The same moves always give the same battle, which limits replay |
 | Santiago as the first battle | Natural defense map with distinct units and two flanks | Defense only; says nothing yet about attacking |
-| Hosted on GitHub Pages from `main` | Free, updates on push: https://samueldaviddelacruz.github.io/batallas-dominicanas/ | Repo must be public; every push goes live |
+| Hosted on GitHub Pages, published by `.github/workflows/publicar.yml` | Free, updates on push to `main` if types and tests pass: https://samueldaviddelacruz.github.io/batallas-dominicanas/ | Repo must be public; a push that fails the checks leaves the last good version live |
 | History cards never interrupt the battle | The creator found popups broke the flow | Cards are easier to ignore; the playtest must check whether people read them |
 | A selected unit shows its move and attack range; cannons also show grapeshot range | Players could not tell how far a cannon fires | Busier map while a unit is selected |
 | History answers a question the player already has: a button on some units ("¿Por qué metralla?"), and "Tu batalla y la real" on the final screen | Curiosity at the moment of play should teach better than text nobody asked for (idea to test) | More text to source and maintain; a longer final screen, so its cards start closed |

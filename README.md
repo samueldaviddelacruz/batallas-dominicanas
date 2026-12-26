@@ -6,6 +6,7 @@ Táctica por turnos en el navegador. Primer escenario: Santiago, 30 de marzo de 
 - **Desarrollo:** necesita [bun](https://bun.com) 1.5 o más nuevo; la primera vez, `bun install`
 - **Pruebas:** `bun run test` revisa los tipos, las reglas y el equilibrio, y las etiquetas históricas
 - **Después de cambiar `src/`:** `bun run build` genera `js/engine.js`
+- **Publicación:** cada push a `main` se publica solo si las pruebas pasan
 - **Reglas:** `src/engine.ts` (TypeScript, sin interfaz) · **Fichas:** `js/datos.js` · **Interfaz:** `js/ui.js`
 - **Diseño:** `GDD.md` (en inglés)
 - **Historia:** `docs/santiago-1844-fuentes.md`. Ninguna ficha entra al juego sin estar ahí, con su estado.
