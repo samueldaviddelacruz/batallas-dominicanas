@@ -1,5 +1,5 @@
 /* Fichas históricas. La etiqueta es la de su afirmación más débil.
-   Debe coincidir con la tabla de docs/santiago-1844-fuentes.md (lo comprueba tests/fichas.js). */
+   Debe coincidir con la tabla de docs/santiago-1844-fuentes.md (lo comprueba tests/fichas.test.ts). */
 (function () {
   const WP = ['Wikipedia: Battle of Santiago', 'https://en.wikipedia.org/wiki/Battle_of_Santiago_(1844)'];
   const EC = ['El Caribe (2026)', 'https://www.elcaribe.com.do/gente/cultura/zona-retro/santiago-en-armas-la-gesta-que-sostuvo-la-independencia-dominicana/'];

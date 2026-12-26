@@ -14,7 +14,7 @@ Etiquetas:
 
 ## Fichas del juego
 
-La etiqueta de una ficha es la de su afirmación más débil. `node tests/fichas.js` compara esta tabla con el juego.
+La etiqueta de una ficha es la de su afirmación más débil. `bun run test` compara esta tabla con el juego.
 
 | Ficha | Etiqueta | Motivo |
 |---|---|---|

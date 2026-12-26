@@ -1,0 +1,14 @@
+{
+  "name": "batallas-dominicanas",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.5.0",
+  "scripts": {
+    "check": "bun check",
+    "test": "bun test --check",
+    "build": "bun build.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0"
+  }
+}

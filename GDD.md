@@ -2,7 +2,7 @@
 
 Working title: **Batallas de la historia dominicana** · Status: playable prototype, one battle · Updated: 2026-12-26
 
-This file records what the game is and why. Exact numbers live in `js/engine.js`; if they disagree, the code is right
+This file records what the game is and why. Exact numbers live in `src/engine.ts`; if they disagree, the code is right
 and this file needs an update. Historical claims live in `docs/`.
 
 ## 1. Vision
@@ -51,8 +51,8 @@ A turn-based tactics game about Dominican historical battles, where players lear
 - Test for every line: "Is it true, or would this person have said it?"
 - Invented dialogue is never presented as a quote.
 - Toño is invented and labeled so. He may be afraid, proud or wrong. Real people speak only in scenes, labeled "Diálogo recreado", never in bubbles.
-- Scenes: about five lines, 140 characters each, always skippable, not repeated on a retry. The ending does repeat, because it has a choice. `tests/fichas.js` checks labels and length.
-- Every card has a row in the battle's fact file. `node tests/fichas.js` fails if the badges differ.
+- Scenes: about five lines, 140 characters each, always skippable, not repeated on a retry. The ending does repeat, because it has a choice. `bun run test` checks labels and length.
+- Every card has a row in the battle's fact file. `bun run test` fails if the badges differ.
 - A card's badge is the status of its **weakest** claim:
 
 | Badge | Meaning |
@@ -100,7 +100,7 @@ the game says so when one is selected there.
 | Río | 3 | -2 (takes more damage) |
 
 The two-fort loss is checked after every action, not only at the end of a turn. Cavalry's weakness applies when it attacks andulleros.
-The damage formula is `hit()` in `js/engine.js`.
+The damage formula is `hit()` in `src/engine.ts`.
 
 **Opponent AI.** Cavalry leaves the map at the first Dominican cannon shot. From turn 6, units on the left march to the right before attacking again. Enters the city if it can; otherwise makes the best attack in reach; otherwise advances on the city.
 
@@ -128,7 +128,7 @@ The damage formula is `hit()` in `js/engine.js`.
 
 **Difficulty target (proposed):** about half of first-time players win on the first try, most by the third.
 
-**Balance (`node tests/sim.js`):** careful bot 88.5% wins, reckless 73%, doing nothing always loses. The test fails outside 70-95%
+**Balance (`bun run test`):** careful bot 88.5% wins, reckless 73%, doing nothing always loses. The test fails outside 70-95%
 and 50-85%. Both bots only act when they can attack; they never plug gaps or retreat, and never won with fewer than 4 units lost.
 Losing two forts ended only 3 of 400 bot games. These numbers catch big changes; they do not show how people do.
 
