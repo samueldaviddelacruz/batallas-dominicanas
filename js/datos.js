@@ -34,5 +34,52 @@
     caballeria: { title: 'La caballería', text: 'Huyó cuando los cañones abrieron fuego y no volvió a aparecer.' },
     andulleros: { title: 'Los andulleros', text: 'Según Beras, su carga abrió el combate, pero no lo decidió.' },
   };
+  /* Relato. Toño es inventado y es quien opina. Las figuras reales solo hablan en escenas, con la nota de que
+     sus palabras son recreadas. Nada de esto es cita: las citas van en las fichas, con su fuente. */
+  window.VOCES = {
+    viejo: { name: 'Toño, muchos años después', nota: 'Personaje inventado' },
+    tono: { name: 'Toño, ayudante de artillero', nota: 'Personaje inventado' },
+    lopez: { name: 'José María López, artillero', nota: 'Diálogo recreado', real: true },
+    imbert: { name: 'José María Imbert, al mando', nota: 'Diálogo recreado', real: true },
+    enviado: { name: 'Parlamentario haitiano', nota: 'Diálogo recreado', real: true },
+  };
+  // [voz, texto, movimiento en el mapa, opciones]. Cada opción lleva a otra escena de esta lista.
+  window.ESCENAS = {
+    inicio: [
+      ['viejo', 'Haití mandó en esta tierra 22 años. Yo nací en ese tiempo. Nuestra República tenía apenas un mes, y ya venían a quitárnosla.'],
+      ['viejo', 'Llegaron por el oeste, en columnas, con el general Pierrot al frente. Yo nunca había visto tanta gente junta.', 'columnas'],
+      ['imbert', 'Detrás de esta línea está Santiago. De aquí no pasan.'],
+      ['tono', '¡Aquí está la pólvora! ¿Disparamos ya?', 'corre'],
+      ['lopez', 'Todavía no. Déjalos venir. De cerca, la metralla no perdona.'],
+    ],
+    giro: [
+      ['tono', 'Ya no empujan por la izquierda. ¿Se van?'],
+      ['lopez', 'No. Se están juntando. Mira a la derecha.', 'columnas'],
+      ['viejo', 'Entonces lo entendí: ahora venían todos contra nosotros.'],
+    ],
+    tregua: [
+      ['viejo', 'De pronto dejaron de atacar. Tardé un rato en creerlo.', 'retirada'],
+      ['tono', 'Viene un hombre solo. ¡No disparen!', 'enviado'],
+      ['enviado', 'El general Pierrot pide una tregua.', 'encuentro'],
+      ['viejo', 'Se cuenta que los nuestros llevaban una hoja falsa: Hérard, el presidente de Haití, muerto o herido en Azua. ¿Qué harías tú?', null, [['Mostrar la hoja', 'hoja'], ['No mostrarla', 'sinhoja']]],
+    ],
+    hoja: [
+      ['enviado', '¿El presidente Hérard? El general tiene que ver esto ahora mismo.', 'regreso'],
+      ['viejo', 'El parte de Imbert dice que no murió ninguno de los nuestros. Yo solo sé lo que vi.', 'marcha'],
+    ],
+    sinhoja: [
+      ['viejo', 'El hombre volvió con los suyos, y todos se fueron hacia Haití.', 'regreso'],
+      ['viejo', 'El parte de Imbert dice que no murió ninguno de los nuestros. Yo solo sé lo que vi.', 'marcha'],
+    ],
+  };
+  // Frases sueltas de Toño durante la batalla. No detienen el juego y salen una sola vez.
+  window.FRASES = {
+    huida: '¡Los caballos se van! ¡Miren cómo corren!',
+    metralla: 'Se abrió un hueco en la columna… y siguen avanzando.',
+    carga: '¡Ahí va la gente de Sabana Iglesia, a machete limpio!',
+    fuerte: '¡Nos tomaron un fuerte! ¡Hay que sacarlos de ahí!',
+    canon: '¡Perdimos el cañón! ¡Denme un machete!',
+    final: '¡No aflojen ahora! ¡Aguanten!',
+  };
   window.TAGS = { doc: 'Documentado', una: 'Una sola fuente', deb: 'En debate', tra: 'Tradición' };
 })();

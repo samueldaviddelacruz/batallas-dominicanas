@@ -37,6 +37,7 @@ A turn-based tactics game about Dominican historical battles, where players lear
 | A selected unit shows its move and attack range; cannons also show grapeshot range | Players could not tell how far a cannon fires | Busier map while a unit is selected |
 | History answers a question the player already has: a button on some units ("¿Por qué metralla?"), and "Tu batalla y la real" on the final screen | Curiosity at the moment of play should teach better than text nobody asked for (idea to test) | More text to source and maintain; a longer final screen |
 | The turn panel always shows how to lose and how many forts have fallen | After several games, the creator still had to ask what makes you lose | Less room in the panel on small phones |
+| The story is told on the battle map, through Toño, an invented gunner's helper: short scenes at natural breaks, and one-line bubbles that never stop play. Modeled on Final Fantasy Tactics | Players may care more about a person than about facts; replaces most of the intro text (idea to test) | A second voice next to the cards; lines to write for every battle |
 | Upcoming waves and enemy range are hidden | Not a deliberate choice yet; see open questions | Players can be surprised |
 
 **What would reopen the genre choice:** if most playtesters quit before turn 5, or would not play a second battle.
@@ -49,6 +50,8 @@ A turn-based tactics game about Dominican historical battles, where players lear
 - Characters may be partisan. The narrator sticks to facts.
 - Test for every line: "Is it true, or would this person have said it?"
 - Invented dialogue is never presented as a quote.
+- Toño is invented and labeled so. He may be afraid, proud or wrong. Real people speak only in scenes, labeled "Diálogo recreado", never in bubbles.
+- Scenes: about five lines, 140 characters each, always skippable, not repeated on a retry. The ending does repeat, because it has a choice. `tests/fichas.js` checks labels and length.
 - Every card has a row in the battle's fact file. `node tests/fichas.js` fails if the badges differ.
 - A card's badge is the status of its **weakest** claim:
 
@@ -67,7 +70,7 @@ fact file and badge change in the same commit. If a claim loses its only source,
 
 ## 4. Core loop
 
-1. Read the map and the incoming attack.
+1. Watch the opening scene (or skip it), then read the map and the incoming attack.
 2. Act with any units you choose: each may move, attack, or both, once per turn. Using them all is optional.
 3. End the turn; the opponent moves and attacks.
 4. A first-time event adds a short history card without stopping play: in the side panel on wide screens, behind a tappable strip on phones. Cards left unread on a phone appear on the final screen.
@@ -108,7 +111,8 @@ The damage formula is `hit()` in `js/engine.js`.
 - **Lose:** a Haitian unit enters the city, or they hold two forts at once. The turn panel shows both rules and the count; a captured fort gets a red outline, an ✕ and a warning.
 - **Waves (following Imbert's report):** turns 1, 3 and 4 on the left. On turn 6 the survivors there break off to join a new attack on the right; the main assault on the right comes on turn 7.
 - **What it teaches:** why closed columns failed against grapeshot, and how the defense held first the left, then the right.
-- **Ending:** Pierrot asks for a truce, and the player chooses whether to show him the forged leaflet. The choice is flavor: both options lead to the same retreat.
+- **Scenes:** opening (Toño, Imbert, López), the shift to the right on turn 6, and the truce. Toño also comments on six moments of the battle.
+- **Ending:** the envoys meet in the middle of the savanna, and the player chooses whether to show the forged leaflet. The final screen says which choice matches the tradition. The choice is flavor: both options lead to the same retreat.
 - **Facts, conflicts and invented parts:** `docs/santiago-1844-fuentes.md`
 
 **How much of the history is actually played**
@@ -145,6 +149,7 @@ Art is one of the project's biggest challenges, so:
 
 | Date | Who | Finding | Change |
 |---|---|---|---|
+| 2026-12-26 | Creator | Played with Toño's scenes: good, but his last line gave away that the battle was almost over | Line no longer mentions the time |
 | 2026-12-26 | Creator | Did not know what makes you lose | Losing rules and fort count in the turn panel, captured forts marked, healing explained |
 | 2026-12-25 | Creator | Reworked battle: cavalry flight and the shift to the right were clear; won with one unit left | None; watch whether others find the end too tight |
 | 2026-12-25 | Creator | Card popups interrupt the flow | Side panel and phone strip |
@@ -156,7 +161,7 @@ Art is one of the project's biggest challenges, so:
 **Next: 5 friends who have not seen it.** Do not explain the rules.
 
 - **Before:** What do you know about the battle of March 30?
-- **Right after:** Where did you get stuck? What makes you lose? Did you open any history cards or unit questions during the battle, and why or why not? Would you play another one?
+- **Right after:** Where did you get stuck? What makes you lose? Did you open any history cards or unit questions during the battle, and why or why not? Who is Toño? Did you skip his scenes? Would you play another one?
 - **Next day:** Why did the Haitian attack fail? What else do you remember, and did you know it before?
 - **Write down:** phone, minutes played, won or lost, turn reached, tries.
 
@@ -181,6 +186,7 @@ Each new battle needs a fact file before any map or card, and one mechanic of it
 - Should players see enemy range and the next wave in advance?
 - Should weakened Haitian units retreat? Today the truce usually comes with two to five units left.
 - Should the truce include a real decision, clearly labeled as a "what if"?
+- Should Toño carry the story from one battle to the next?
 - Should a short story link one battle to the next? Needs a second battle first.
 - Free, funded or paid?
 - Do battles link into a campaign with units or story carried over?

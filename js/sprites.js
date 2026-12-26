@@ -5,6 +5,15 @@
     dr: { coat: '#f3ead2', trim: '#c8202f', pants: '#8a6a45', hat: '#e2b84f', skin: '#8f5a3a' },
     ht: { coat: '#28418f', trim: '#e04848', pants: '#d8d8d0', hat: '#1b2348', skin: '#5b3826' },
   };
+  // Personajes de las escenas. No conocemos el aspecto real de López ni el uniforme de nadie.
+  const GENTE = {
+    tono: { coat: '#f3ead2', trim: '#7a5230', pants: '#5d6f7d', hat: '#2a1a12', skin: '#8f5a3a' },
+    viejo: { coat: '#dfe3dc', trim: '#7a5230', pants: '#4b4b46', hat: '#e2b84f', skin: '#8f5a3a', beard: '#eef0ee' },
+    lopez: { coat: '#f3ead2', trim: '#c8202f', pants: '#8a6a45', hat: '#8a6a30', skin: '#b07a52' },
+    imbert: { coat: '#2f4a73', trim: '#c8202f', pants: '#e8e2d0', hat: '#1b2348', skin: '#d3a07a' },
+    enviado: { coat: '#28418f', trim: '#e04848', pants: '#d8d8d0', hat: '#1b2348', skin: '#5b3826', flag: 1 },
+    nuestro: { coat: '#f3ead2', trim: '#c8202f', pants: '#8a6a45', hat: '#e2b84f', skin: '#8f5a3a' },
+  };
   function man(g, p, x, y, tall) {
     const r = (c, a, b, w, h) => { g.fillStyle = c; g.fillRect(x + a, y + b, w, h); };
     r(p.skin, 1, 2, 3, 2); r(p.hat, 0, 1, 5, 1); r(p.hat, 1, tall ? -1 : 0, 3, tall ? 2 : 1);
@@ -16,6 +25,11 @@
     const g = c.getContext('2d'), p = P[side];
     const r = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     r('rgba(0,0,0,.28)', 2, 14, 12, 1);
+    if (GENTE[type]) {
+      man(g, GENTE[type], 5, 4);
+      if (GENTE[type].flag) { r('#6d4524', 11, 1, 1, 12); r('#fff', 12, 1, 4, 4); }
+      return c;
+    }
     if (type === 'inf' || type === 'gren') {
       const t = type === 'gren';
       man(g, p, 2, 4, t); man(g, p, 8, 4, t);
@@ -38,6 +52,21 @@
     return c;
   }
   window.sprite = (type, side) => cache[type + side] || (cache[type + side] = make(type, side));
+
+  window.retrato = function (k) {
+    if (cache['R' + k]) return cache['R' + k];
+    const c = document.createElement('canvas'); c.width = c.height = 16;
+    const g = c.getContext('2d'), p = GENTE[k];
+    const r = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    r('#8fae55', 0, 0, 16, 16); r('#b9cfd6', 0, 0, 16, 8);
+    r(p.coat, 2, 12, 12, 4); r(p.trim, 7, 12, 2, 4);
+    r(p.skin, 6, 10, 4, 3); r(p.skin, 4, 4, 8, 7);
+    r(p.hat, 4, 2, 8, 3); if (k !== 'tono') r(p.hat, /imbert|enviado/.test(k) ? 3 : 1, 4, /imbert|enviado/.test(k) ? 10 : 14, 1);
+    r('#1b1512', 6, 6, 1, 1); r('#1b1512', 9, 6, 1, 1);
+    if (p.beard) { r(p.beard, 4, 8, 8, 3); r(p.beard, 5, 11, 6, 1); }
+    r('#5a2f22', 6, 9, 4, 1);
+    return (cache['R' + k] = c);
+  };
 
   const COL = { '.': '#8fae55', r: '#c8a76a', w: '#7f9f4b', '~': '#3f86a8', t: '#7c5b3a', F: '#a99b84', C: '#c9b48e', c: '#879a5b' };
   window.tile = function (ch, x, y) {

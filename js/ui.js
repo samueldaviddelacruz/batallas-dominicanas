@@ -9,6 +9,8 @@
   const wide = matchMedia('(min-width: 800px)');
   let cuenta = { metralla: 0, carga: 0 }; // para comparar con la batalla real
   let shown = -1; // ficha visible en el panel lateral
+  const dicho = new Set(); // escenas y frases ya vistas: no se repiten al reintentar
+  let actores = [], habla = null, hablando = null;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   /* ---------- Sonido ---------- */
@@ -76,6 +78,14 @@
       const pv = o.id === sel && to && !busy ? to : null;
       drawUnit(o, pos[o.id] || pv || o, o.side === 'dr' && o.done && !busy);
     });
+    actores.forEach(a => g.drawImage(window.sprite(a.k, 'dr'), a.x * cell, a.y * cell, cell, cell));
+    if (habla) {
+      const h = habla(), x = (h.x + 0.5) * cell, y = h.y * cell - 2, w = cell * 0.26;
+      g.fillStyle = '#1b211e'; g.fillRect(x - w - 2, y - w - 2, 2 * w + 4, w + 4);
+      g.fillStyle = '#fff'; g.fillRect(x - w, y - w, 2 * w, w);
+      g.fillStyle = '#1b211e'; [-0.5, 0, 0.5].forEach(d => g.fillRect(x + d * w - 1.5, y - w / 2 - 1.5, 3, 3));
+    }
+    colocar();
     const lost = tomados();
     for (const k in E.FORTS) {
       const [x, y] = k.split(',').map(Number), t = lost.includes(k);
@@ -162,10 +172,10 @@
         shake = 0; fx = fx.filter(f => f !== puff);
         if (e.side === 'dr' && e.grape) cuenta.metralla++;
         if (e.side === 'dr' && e.charge) cuenta.carga++;
-        if (e.side === 'dr' && e.grape && e.splash) card('metralla');
-        if (e.charge) card('andulleros');
+        if (e.side === 'dr' && e.grape && e.splash) { card('metralla'); if (!ev.some(o => o.t === 'flee')) dice('metralla'); }
+        if (e.charge) { card('andulleros'); dice('carga'); }
       } else if (e.t === 'flee') {
-        if (!bolted) { bolted = true; banner('¡La caballería huye!', 900); card('caballeria'); }
+        if (!bolted) { bolted = true; banner('¡La caballería huye!', 900); card('caballeria'); dice('huida', true); }
         await anim(420, k => { pos[e.id] = { x: e.from.x, y: e.from.y + (e.to.y - e.from.y) * k * k }; });
         delete ghosts[e.id];
       } else if (e.t === 'hit') {
@@ -185,6 +195,93 @@
   function banner(t, ms) {
     $('banner').textContent = t; $('banner').classList.add('on');
     return sleep(ms).then(() => $('banner').classList.remove('on'));
+  }
+
+  /* ---------- Relato ---------- */
+  const canon = () => s.units.find(u => /^López/.test(u.name));
+  // Toño habla desde el cañón de López; si se pierde, desde la unidad más cercana a la ciudad.
+  const lugar = () => canon() || s.units.filter(u => u.side === 'dr').sort((a, b) => b.y - a.y)[0];
+  function colocar() {
+    const el = $('globo'), u = !el.hidden && lugar();
+    if (!u) return;
+    const p = pos[u.id] || u, W = $('wrap').clientWidth, top = cv.offsetTop, h = el.offsetHeight;
+    el.style.left = Math.max(4, Math.min(W - el.offsetWidth - 4, cv.offsetLeft + (p.x + 0.5) * cell - el.offsetWidth / 2)) + 'px';
+    // Debajo de la unidad, para no tapar a los que atacan.
+    el.style.top = (p.y < 9 ? top + (p.y + 1) * cell + 16 : top + p.y * cell - h - 8) + 'px';
+  }
+  // Una frase solo vale en su momento. Si Toño ya habla, lo urgente lo interrumpe y lo demás espera a repetirse.
+  function dice(k, urgente) {
+    if (dicho.has(k) || s.over || !lugar() || (hablando && !urgente)) return;
+    dicho.add(k);
+    const b = s, el = $('globo'), t = window.FRASES[k], yo = hablando = {};
+    el.innerHTML = `<b>Toño</b>${t}`; el.hidden = false; colocar();
+    (async () => {
+      for (let i = 0; i < 1800 + t.length * 45 && hablando === yo && s === b && !s.over && $('escena').hidden; i += 100) await sleep(100);
+      if (hablando === yo) { hablando = null; el.hidden = true; }
+    })();
+  }
+  /* Escena sobre el mapa. `tropas`: las unidades haitianas que llegan (o, en la tregua, las que se retiran).
+     Devuelve la opción elegida, si la escena tiene una y no se saltó. */
+  async function escena(k, tropas) {
+    if (dicho.has(k)) return;
+    const inicio = k === 'inicio', final = k === 'tregua';
+    if (!final) dicho.add(k); // el final siempre se repite: tiene una decisión
+    const libre = ([x, y]) => !E.unitAt(s, x, y), c = canon();
+    const lados = c ? [[c.x, c.y + 1], [c.x - 1, c.y + 1], [c.x + 1, c.y + 1], [c.x, c.y + 2]] : [];
+    const [tx, ty] = lados.concat([[5, 9], [6, 9], [5, 8], [3, 9]]).find(([x, y]) => y < E.H && libre([x, y])) || [5, 9];
+    // En medio de la sabana, donde no haya una unidad dominicana.
+    const propia = (x, y) => { const u = E.unitAt(s, x, y); return u && u.side === 'dr'; };
+    const [mx, my] = [[3, 4], [3, 3], [3, 5], [6, 4], [6, 3], [3, 2]].find(([x, y]) => !propia(x, y) && !propia(x + 1, y)) || [3, 4];
+    const gente = {
+      tono: { k: 'tono', x: inicio ? 4 : tx, y: inicio ? 9 : ty }, imbert: { k: 'imbert', x: 3, y: 9 },
+      enviado: { k: 'enviado', x: mx, y: -1 }, nuestro: { k: 'nuestro', x: mx + 1, y: 9 },
+    };
+    const { tono, enviado, nuestro } = gente;
+    actores = inicio ? [gente.imbert, tono] : final ? [tono, enviado] : [tono];
+    tropas.forEach(u => { pos[u.id] = { x: u.x, y: final ? u.y : u.y - 5 }; });
+    let viva = true, seguir, eleccion;
+    // Una orden nueva sobre la misma figura anula la anterior.
+    const va = (o, x, y, ms) => {
+      const a = { x: o.x, y: o.y }, yo = o.orden = {};
+      return anim(ms, q => { if (viva && o.orden === yo) { o.x = a.x + (x - a.x) * q; o.y = a.y + (y - a.y) * q; } });
+    };
+    const mueve = {
+      columnas: () => tropas.forEach(u => va(pos[u.id], u.x, u.y, 1800)),
+      corre: async () => { await va(tono, tx, 9, 130 * Math.abs(tx - 4)); await va(tono, tx, ty, 130 * Math.abs(ty - 9)); },
+      retirada: () => tropas.forEach((u, i) => va(pos[u.id], 1 + i % 8, Math.floor(i / 8), 1800)),
+      enviado: () => va(enviado, mx, my, 1600),
+      encuentro: () => { va(enviado, mx, my, 300); actores.push(nuestro); va(nuestro, mx + 1, my, 1400); },
+      regreso: () => { va(enviado, mx, -1, 1600); va(nuestro, mx + 1, 9, 1600); },
+      marcha: () => tropas.forEach(u => va(pos[u.id], pos[u.id].x, -3, 1800)),
+    };
+    const el = $('escena');
+    el.style.minHeight = wide.matches ? '' : $('panel').offsetHeight + 'px';
+    el.hidden = false;
+    const boton = (t, v, main) => {
+      const o = document.createElement('button'); o.textContent = t; if (main) o.className = 'main';
+      o.onclick = e => { e.stopPropagation(); seguir(v); }; return o;
+    };
+    const lineas = window.ESCENAS[k].slice();
+    while (lineas.length) {
+      let [v, texto, m, opciones] = lineas.shift();
+      if (v === 'lopez' && !c) v = 'imbert'; // su cañón ya cayó
+      $('cara').getContext('2d').drawImage(window.retrato(v), 0, 0);
+      $('voz').textContent = window.VOCES[v].name; $('nota').textContent = window.VOCES[v].nota; $('texto').textContent = texto;
+      const quien = v === 'lopez' ? c : actores.find(a => a.k === v);
+      habla = quien ? () => quien : null;
+      const bs = opciones ? opciones.map(([t, id], i) => boton(t, id, !i)) : [boton('Saltar', 'saltar'), boton('Seguir', 'seguir', true)];
+      $('avanza').replaceChildren(...bs);
+      const sigue = new Promise(r => { seguir = r; });
+      el.onclick = opciones ? null : () => seguir('seguir');
+      el.onkeydown = opciones ? null : e => { if (e.key === 'Escape') seguir('saltar'); };
+      if (m) mueve[m](); else draw();
+      (opciones ? el : bs[1]).focus({ preventScroll: true });
+      const r = await sigue;
+      if (r === 'saltar') break;
+      if (opciones) { eleccion = r; lineas.push(...window.ESCENAS[r]); }
+    }
+    viva = false; el.hidden = true; actores = []; habla = null; pos = {}; draw();
+    return eleccion;
   }
 
   /* ---------- Fichas y diálogos ---------- */
@@ -354,20 +451,24 @@
     await banner('Turno haitiano', 600);
     E.startEnemy(s);
     while (!s.over && s.units.some(u => u.side === 'ht' && !u.done)) {
-      const antes = tomados();
+      const antes = tomados(), hubo = canon();
       await perform(() => E.enemyStep(s));
       const cayo = tomados().find(k => !antes.includes(k));
       if (cayo && !s.over) await banner(`¡Tomaron el fuerte ${E.FORTS[cayo]}! Si toman otro, pierdes`, 1500);
+      if (hubo && !canon()) dice('canon', true); else if (cayo) dice('fuerte', true);
       await sleep(60);
     }
     if (s.over) return finish();
-    const w = E.nextTurn(s);
+    const ya = new Set(s.units.map(u => u.id)), w = E.nextTurn(s);
     if (s.over) return finish();
+    panel('<p>…</p>');
+    if (w && w.join) await escena('giro', s.units.filter(u => !ya.has(u.id)));
     draw();
     await banner(w ? (w.join ? 'Se juntan y atacan por la derecha' : `Otro ataque por la ${w.side.replace(/o$/, 'a')}`) : E.clock(s.turn), w ? 1300 : 700);
     if (w && w.side === 'derecho') card('derecha');
     const porTurno = { 3: 'ocupacion', 5: 'fuerza', 8: 'rio' }[s.turn];
     if (porTurno) card(porTurno);
+    if (s.turn === E.MAX_TURN) dice('final', true);
     busy = false; panel();
   };
 
@@ -396,19 +497,21 @@
       await ask(`<h2>Santiago ha caído</h2><p>${s.over.why === 'ciudad' ? 'Una unidad haitiana entró en la ciudad.' : 'El ejército haitiano tomó dos fuertes.'} No fue lo que pasó en 1844: la línea aguantó.</p><p><b>Consejo:</b> deja los cañones en los fuertes, espera a que las columnas se acerquen a 2 casillas y guarda la reserva para tapar huecos.</p>${comparar()}<h2 class="ficha">Lo que pasó en 1844</h2>${lista(['tregua', 'hoja'])}${despues()}${pendientes()}`, [['Volver a intentar', 1]]);
       return start(false);
     }
-    const c = await ask(`<h2>Pierrot pide tregua</h2>${fichaHTML('tregua')}<p>Se cuenta que hubo un engaño. Tienes en la mano una hoja impresa: dice que Hérard fue herido o muerto en Azua. Es falsa.</p>`, [['Mostrarle la hoja', 'hoja'], ['Solo dejarlo retirarse', 'no']]);
-    await ask(`<h2>${c === 'hoja' ? 'Pierrot lee la hoja' : 'La hoja se queda en tu mano'}</h2><p>${c === 'hoja' ? 'Si es cierto, la presidencia de Haití está en juego. Pierrot ordena levantar el campo.' : 'Pierrot se retira de todos modos. Pero esto es lo que se cuenta que pasó:'}</p>${fichaHTML('hoja')}`, [['Seguir', 1]]);
+    if (s.over.why === 'tiempo') $('clock').textContent = '5:00 p. m.';
+    const c = await escena('tregua', s.units.filter(u => u.side === 'ht'));
+    s.units = s.units.filter(u => u.side === 'dr'); draw();
+    const nota = c === 'hoja' ? '<p>Mostraste la hoja falsa. Es lo que se cuenta que hicieron en 1844.</p>' : c === 'sinhoja' ? '<p>No mostraste la hoja falsa. Se cuenta que en 1844 sí lo hicieron.</p>' : '';
     const rank = !s.lost ? 'Ni una sola unidad perdida, como en el parte de Imbert.' : s.lost <= 3 ? 'Una defensa firme.' : 'Ganaste, pero a un precio alto.';
-    await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p>${comparar()}${despues()}${pendientes()}`, [['Jugar otra vez', 1]]);
+    await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p>${nota}${comparar()}<h2 class="ficha">Lo que pasó en 1844</h2>${lista(['tregua', 'hoja'])}${despues()}${pendientes()}`, [['Jugar otra vez', 1]]);
     start(false);
   }
   async function start(first) {
     s = E.create(); cuenta = { metralla: 0, carga: 0 }; clear(); pos = {}; ghosts = {}; fx = []; busy = true; panel('<p>…</p>');
+    if (first) await escena('inicio', s.units.filter(u => u.side === 'ht'));
     if (first) await ask(`<h2>Santiago, 30 de marzo de 1844</h2>
-      <p>Haití ocupó esta parte de la isla durante 22 años. El 27 de febrero, los dominicanos declararon su independencia. Un mes después, el ejército haitiano del general Jean-Louis Pierrot avanza por el norte para imponer otra vez el dominio de Haití.</p>
-      <p>Mella está reclutando hombres en San José de las Matas. La defensa queda en manos de José María Imbert. Tú das las órdenes.</p>
+      <p>Defiende la ciudad del ejército haitiano. José María Imbert está al mando; tú das sus órdenes.</p>
       <ul><li>En cada turno, cada unidad puede actuar una vez: moverse, atacar o ambas cosas. No tienes que usarlas todas.</li><li>Resiste hasta las 5:00 p. m. (10 turnos).</li><li>Pierdes si el enemigo entra en Santiago o toma dos fuertes.</li><li>Los cañones hieren a varias unidades si vienen pegadas.</li></ul>
-      <p class="src">Basado en trabajos de historiadores y en prensa; ningún historiador ha revisado aún el juego. Mapa esquemático y arte provisional.</p>`, [['A las armas', 1]]);
+      <p class="src">Basado en trabajos de historiadores y en prensa; ningún historiador ha revisado aún el juego. Toño es un personaje inventado, y los diálogos son recreados. Mapa esquemático y arte provisional.</p>`, [['A las armas', 1]]);
     await banner('12:00. Atacan por la izquierda', 1200);
     card('izquierda');
     busy = false; panel();

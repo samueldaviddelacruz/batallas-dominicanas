@@ -12,4 +12,15 @@ for (const [k, f] of Object.entries(w.FICHAS)) {
   assert(ui.includes(`'${k}'`), `ficha que nunca aparece: ${k}`);
 }
 for (const k of Object.keys(w.REAL)) assert(w.FICHAS[k], `comparación sin ficha: ${k}`);
+// Relato: toda voz declara qué es; una figura real nunca habla sin la nota, ni en las frases sueltas.
+for (const v of Object.values(w.VOCES)) assert.equal(v.nota, v.real ? 'Diálogo recreado' : 'Personaje inventado', v.name);
+for (const [k, e] of Object.entries(w.ESCENAS)) {
+  const opcion = Object.values(w.ESCENAS).some(o => o.some(l => (l[3] || []).some(p => p[1] === k)));
+  assert(opcion || ui.includes(`escena('${k}'`), `escena que nunca aparece: ${k}`);
+  for (const [v, t, , ops] of e) {
+    assert((ops || []).every(p => w.ESCENAS[p[1]]), `opción sin escena en ${k}`);
+    assert(w.VOCES[v] && t.length <= 140 && !/[«»]/.test(t), `línea inválida en ${k}: ${t}`);
+  }
+}
+for (const k of Object.keys(w.FRASES)) assert(ui.includes(`dice('${k}'`), `frase que nunca aparece: ${k}`);
 console.log(Object.keys(rows).length, 'fichas coinciden con las fuentes');

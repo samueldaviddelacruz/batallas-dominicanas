@@ -105,6 +105,11 @@ Las fuentes usan "ocupación", "dominación" y "anexión". El juego dice "ocupac
 - Los uniformes y colores son arte provisional, sin investigar.
 - "Pelletier" manda una unidad de infantería por conveniencia; su puesto exacto no consta en lo leído.
 - Los diálogos son inventados, salvo que se indique que son cita.
+- **Toño, el ayudante de artillero, no existió.** Es el narrador del juego. Lo que dicen Imbert y López en las escenas es recreado:
+  que López mandara esperar parte de que dejaron avanzar la columna antes de la metralla, [BE] p. 56, pero no consta quién dio la orden.
+- **La tregua en el mapa.** El encuentro en medio de la sabana sigue a [BE] p. 56. Las palabras, la bandera blanca y la reacción del
+  parlamentario son recreadas. Que se mostrara la hoja es tradición, [LC]; no mostrarla es una opción inventada.
+- Los retratos y la apariencia de Imbert y López son arte provisional, sin investigar.
 
 ## Fuentes
 
