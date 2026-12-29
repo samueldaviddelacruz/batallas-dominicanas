@@ -44,6 +44,8 @@ La etiqueta de una ficha es la de su afirmación más débil. `bun run test` com
 | Dios al norte, Patria al sur de Dios, Libertad más al sur; el cementerio al oeste de Libertad | Una sola fuente | [BE] p. 54 |
 | José María López mandaba la artillería | Documentado | [BE] [WP] [EC] [DL] |
 | Cañón "de a ocho", el mayor, en Dios; "de a dos" en Libertad | Una sola fuente | [BE] pp. 54 y 61 |
+| José Gómez manejó una pieza en Patria, a las órdenes de Lorenzo Mieses | Una sola fuente; no se usa aún | "Soldados de la Independencia", Clío 190 (2015) |
+| Dos de los tres cañones eran de bronce | Una sola fuente; no se usa aún | [CF] |
 | Batallón La Flor (Ángel Reyes) en Dios; tropas de La Vega en Libertad | Una sola fuente | [BE] pp. 54-55 |
 | Valerio y la gente de Sabana Iglesia, junto al cementerio viejo | Documentado | [BE] p. 55; [EC] |
 | Salcedo cubría la retaguardia en el fuerte San Luis | Una sola fuente | [BE] p. 55 |
@@ -84,6 +86,9 @@ Las fuentes usan "ocupación", "dominación" y "anexión". El juego dice "ocupac
 - **La carga de los andulleros.** Beras deduce que fue el primer choque, junto al fuerte Libertad, contra una columna
   avanzada, y que no decidió la batalla. También discute si eran jinetes, infantes o ambos. [BE] pp. 59-63.
 - **Artillería haitiana.** Según Torrente, citado en [BE] p. 65, las balas que traían no servían para sus cañones.
+- **Cañones oxidados.** [DA] cuenta que desenterraron cañones viejos, los montaron en soportes fijos en forma de X y los apuntó
+  un suizo, antiguo artillero. Escribió siete años después, no nombra a López y describe un bosque, no una sabana. [CF] lo repite con
+  dudas y habla de tres cañones, dos de ellos de bronce. No se usa en el juego. Detalles en `arte-canon.md`.
 - **Persecución.** [EC] dice que Valerio persiguió a Pierrot hasta más allá de la frontera; [DL] cuenta una
   retirada pactada con Imbert. No se usa en el juego.
 - **Felipe Vásquez.** [BE] p. 52 y [WP] dicen que dejó el mando por salud; [EC], que reorganizó las tropas. No se usa.
@@ -123,6 +128,8 @@ Las fuentes usan "ocupación", "dominación" y "anexión". El juego dice "ocupac
 - [ED] Katherine Reyes, El Día, 30-3-2016: https://eldia.com.do/la-batalla-del-30-de-marzo-una-victoria-que-conjuro-la-amenaza-haitiana/
 - [AC] Nestor Piron, Acento, 30-3-2026: https://acento.com.do/actualidad/conocias-esto-sobre-la-batalla-del-30-de-marzo-9650217.html
 - [DO] Emilia Pereyra, Diario Libre, 16-2-2017 (cita a Moya Pons y Rodríguez Demorizi): https://www.diariolibre.com/especiales/la-dominacion-haitiana-sacudio-a-la-poblacion-de-la-epoca-DX6154713
+- [CF] César Franco B., director del Archivo Histórico de Santiago, copiado en un blog: https://saberespermanentes.blogspot.com/2008/03/la-batalla-de-30-de-marzo.html
+- [DA] Gustave d'Alaux, Revue des Deux Mondes, tomo 10 (1851): https://fr.wikisource.org/wiki/L%E2%80%99Empereur_Soulouque_et_son_empire/06
 - [WO] https://es.wikipedia.org/wiki/Ocupaci%C3%B3n_haitiana_de_Santo_Domingo
 - [WOE] https://en.wikipedia.org/wiki/Haitian_occupation_of_Santo_Domingo
 
