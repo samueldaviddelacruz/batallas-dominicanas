@@ -394,8 +394,8 @@
     orden().forEach(({ x, y }) => {
       const e = edificio.get(x + ',' + y), hueco = e && e.delante && campo() && hojas.edificios;
       const pts = cara(x, y), h = alt(x, y), k = x + ',' + y, u = at(x, y), ch = e ? e.casilla || 'C' : SUELO[y][x];
-      // El suelo de un fuerte o cementerio va todo de una vez, y encima sus muros de atrás.
-      if (hueco && x === e.x && y === e.y) { casillas.forEach(c => { if (edificio.get(c.x + ',' + c.y) === e) { const p = cara(c.x, c.y); piso(c.x, c.y, p); tinte(p, h); } }); construir(e, e.img[0]); }
+      // El suelo de un fuerte o cementerio va todo de una vez, y encima sus muros de atrás. Toca en esta casilla: ya está dibujado el terreno de detrás, y falta quien está en el centro.
+      if (hueco && x === e.x && y === e.y + 2) { casillas.forEach(c => { if (edificio.get(c.x + ',' + c.y) === e) { const p = cara(c.x, c.y); piso(c.x, c.y, p); tinte(p, h); } }); construir(e, e.img[0]); }
       paredes(x, y).forEach(w => {
         if (campo()) return pared(x, y, w);
         traza(w.pts); g.fillStyle = w.tono ? '#6b4a30' : '#87603f'; g.fill();
