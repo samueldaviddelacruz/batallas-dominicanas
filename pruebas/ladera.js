@@ -107,8 +107,27 @@
   // Cuánto se aparta la unidad del centro de su casilla mientras camina o recibe un golpe.
   function aparte(u) {
     if (!u.paso) return [u.sacude || 0, 0];
-    const { de, a, k } = u.paso, [p, q, m] = [de, a, u].map(o => medio(o.x, o.y)), salto = alt(de.x, de.y) === alt(a.x, a.y) ? 0 : Math.sin(Math.PI * k) * lift * 0.5;
-    return [p[0] + (q[0] - p[0]) * k - m[0], p[1] + (q[1] - p[1]) * k - m[1] - salto];
+    const { de, a, k, z } = u.paso, piso = o => { const [x, y] = medio(o.x, o.y); return [x, y + alt(o.x, o.y) * lift]; }, [p, q] = [de, a].map(piso), m = medio(u.x, u.y);
+    return [p[0] + (q[0] - p[0]) * k - m[0], p[1] + (q[1] - p[1]) * k - z * lift - m[1]];
+  }
+  /* Cambiar de altura. Cada tramo: [ms, avance al empezar y al terminar, qué hace]. El borde entre las dos casillas está en 0,5. */
+  const SUBIR = [[130, 0, 0.3, 'anda'], [110, 0.3, 0.3, 'toma'], [230, 0.3, 0.66, 'salta'], [140, 0.66, 0.66, 'cae'], [140, 0.66, 1, 'anda']];
+  const BAJAR = [[175, 0, 0.42, 'anda'], [80, 0.42, 0.42, 'toma'], [210, 0.42, 0.72, 'salta'], [180, 0.72, 0.72, 'cae'], [120, 0.72, 1, 'anda']];
+  const AIRE_COL = { and: [4, 6, 0, 4], inf: [4, 7, 7, 4] }; // el cuadro de caminar con las piernas más abiertas, según el lado
+  // Dónde va la unidad a los "ms" de empezar el paso: avance k, altura z, píxeles que se agacha y si está en el aire.
+  function momento(u, de, a, ms) {
+    const h0 = alt(de.x, de.y), h1 = alt(a.x, a.y), sube = h1 - h0;
+    if (!sube) { const k = Math.min(1, ms / 420); return { k, z: h0, baja: 0, que: 'anda', fin: k === 1 }; }
+    if (u.type === 'art') { const k = Math.min(1, ms / 700), e = Math.max(0, Math.min(1, (k - 0.25) / 0.5)); return { k, z: h0 + sube * e * e * (3 - 2 * e), baja: 0, que: 'anda', fin: k === 1 }; } // el cañón rueda, no salta
+    for (const [dura, k0, k1, que] of sube > 0 ? SUBIR : BAJAR) {
+      if (ms >= dura) { ms -= dura; continue; }
+      const t = ms / dura, aire = que === 'salta';
+      // Al subir pasa primero por encima del borde y después avanza; al bajar se deja caer.
+      const z = aire ? (sube > 0 ? h0 + 3.85 * t - 2.85 * t * t : h0 + 0.6 * t - 1.6 * t * t) : k0 < 0.5 ? h0 : h1;
+      const baja = que === 'toma' ? (sube > 0 ? 6 : 3) * Math.sin(Math.PI / 2 * t) : que === 'cae' ? (sube > 0 ? 4 : 7) * Math.sin(Math.PI * (0.2 + 0.8 * t)) : 0;
+      return { k: k0 + (k1 - k0) * (aire && sube > 0 ? t ** 1.5 : t), z, baja: Math.round(baja), que, fin: false };
+    }
+    return { k: 1, z: h1, baja: 0, que: 'anda', fin: true };
   }
   function mirando(u) {
     const a = lado(u);
@@ -176,17 +195,21 @@
 
   async function caminar(u, t) { // quien llama libera el tablero
     const ruta = []; for (let c = { x: t.x, y: t.y }; c.x !== u.x || c.y !== u.y; c = desde.get(c.x + ',' + c.y)) ruta.unshift(c);
-    ocupado = true; reach = new Map(); const t0 = performance.now(), sitio = c => orden().findIndex(o => o.x === c.x && o.y === c.y);
-    let de = { x: u.x, y: u.y };
+    ocupado = true; reach = new Map(); const sitio = c => orden().findIndex(o => o.x === c.x && o.y === c.y);
+    let de = { x: u.x, y: u.y }, hechas = 0;
     for (const a of ruta) {
       u.d = [a.x - de.x, a.y - de.y];
-      for (let ini = performance.now(), k = 0; k < 1 && !quieto();) {
-        k = Math.min(1, (performance.now() - ini) / 420);
-        const c = sitio(de) > sitio(a) ? de : a; // se dibuja con la casilla de delante, para que el suelo no le tape los pies
-        u.x = c.x; u.y = c.y; u.paso = { de, a, k }; u.cuadro = [lado(u), Math.floor((performance.now() - t0) / 70) % 8];
+      const [atras, delante] = sitio(de) < sitio(a) ? [de, a] : [a, de];
+      for (let ini = performance.now(), fin = quieto(); !fin;) {
+        const m = momento(u, de, a, performance.now() - ini); fin = m.fin;
+        // Se dibuja con la casilla de delante, para que el suelo no le tape los pies, salvo si esa es más alta y la unidad sigue abajo.
+        const c = m.z < alt(delante.x, delante.y) ? atras : delante;
+        u.x = c.x; u.y = c.y; u.paso = { de, a, ...m };
+        // Las piernas avanzan con la distancia, no con el reloj: si se detiene en el borde, dejan de caminar.
+        u.cuadro = m.que === 'anda' ? [lado(u), Math.floor((hechas + m.k) * 6) % 8] : m.que === 'salta' ? [lado(u), (AIRE_COL[u.type] || [0, 0, 0, 0])[lado(u)]] : [8 + lado(u), 0];
         draw(); await espera(16);
       }
-      u.x = a.x; u.y = a.y; de = a;
+      u.x = a.x; u.y = a.y; de = a; hechas++;
     }
     u.paso = u.cuadro = null; encarar();
   }
@@ -279,8 +302,26 @@
     g.lineWidth = 3; g.strokeStyle = 'rgba(20,28,24,.9)'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y);
   }
   function unidad(u) {
-    const f = imagen(u), [x, y, n, alto] = caja(u);
-    if (f) { const [a, b, w, h] = f.borde; g.drawImage(f.img, a, b, w, h, x, y, n, alto); } else g.drawImage(window.sprite(u.type, u.side), x, y, n, n);
+    const f = imagen(u), [x, y, n, alto] = caja(u), baja = u.paso ? u.paso.baja : 0;
+    if (!f) { const m = baja * n / 60; return g.drawImage(window.sprite(u.type, u.side), x, y + m, n, n - m); }
+    const [a, b, w, h] = f.borde, s = alto / h;
+    if (!baja) return g.drawImage(f.img, a, b, w, h, x, y, n, alto);
+    // Agacharse: el cuerpo baja unos píxeles sobre las piernas y los pies no se mueven.
+    const muslo = h - (f.sobra || 0) - 20, hy = Math.round(muslo * s), by = Math.round(baja * s);
+    g.drawImage(f.img, a, b + muslo, w, h - muslo, x, y + hy, n, alto - hy);
+    g.drawImage(f.img, a, b, w, muslo + 1, x, y + by, n, (muslo + 1) * s);
+  }
+  // Sombra a los pies. En un salto se queda en el suelo: así se nota que la unidad está en el aire.
+  function sombra(u) {
+    if (!imagen(u) || pruebas[cual] && u.type === 'and') return;
+    let [X, Y] = medio(u.x, u.y);
+    if (u.paso) {
+      const { de, a, k, z } = u.paso, suelo = k < 0.5 ? de : a, h = alt(suelo.x, suelo.y);
+      if (h < alt(u.x, u.y)) return; // el suelo que pisa queda detrás de la loma
+      const [ax, ay] = aparte(u); X += ax; Y += ay + (z - h) * lift;
+    } else X += u.sacude || 0;
+    const s = escala(60); Y += th * 0.18 - 4 * s; g.fillStyle = 'rgba(20,30,16,.30)';
+    [6, 9, 11, 11, 9, 6].forEach((m, i) => g.fillRect(Math.round(X - m * s), Math.round(Y) + i * s, 2 * m * s, s));
   }
   function draw() {
     const r = window.devicePixelRatio || 1, base = () => g.setTransform(r, 0, 0, r, 0, 0);
@@ -312,7 +353,7 @@
         if (u === S) { traza(pts); g.lineWidth = 3; g.strokeStyle = '#f5d547'; g.stroke(); }
       }
       if (campo()) plantas(x, y); else if (ch === 'w') arbol(x, y);
-      if (u) unidad(u);
+      if (u) { sombra(u); unidad(u); }
     });
     // Lo que tapa una loma se ve tenue, para no perder unidades.
     g.globalAlpha = 0.35; units.forEach(unidad); g.globalAlpha = 1;
