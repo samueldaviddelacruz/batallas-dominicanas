@@ -80,25 +80,25 @@
   /* Imágenes de prueba para el andullero: se eligen en la página y no salen del navegador. */
   const pruebas = []; let cual = 0;
   // Ocho vistas del andullero hechas con PixelLab. Todas comparten recorte, para que no salte al girar.
-  const VISTAS = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'], girado = {}, infante = {}; // infante: línea haitiana, solo de pie
+  const VISTAS = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'], girado = {}, infante = {}, tirador = {}; // infante: línea haitiana; tirador: línea dominicana
   function traer(archivo, lista, n = 4) {
     const i = new Image();
     i.onload = () => { lista(i); draw(); };
     i.onerror = () => { if (n) setTimeout(traer, 400, archivo, lista, n - 1); };
     i.src = `arte/${archivo}?v=10${n < 4 ? '&otra=' + n : ''}`;
   }
-  [['andullero-1', girado], ['infante-1', infante]].forEach(([carpeta, vistas]) => traer(carpeta + '/tira.png', i => VISTAS.forEach((v, k) => { vistas[v] = { img: i, borde: [k * 64, 2, 64, 60] }; })));
+  [['andullero-1', girado], ['infante-1', infante], ['tirador-1', tirador]].forEach(([carpeta, vistas]) => traer(carpeta + '/tira.png', i => VISTAS.forEach((v, k) => { vistas[v] = { img: i, borde: [k * 64, 2, 64, 60] }; })));
   /* Movimiento: cuadros de 84 px. Cada grupo de 4 filas va en orden sureste, suroeste, noroeste, noreste.
-     Andullero: 0 caminar, 4 machetazo, 8 caída, 12 victoria (solo sureste). Infante: 0 caminar, 4 disparo, 8 caída, 12 victoria (solo suroeste). */
+     Andullero: 0 caminar, 4 machetazo, 8 caída, 12 victoria (solo sureste). Infante: 0 caminar, 4 disparo, 8 caída, 12 victoria (solo suroeste). Tirador: igual, con la victoria al sureste. */
   const hojas = {}; let ocupado = false;
-  traer('andullero-1/moviendo.png', i => { hojas.and = i; }); traer('infante-1/moviendo.png', i => { hojas.inf = i; });
+  traer('andullero-1/moviendo.png', i => { hojas.and = i; }); traer('infante-1/moviendo.png', i => { hojas.inf = i; }); traer('tirador-1/moviendo.png', i => { hojas.tir = i; });
   /* Campo: suelo.png y plantas.png salen de arte/campo-1/hacer.py. Solo se usan en diagonal. */
   traer('campo-1/suelo.png', i => { hojas.suelo = i; }); traer('campo-1/plantas.png', i => { hojas.plantas = i; });
   const PLANTAS = { palma: [0, 83, 41], arbol: [85, 92, 45], arbusto: [179, 48, 24], hierba: [229, 37, 18] }; // izquierda, ancho y eje; 124 px de alto, pie en el 118
   const campo = () => vista === 'diagonal' && hojas.suelo && hojas.plantas;
   const escala = alto => { const r = window.devicePixelRatio || 1, e = tw * r / alto; return (e >= 1 ? Math.round(e) : e) / r; };
-  const animado = u => u.type === 'and' || (u.type === 'inf' && u.side === 'ht');
-  const cuadro = (u, fila, col) => ({ img: hojas[u.type], borde: [col * 84, fila * 84, 84, 84], alto: 60, sobra: 12 });
+  const animado = u => u.type === 'and' || u.type === 'inf', clase = u => u.type === 'inf' && u.side === 'dr' ? 'tir' : u.type;
+  const cuadro = (u, fila, col) => ({ img: hojas[clase(u)], borde: [col * 84, fila * 84, 84, 84], alto: 60, sobra: 12 });
   const GOLPE = [70, 80, 80, 90, 130, 80, 130, 100, 80], TIRO = [100, 120, 160, 160, 120, 120, 120, 120, 100], CAIDA = [80, 110, 120, 120, 120, 130, 120, 100, 1400], GRITO = [100, 80, 90, 110, 220, 120, 110, 120, 260];
   const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const espera = ms => new Promise(ok => setTimeout(ok, ms));
@@ -113,7 +113,7 @@
   /* Cambiar de altura. Cada tramo: [ms, avance al empezar y al terminar, qué hace]. El borde entre las dos casillas está en 0,5. */
   const SUBIR = [[130, 0, 0.3, 'anda'], [110, 0.3, 0.3, 'toma'], [230, 0.3, 0.66, 'salta'], [140, 0.66, 0.66, 'cae'], [140, 0.66, 1, 'anda']];
   const BAJAR = [[175, 0, 0.42, 'anda'], [80, 0.42, 0.42, 'toma'], [210, 0.42, 0.72, 'salta'], [180, 0.72, 0.72, 'cae'], [120, 0.72, 1, 'anda']];
-  const AIRE_COL = { and: [4, 6, 0, 4], inf: [4, 7, 7, 4] }; // el cuadro de caminar con las piernas más abiertas, según el lado
+  const AIRE_COL = { and: [4, 6, 0, 4], inf: [4, 7, 7, 4], tir: [6, 4, 2, 0] }; // el cuadro de caminar con las piernas más abiertas, según el lado
   // Dónde va la unidad a los "ms" de empezar el paso: avance k, altura z, píxeles que se agacha y si está en el aire.
   function momento(u, de, a, ms) {
     const h0 = alt(de.x, de.y), h1 = alt(a.x, a.y), sube = h1 - h0;
@@ -131,10 +131,10 @@
   }
   function mirando(u) {
     const a = lado(u);
-    if (u.cuadro && hojas[u.type] && animado(u)) return cuadro(u, ...u.cuadro);
-    return (u.type === 'and' ? girado : infante)[(vista === 'frente' ? ['east', 'south', 'west', 'north'] : ['south-east', 'south-west', 'north-west', 'north-east'])[a]];
+    if (u.cuadro && hojas[clase(u)] && animado(u)) return cuadro(u, ...u.cuadro);
+    return (u.type === 'and' ? girado : u.side === 'dr' ? tirador : infante)[(vista === 'frente' ? ['east', 'south', 'west', 'north'] : ['south-east', 'south-west', 'north-west', 'north-east'])[a]];
   }
-  const imagen = u => u.type === 'and' ? pruebas[cual] || mirando(u) : u.type === 'inf' && u.side === 'ht' && mirando(u);
+  const imagen = u => u.type === 'and' ? pruebas[cual] || mirando(u) : u.type === 'inf' && mirando(u);
   // Los haitianos miran al dominicano más cercano.
   function encarar() {
     const lejos = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
@@ -206,7 +206,7 @@
         const c = m.z < alt(delante.x, delante.y) ? atras : delante;
         u.x = c.x; u.y = c.y; u.paso = { de, a, ...m };
         // Las piernas avanzan con la distancia, no con el reloj: si se detiene en el borde, dejan de caminar.
-        u.cuadro = m.que === 'anda' ? [lado(u), Math.floor((hechas + m.k) * 6) % 8] : m.que === 'salta' ? [lado(u), (AIRE_COL[u.type] || [0, 0, 0, 0])[lado(u)]] : [8 + lado(u), 0];
+        u.cuadro = m.que === 'anda' ? [lado(u), Math.floor((hechas + m.k) * 6) % 8] : m.que === 'salta' ? [lado(u), (AIRE_COL[clase(u)] || [0, 0, 0, 0])[lado(u)]] : [8 + lado(u), 0];
         draw(); await espera(16);
       }
       u.x = a.x; u.y = a.y; de = a; hechas++;
@@ -234,7 +234,13 @@
     if (e) { u.d = [e.x - u.x, e.y - u.y]; e.d = [-u.d[0], -u.d[1]]; }
     let cae; await pasar(u, 4 + lado(u), GOLPE, lado(u) === 2 ? 3 : 5, () => { if (e) { e.herido = !e.herido; cae = e.herido ? herir(e) : caer(e); } }); await cae;
   }
-  async function victoria(u, veces = 3) { u.d = u.type === 'and' ? [1, 0] : [0, 1]; for (let i = 0; i < veces; i++) { await pasar(u, 12, GRITO, 4, undefined, i ? 3 : 0); if (quieto()) break; } }
+  // El fogonazo sale en el cuadro 5 o en el 3, según el lado.
+  async function disparo(u, e, efecto = () => {}) {
+    if (e) { u.d = [e.x - u.x, e.y - u.y]; mostrar(u); }
+    let golpe; await pasar(u, 4 + lado(u), TIRO, [5, 5, 3, 3][lado(u)], () => { golpe = efecto(); }); await golpe;
+  }
+  const atacar = (u, e) => u.type === 'and' ? machetazo(u, e) : disparo(u, e, () => { if (e) { e.herido = !e.herido; return e.herido ? herir(e) : caer(e); } });
+  async function victoria(u, veces = 3) { u.d = u.side === 'dr' ? [1, 0] : [0, 1]; for (let i = 0; i < veces; i++) { await pasar(u, 12, GRITO, 4, undefined, i ? 3 : 0); if (quieto()) break; } }
   function infanteCerca(u) {
     const lejos = c => Math.abs(c.x - u.x) + Math.abs(c.y - u.y);
     return units.filter(o => o.side === 'ht' && o.type === 'inf').sort((a, b) => lejos(a) - lejos(b))[0];
@@ -251,8 +257,7 @@
       if (a) await caminar(e, a);
     }
     if (!puedeTirar(e, u.x, u.y)) return;
-    e.d = [u.x - e.x, u.y - e.y]; mostrar(e);
-    let golpe; await pasar(e, 4 + lado(e), TIRO, [5, 5, 3, 3][lado(e)], () => { golpe = herir(u); }); await golpe;
+    await disparo(e, u, () => herir(u));
   }
   // Una acción a la vez. Al terminar se recalcula lo que puede hacer la unidad elegida.
   async function hacer(accion, u) {
@@ -391,15 +396,16 @@
     if (!u) { $('info').innerHTML = '<p><b>Toca una de tus unidades</b> (sombrero amarillo).</p><p>Arrastra para mover el mapa. Acerca con dos dedos, con la rueda o con los botones.</p>'; return; }
     const h = alt(u.x, u.y), n = units.filter(e => e.side === 'ht' && puedeTirar(u, e.x, e.y)).length;
     if (u.type === 'and') { $('info').innerHTML = `<p><b>${u.name}</b> · altura ${h}</p><p>${n ? 'Toca al enemigo en rojo para darle un machetazo.' : 'Toca una casilla blanca para caminar. Acércalos a un enemigo para atacar.'}</p>`; return; }
-    $('info').innerHTML = `<p><b>${u.name}</b> · altura ${h}</p><p>${n ? `Tiene ${n} ${n === 1 ? 'enemigo' : 'enemigos'} a tiro (en rojo).` : 'Nadie a tiro desde aquí.'} Blanco: a dónde puede ir.</p><p class="src">Idea en prueba: tira una casilla más lejos si está 2 niveles por encima. Subir cuesta más y no se trepan barrancos.</p>`;
+    $('info').innerHTML = `<p><b>${u.name}</b> · altura ${h}</p><p>${n ? `Tiene ${n} ${n === 1 ? 'enemigo' : 'enemigos'} a tiro (en rojo).${animado(u) ? ' Toca uno para dispararle.' : ''}` : 'Nadie a tiro desde aquí.'} Blanco: a dónde puede ir.</p><p class="src">Idea en prueba: tira una casilla más lejos si está 2 niveles por encima. Subir cuesta más y no se trepan barrancos.</p>`;
   }
-  const nuestro = units.find(o => o.type === 'and');
-  Object.entries({ golpe: machetazo, victoria, caida: derrota, enemigo: turnoEnemigo }).forEach(([id, f]) => { $(id).onclick = () => hacer(() => f(nuestro), nuestro); });
+  // Los botones usan la unidad elegida si ya tiene dibujos; si no, el andullero.
+  const nuestro = units.find(o => o.type === 'and'), quienActua = () => { const u = sel && units[sel - 1]; return u && animado(u) ? u : nuestro; };
+  Object.entries({ golpe: atacar, victoria, caida: derrota, enemigo: turnoEnemigo }).forEach(([id, f]) => { $(id).onclick = () => { const u = quienActua(); hacer(() => f(u), u); }; });
   function elegir(u) { sel = u ? units.indexOf(u) + 1 : null; reach = u ? alcanzables(u) : new Map(); info(); draw(); if (u) mostrar(u); }
   function tocar(X, Y) {
     if (ocupado) return;
     const t = suelo(X, Y), u = sel && units[sel - 1], q = quien(X, Y) || (t && at(t.x, t.y));
-    if (u && u.type === 'and' && q && q.side === 'ht' && puedeTirar(u, q.x, q.y)) return hacer(() => machetazo(u, q), u);
+    if (u && animado(u) && q && q.side === 'ht' && puedeTirar(u, q.x, q.y)) return hacer(() => atacar(u, q), u);
     if (u && t && reach.has(t.x + ',' + t.y)) return hacer(() => caminar(u, t), u);
     elegir(q && q.side === 'dr' && q !== u ? q : null);
   }
