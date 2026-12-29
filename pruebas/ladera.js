@@ -80,24 +80,24 @@
   /* Imágenes de prueba para el andullero: se eligen en la página y no salen del navegador. */
   const pruebas = []; let cual = 0;
   // Ocho vistas del andullero hechas con PixelLab. Todas comparten recorte, para que no salte al girar.
-  const VISTAS = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'], girado = {}, infante = {}, tirador = {}; // infante: línea haitiana; tirador: línea dominicana
+  const VISTAS = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'], girado = {}, infante = {}, granadero = {}, tirador = {}; // infante: línea haitiana; tirador: línea dominicana
   function traer(archivo, lista, n = 4) {
     const i = new Image();
     i.onload = () => { lista(i); draw(); };
     i.onerror = () => { if (n) setTimeout(traer, 400, archivo, lista, n - 1); };
     i.src = `arte/${archivo}?v=10${n < 4 ? '&otra=' + n : ''}`;
   }
-  [['andullero-1', girado], ['infante-1', infante], ['tirador-1', tirador]].forEach(([carpeta, vistas]) => traer(carpeta + '/tira.png', i => VISTAS.forEach((v, k) => { vistas[v] = { img: i, borde: [k * 64, 2, 64, 60] }; })));
+  [['andullero-1', girado], ['infante-1', infante], ['granadero-1', granadero], ['tirador-1', tirador]].forEach(([carpeta, vistas]) => traer(carpeta + '/tira.png', i => VISTAS.forEach((v, k) => { vistas[v] = { img: i, borde: [k * 64, 2, 64, 60] }; })));
   /* Movimiento: cuadros de 84 px. Cada grupo de 4 filas va en orden sureste, suroeste, noroeste, noreste.
-     Andullero: 0 caminar, 4 machetazo, 8 caída, 12 victoria (solo sureste). Infante: 0 caminar, 4 disparo, 8 caída, 12 victoria (solo suroeste). Tirador: igual, con la victoria al sureste. */
+     Andullero: 0 caminar, 4 machetazo, 8 caída, 12 victoria (solo sureste). Infante: 0 caminar, 4 disparo, 8 caída, 12 victoria (solo suroeste). Tirador: igual, con la victoria al sureste. Granadero: como el infante. */
   const hojas = {}; let ocupado = false;
-  traer('andullero-1/moviendo.png', i => { hojas.and = i; }); traer('infante-1/moviendo.png', i => { hojas.inf = i; }); traer('tirador-1/moviendo.png', i => { hojas.tir = i; });
+  traer('andullero-1/moviendo.png', i => { hojas.and = i; }); traer('infante-1/moviendo.png', i => { hojas.inf = i; }); traer('tirador-1/moviendo.png', i => { hojas.tir = i; }); traer('granadero-1/moviendo.png', i => { hojas.gren = i; });
   /* Campo: suelo.png y plantas.png salen de arte/campo-1/hacer.py. Solo se usan en diagonal. */
   traer('campo-1/suelo.png', i => { hojas.suelo = i; }); traer('campo-1/plantas.png', i => { hojas.plantas = i; });
   const PLANTAS = { palma: [0, 83, 41], arbol: [85, 92, 45], arbusto: [179, 48, 24], hierba: [229, 37, 18] }; // izquierda, ancho y eje; 124 px de alto, pie en el 118
   const campo = () => vista === 'diagonal' && hojas.suelo && hojas.plantas;
   const escala = alto => { const r = window.devicePixelRatio || 1, e = tw * r / alto; return (e >= 1 ? Math.round(e) : e) / r; };
-  const animado = u => u.type === 'and' || u.type === 'inf', clase = u => u.type === 'inf' && u.side === 'dr' ? 'tir' : u.type;
+  const animado = u => u.type !== 'art', clase = u => u.type === 'inf' && u.side === 'dr' ? 'tir' : u.type;
   const cuadro = (u, fila, col) => ({ img: hojas[clase(u)], borde: [col * 84, fila * 84, 84, 84], alto: 60, sobra: 12 });
   const GOLPE = [70, 80, 80, 90, 130, 80, 130, 100, 80], TIRO = [100, 120, 160, 160, 120, 120, 120, 120, 100], CAIDA = [80, 110, 120, 120, 120, 130, 120, 100, 1400], GRITO = [100, 80, 90, 110, 220, 120, 110, 120, 260];
   const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -113,7 +113,7 @@
   /* Cambiar de altura. Cada tramo: [ms, avance al empezar y al terminar, qué hace]. El borde entre las dos casillas está en 0,5. */
   const SUBIR = [[130, 0, 0.3, 'anda'], [110, 0.3, 0.3, 'toma'], [230, 0.3, 0.66, 'salta'], [140, 0.66, 0.66, 'cae'], [140, 0.66, 1, 'anda']];
   const BAJAR = [[175, 0, 0.42, 'anda'], [80, 0.42, 0.42, 'toma'], [210, 0.42, 0.72, 'salta'], [180, 0.72, 0.72, 'cae'], [120, 0.72, 1, 'anda']];
-  const AIRE_COL = { and: [4, 6, 0, 4], inf: [4, 7, 7, 4], tir: [6, 4, 2, 0] }; // el cuadro de caminar con las piernas más abiertas, según el lado
+  const AIRE_COL = { and: [4, 6, 0, 4], inf: [4, 7, 7, 4], tir: [6, 4, 2, 0], gren: [3, 0, 3, 3] }; // el cuadro de caminar con las piernas más abiertas, según el lado
   // Dónde va la unidad a los "ms" de empezar el paso: avance k, altura z, píxeles que se agacha y si está en el aire.
   function momento(u, de, a, ms) {
     const h0 = alt(de.x, de.y), h1 = alt(a.x, a.y), sube = h1 - h0;
@@ -132,9 +132,10 @@
   function mirando(u) {
     const a = lado(u);
     if (u.cuadro && hojas[clase(u)] && animado(u)) return cuadro(u, ...u.cuadro);
-    return (u.type === 'and' ? girado : u.side === 'dr' ? tirador : infante)[(vista === 'frente' ? ['east', 'south', 'west', 'north'] : ['south-east', 'south-west', 'north-west', 'north-east'])[a]];
+    if (u.type === 'gren' && hojas.gren && vista !== 'frente') return cuadro(u, 8 + a, 0); // de pie, con sitio para el pompón
+    return (u.type === 'and' ? girado : u.side === 'dr' ? tirador : u.type === 'gren' ? granadero : infante)[(vista === 'frente' ? ['east', 'south', 'west', 'north'] : ['south-east', 'south-west', 'north-west', 'north-east'])[a]];
   }
-  const imagen = u => u.type === 'and' ? pruebas[cual] || mirando(u) : u.type === 'inf' && mirando(u);
+  const imagen = u => u.type === 'and' ? pruebas[cual] || mirando(u) : u.type !== 'art' && mirando(u);
   // Los haitianos miran al dominicano más cercano.
   function encarar() {
     const lejos = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
@@ -234,22 +235,22 @@
     if (e) { u.d = [e.x - u.x, e.y - u.y]; e.d = [-u.d[0], -u.d[1]]; }
     let cae; await pasar(u, 4 + lado(u), GOLPE, lado(u) === 2 ? 3 : 5, () => { if (e) { e.herido = !e.herido; cae = e.herido ? herir(e) : caer(e); } }); await cae;
   }
-  // El fogonazo sale en el cuadro 5 o en el 3, según el lado.
+  const FOGONAZO = { inf: [5, 5, 3, 3], tir: [5, 5, 3, 3], gren: [4, 5, 3, 3] }; // cuadro en que sale el tiro, según el lado
   async function disparo(u, e, efecto = () => {}) {
     if (e) { u.d = [e.x - u.x, e.y - u.y]; mostrar(u); }
-    let golpe; await pasar(u, 4 + lado(u), TIRO, [5, 5, 3, 3][lado(u)], () => { golpe = efecto(); }); await golpe;
+    let golpe; await pasar(u, 4 + lado(u), TIRO, FOGONAZO[clase(u)][lado(u)], () => { golpe = efecto(); }); await golpe;
   }
   const atacar = (u, e) => u.type === 'and' ? machetazo(u, e) : disparo(u, e, () => { if (e) { e.herido = !e.herido; return e.herido ? herir(e) : caer(e); } });
   async function victoria(u, veces = 3) { u.d = u.side === 'dr' ? [1, 0] : [0, 1]; for (let i = 0; i < veces; i++) { await pasar(u, 12, GRITO, 4, undefined, i ? 3 : 0); if (quieto()) break; } }
-  function infanteCerca(u) {
+  function enemigoCerca(u) {
     const lejos = c => Math.abs(c.x - u.x) + Math.abs(c.y - u.y);
-    return units.filter(o => o.side === 'ht' && o.type === 'inf').sort((a, b) => lejos(a) - lejos(b))[0];
+    return units.filter(o => o.side === 'ht' && animado(o)).sort((a, b) => lejos(a) - lejos(b))[0];
   }
-  // Cae el andullero y el infante más cercano lo celebra.
-  async function derrota(u) { await pasar(u, 8 + lado(u), CAIDA.slice(0, 8)); u.cuadro = [8 + lado(u), 8]; const e = infanteCerca(u); mostrar(e); await victoria(e, 2); encarar(); }
-  // El infante más cercano avanza hasta tener tiro, sin pegarse, y dispara.
+  // Cae el andullero y el enemigo más cercano lo celebra.
+  async function derrota(u) { await pasar(u, 8 + lado(u), CAIDA.slice(0, 8)); u.cuadro = [8 + lado(u), 8]; const e = enemigoCerca(u); mostrar(e); await victoria(e, 2); encarar(); }
+  // El enemigo más cercano avanza hasta tener tiro, sin pegarse, y dispara.
   async function turnoEnemigo(u) {
-    const lejos = c => Math.abs(c.x - u.x) + Math.abs(c.y - u.y), e = infanteCerca(u);
+    const lejos = c => Math.abs(c.x - u.x) + Math.abs(c.y - u.y), e = enemigoCerca(u);
     mostrar(e); await espera(quieto() ? 0 : 260);
     if (!puedeTirar(e, u.x, u.y)) {
       const pasos = [...alcanzables(e)].map(([k, n]) => { const [x, y] = k.split(',').map(Number), c = { ...e, x, y }; return { x, y, n, tiro: puedeTirar(c, u.x, u.y) && lejos(c) > 1, d: lejos(c) }; });
