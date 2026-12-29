@@ -1,15 +1,25 @@
 /* Prueba visual, aparte del juego: el mismo terreno con altura en dos vistas. Mapa y reglas son inventados. */
 (function () {
   'use strict';
-  const ALT = ['33332211', '33322110', '33221100', '33311000', '33110000', '22100001', '21100012', '11000122', '00000122'].map(r => [...r].map(Number));
-  const SUELO = ['.w....w.', 'w......r', '......r.', '.w...rr.', '....rr..', '.w.rr..w', '...r..w.', '..rr....', 'rrr....w'];
-  const W = 8, H = 9, MAXH = 3, MOVER = 4, ALCANCE = 2;
+  // La ciudad arriba, el fuerte al borde de la terraza y el cementerio en la sabana, como los describe Beras; las distancias y las casas son inventadas.
+  const ALT = ['333333332211', '333333332210', '333333322110', '333333321100', '333333221100', '333333211000', '333333110000', '333332100001', '332211000012', '211110000012', '111110000011', '111110000001', '000000000000'].map(r => [...r].map(Number));
+  const SUELO = ['...r........', '...r.....w..', '...r.......w', '..rrrrrrr...', '..r.....rr..', '..r......r..', '..r......r.w', '..r......r..', '..rrr...rr..', '....rr..r..w', 'w....rrrr...', '......r..w..', 'w.....r.....'];
+  const W = 12, H = 13, MAXH = 3, MOVER = 4;
+  /* Edificios de arte/edificios-1/hacer.py: esquina norte, lados, recorte en la hoja y punto que cae en la esquina sur.
+     En los huecos (fuerte y cementerio) solo se pisan el centro y la entrada, al este; "delante" es lo que tapa a quien está dentro. */
+  const BOHIO = { a: 2, b: 2, img: [0, 155, 145], pie: [76, 141] };
+  const EDIFICIOS = [
+    { x: 0, y: 0, a: 3, b: 3, img: [312, 190, 180], pie: [96, 178] }, { x: 4, y: 1, a: 2, b: 2, img: [157, 153, 129], pie: [80, 128] }, { x: 0, y: 4, ...BOHIO }, { x: 0, y: 7, ...BOHIO },
+    { x: 3, y: 4, a: 3, b: 3, img: [504, 198, 112], pie: [99, 110], delante: 704, casilla: 'F' }, { x: 1, y: 9, a: 3, b: 3, img: [904, 170, 101], pie: [84, 106], delante: 1076, casilla: 'c' },
+  ];
+  const edificio = new Map(); EDIFICIOS.forEach(e => { for (let y = 0; y < e.b; y++) for (let x = 0; x < e.a; x++) edificio.set((e.x + x) + ',' + (e.y + y), e); });
+  const cerrado = (x, y) => { const e = edificio.get(x + ',' + y); return !!e && !(e.delante && y === e.y + 1 && x > e.x); };
   const $ = id => document.getElementById(id), cv = $('board'), g = cv.getContext('2d');
   const units = [
-    { type: 'inf', side: 'dr', x: 2, y: 2, name: 'Tiradores' }, { type: 'and', side: 'dr', x: 1, y: 6, name: 'Andulleros' },
-    { type: 'art', side: 'dr', x: 3, y: 1, name: 'Cañón' },
-    { type: 'inf', side: 'ht', x: 4, y: 4, name: 'Infantería haitiana' }, { type: 'gren', side: 'ht', x: 5, y: 3, name: 'Granaderos haitianos' },
-    { type: 'inf', side: 'ht', x: 5, y: 6, name: 'Infantería haitiana' }, { type: 'cav', side: 'ht', x: 6, y: 2, name: 'Caballería haitiana' },
+    { type: 'inf', side: 'dr', x: 6, y: 4, name: 'Tiradores' }, { type: 'and', side: 'dr', x: 2, y: 10, name: 'Andulleros' },
+    { type: 'art', side: 'dr', x: 4, y: 5, name: 'Cañón' },
+    { type: 'inf', side: 'ht', x: 8, y: 5, name: 'Infantería haitiana' }, { type: 'gren', side: 'ht', x: 9, y: 4, name: 'Granaderos haitianos' },
+    { type: 'inf', side: 'ht', x: 6, y: 10, name: 'Infantería haitiana' }, { type: 'cav', side: 'ht', x: 10, y: 3, name: 'Caballería haitiana' },
   ];
   let vista = 'diagonal', numeros = false, sel = null, reach = new Map(), tw, th, lift, ox, oy;
   const alt = (x, y) => ALT[y] && ALT[y][x] !== undefined ? ALT[y][x] : -1;
@@ -85,7 +95,7 @@
     const i = new Image();
     i.onload = () => { lista(i); draw(); };
     i.onerror = () => { if (n) setTimeout(traer, 400, archivo, lista, n - 1); };
-    i.src = `arte/${archivo}?v=16${n < 4 ? '&otra=' + n : ''}`;
+    i.src = `arte/${archivo}?v=17${n < 4 ? '&otra=' + n : ''}`;
   }
   [['andullero-1', girado], ['infante-1', infante], ['granadero-1', granadero], ['tirador-1', tirador]].forEach(([carpeta, vistas]) => traer(carpeta + '/tira.png', i => VISTAS.forEach((v, k) => { vistas[v] = { img: i, borde: [k * 64, 2, 64, 60] }; })));
   /* Movimiento: cuadros de 84 px. Cada grupo de 4 filas va en orden sureste, suroeste, noroeste, noreste.
@@ -95,7 +105,7 @@
   const hojas = {}; let ocupado = false;
   traer('andullero-1/moviendo.png', i => { hojas.and = i; }); traer('infante-1/moviendo.png', i => { hojas.inf = i; }); traer('tirador-1/moviendo.png', i => { hojas.tir = i; }); traer('granadero-1/moviendo.png', i => { hojas.gren = i; }); traer('canon-1/moviendo.png', i => { hojas.art = i; }); traer('caballeria-1/moviendo.png', i => { hojas.cav = i; });
   /* Campo: suelo.png y plantas.png salen de arte/campo-1/hacer.py. Solo se usan en diagonal. */
-  traer('campo-1/suelo.png', i => { hojas.suelo = i; }); traer('campo-1/plantas.png', i => { hojas.plantas = i; });
+  traer('campo-1/suelo.png', i => { hojas.suelo = i; }); traer('campo-1/plantas.png', i => { hojas.plantas = i; }); traer('edificios-1/edificios.png', i => { hojas.edificios = i; });
   const PLANTAS = { palma: [0, 83, 41], arbol: [85, 92, 45], arbusto: [179, 48, 24], hierba: [229, 37, 18] }; // izquierda, ancho y eje; 124 px de alto, pie en el 118
   const campo = () => vista === 'diagonal' && hojas.suelo && hojas.plantas;
   const escala = alto => { const r = window.devicePixelRatio || 1, e = tw * r / alto; return (e >= 1 ? Math.round(e) : e) / r; };
@@ -186,7 +196,7 @@
   /* ---------- Reglas mínimas, solo para probar ---------- */
   // El andullero pelea a machete: solo alcanza la casilla de al lado, y no a través de un barranco.
   const cuerpo = u => u.type === 'and' || u.type === 'cav'; // machete o sable
-  const puedeTirar = (u, x, y) => cuerpo(u) ? Math.abs(u.x - x) + Math.abs(u.y - y) === 1 && Math.abs(alt(u.x, u.y) - alt(x, y)) <= 1 : Math.abs(u.x - x) + Math.abs(u.y - y) <= ALCANCE + (alt(u.x, u.y) - alt(x, y) >= 2 ? 1 : 0);
+  const puedeTirar = (u, x, y) => cuerpo(u) ? Math.abs(u.x - x) + Math.abs(u.y - y) === 1 && Math.abs(alt(u.x, u.y) - alt(x, y)) <= 1 : Math.abs(u.x - x) + Math.abs(u.y - y) <= (u.type === 'art' ? 3 : 2) + (alt(u.x, u.y) - alt(x, y) >= 2 ? 1 : 0);
   const desde = new Map(); // de qué casilla se llega a cada una
   function alcanzables(u, pasos = u.type === 'cav' ? 6 : MOVER) {
     desde.clear();
@@ -195,7 +205,7 @@
       const [x, y] = q.shift(), c = m.get(x + ',' + y);
       [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
         const a = x + dx, b = y + dy, sube = alt(a, b) - alt(x, y), k = a + ',' + b;
-        if (alt(a, b) < 0 || Math.abs(sube) > 1 || at(a, b)) return;
+        if (alt(a, b) < 0 || Math.abs(sube) > 1 || at(a, b) || cerrado(a, b)) return;
         const n = c + 1 + Math.max(0, sube) + (SUELO[b][a] === 'w' ? 1 : 0);
         if (n <= pasos && n < (m.has(k) ? m.get(k) : 99)) { m.set(k, n); desde.set(k, { x, y }); q.push([a, b]); }
       });
@@ -330,6 +340,25 @@
       pon(cual, tx, ty); pon('arbusto', X - tw * 0.2, Y + th * 0.1);
     } else if (SUELO[y][x] === '.' && (x * 5 + y * 11) % 17 === 3) planta('hierba', X + tw * 0.18, Y - th * 0.02, tapa(x, y, 'hierba', X + tw * 0.18, Y - th * 0.02));
   }
+  // Con la esquina sur de su terreno en su sitio. "franja" limita el dibujo a unas columnas.
+  function construir(e, desde, franja) {
+    const s = tw / 64, r = window.devicePixelRatio || 1, [, , [X, Y]] = cara(e.x + e.a - 1, e.y + e.b - 1), [, w, h] = e.img, px = n => Math.round(n * r) / r;
+    g.save(); if (franja) { const [p, q] = franja.map(px); g.beginPath(); g.rect(p, 0, q - p, vh); g.clip(); }
+    if (!e.delante && detras(e)) g.globalAlpha = 0.45;
+    g.drawImage(hojas.edificios, desde, 0, w, h, px(X - e.pie[0] * s), px(Y - e.pie[1] * s), w * s, h * s); g.restore();
+  }
+  // Una casa se ve tenue si taparía a una unidad o una casilla a la que se puede ir.
+  function detras(e) {
+    const s = tw / 64, [, , [X, Y]] = cara(e.x + e.a - 1, e.y + e.b - 1), l = X - (e.pie[0] - 12) * s, d = l + (e.img[1] - 24) * s, t = Y - (e.pie[1] - 12) * s;
+    const cubre = (x, y) => { const [p, q] = medio(x, y); return x < e.x + e.a && y < e.y + e.b && p > l && p < d && q > t; };
+    return units.some(u => !u.fuera && cubre(u.x, u.y)) || [...reach.keys()].some(k => cubre(...k.split(',').map(Number)));
+  }
+  // Una casa se dibuja por franjas, cada una con la casilla que tiene debajo, para que las unidades de al lado queden bien delante o detrás.
+  function casa(e, x, y) {
+    const X = cara(x, y)[0][0], x1 = e.x + e.a - 1, y1 = e.y + e.b - 1;
+    if (y === y1) construir(e, e.img[0], [x === e.x ? X - tw * 2 : X - tw / 2, X]);
+    if (x === x1) construir(e, e.img[0], [X, y === e.y ? X + tw * 2 : X + tw / 2]);
+  }
   function texto(t, x, y, n, col) {
     g.font = `700 ${n}px "Avenir Next","Segoe UI",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineWidth = 3; g.strokeStyle = 'rgba(20,28,24,.9)'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y);
@@ -361,8 +390,12 @@
   function draw() {
     const r = window.devicePixelRatio || 1, base = () => g.setTransform(r, 0, 0, r, 0, 0);
     base(); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false;
+    const tinte = (pts, h) => { traza(pts); g.fillStyle = ['rgba(20,40,30,.20)', 'rgba(20,40,30,.06)', 'rgba(255,250,210,.10)', 'rgba(255,250,210,.24)'][h]; g.fill(); };
     orden().forEach(({ x, y }) => {
-      const pts = cara(x, y), h = alt(x, y), k = x + ',' + y, u = at(x, y), ch = SUELO[y][x];
+      const e = edificio.get(x + ',' + y), hueco = e && e.delante && campo() && hojas.edificios;
+      const pts = cara(x, y), h = alt(x, y), k = x + ',' + y, u = at(x, y), ch = e ? e.casilla || 'C' : SUELO[y][x];
+      // El suelo de un fuerte o cementerio va todo de una vez, y encima sus muros de atrás.
+      if (hueco && x === e.x && y === e.y) { casillas.forEach(c => { if (edificio.get(c.x + ',' + c.y) === e) { const p = cara(c.x, c.y); piso(c.x, c.y, p); tinte(p, h); } }); construir(e, e.img[0]); }
       paredes(x, y).forEach(w => {
         if (campo()) return pared(x, y, w);
         traza(w.pts); g.fillStyle = w.tono ? '#6b4a30' : '#87603f'; g.fill();
@@ -372,9 +405,9 @@
         g.restore();
       });
       const t = window.tile(ch === 'w' ? '.' : ch, x, y);
-      if (campo()) piso(x, y, pts); else if (vista === 'frente') g.drawImage(t, pts[0][0], pts[0][1], tw + 0.5, th + 0.5);
+      if (campo()) { if (!hueco) piso(x, y, pts); } else if (vista === 'frente') g.drawImage(t, pts[0][0], pts[0][1], tw + 0.5, th + 0.5);
       else { g.transform(tw / 32, th / 32, -tw / 32, th / 32, pts[0][0], pts[0][1]); g.drawImage(t, 0, 0, 16.4, 16.4); base(); }
-      traza(pts); g.fillStyle = ['rgba(20,40,30,.20)', 'rgba(20,40,30,.06)', 'rgba(255,250,210,.10)', 'rgba(255,250,210,.24)'][h]; g.fill();
+      if (!hueco) tinte(pts, h);
       // Borde claro donde el terreno cae y sombra al pie de lo más alto.
       const [a, b, c, d] = pts, linea = (p, q, col, n) => { g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.strokeStyle = col; g.lineWidth = n; g.stroke(); };
       [[0, -1, a, b], [1, 0, b, c], [0, 1, c, d], [-1, 0, d, a]].forEach(([dx, dy, p, q]) => {
@@ -387,8 +420,9 @@
         if (u && u.side !== S.side && puedeTirar(S, x, y)) { traza(pts); g.fillStyle = 'rgba(214,30,44,.5)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#e0202e'; g.stroke(); }
         if (u === S) { traza(pts); g.lineWidth = 3; g.strokeStyle = '#f5d547'; g.stroke(); }
       }
-      if (campo()) plantas(x, y); else if (ch === 'w') arbol(x, y);
+      if (campo()) { if (!e) plantas(x, y); else if (!hueco && hojas.edificios) casa(e, x, y); } else if (ch === 'w') arbol(x, y);
       if (u) { sombra(u); if (u.sale) g.globalAlpha = Math.max(0, 1 - u.sale / 1.6); unidad(u); g.globalAlpha = 1; }
+      if (hueco && x === e.x + 1 && y === e.y + 1) construir(e, e.delante);
     });
     // El humo del cañón, y Toño cuando lo limpia, van por encima de lo que tienen delante.
     units.filter(u => u.type === 'art' && u.cuadro && hojas.art && [4, 5, 15, 16].includes(u.cuadro[0])).forEach(u => { const [n, k] = u.cuadro, f = n < 6 ? cuadro(u, n + 9, k) : cuadro(u, n, k + 5); g.drawImage(f.img, ...f.borde, ...caja(u)); });
