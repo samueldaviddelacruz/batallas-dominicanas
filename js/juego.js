@@ -99,7 +99,7 @@
     s.units.push({ id: s.nextId++, side, type, x, y, hp: 10, done: false, name: name || TYPES[type].name, bonus: bonus || 0 });
   }
   function create() {
-    const s = { turn: 1, units: [], nextId: 1, over: null, lost: 0, killed: 0, fled: 0, guns: false };
+    const s = { turn: 1, units: [], nextId: 1, over: null, lost: 0, killed: 0, fled: 0, guns: false, moves: [] };
     DR.forEach((d) => add(s, "dr", d));
     spawn(s);
     return s;
@@ -196,6 +196,10 @@
     if (targetId && (!d || d.side === u.side || !canHit(u, to, d)))
       return ev;
     const attack = d ? { d, f: forecast(s, u, to, d), st: style(u, to, d) } : null;
+    if (attack)
+      s.moves = [];
+    else if (u.side === "dr")
+      s.moves.push({ id, from: { x: u.x, y: u.y } });
     if (dest.prev) {
       const path = [];
       for (let c = dest;c; c = c.prev)
@@ -227,6 +231,16 @@
     u.done = true;
     check(s);
     return ev;
+  }
+  function undo(s) {
+    const m = s.over ? undefined : s.moves.pop(), u = m && byId(s, m.id);
+    if (!m || !u)
+      return [];
+    const now = { x: u.x, y: u.y };
+    u.x = m.from.x;
+    u.y = m.from.y;
+    u.done = false;
+    return dist(now, m.from) ? [{ t: "move", id: u.id, path: [now, m.from] }] : [];
   }
   function check(s) {
     if (s.over)
@@ -296,6 +310,7 @@
     return act(s, u.id, first(tiles));
   }
   function startEnemy(s) {
+    s.moves = [];
     s.units.forEach((u) => {
       if (u.side === "ht")
         u.done = false;
@@ -581,6 +596,7 @@
     attack: HTMLButtonElement,
     wait: HTMLButtonElement,
     cancel: HTMLButtonElement,
+    undo: HTMLButtonElement,
     end: HTMLButtonElement,
     clock: HTMLElement,
     wrap: HTMLElement,
@@ -1279,6 +1295,7 @@
     $("wait").textContent = p && seMueve(p) ? "Mover aquí" : "Esperar";
     $("cancel").hidden = !p;
     $("end").hidden = !!p;
+    $("undo").hidden = !s.moves.length || estado.fase !== "espera" && estado.fase !== "unidad";
     $("end").disabled = $("cards").disabled = ocupado();
     $("end").className = left ? "" : "main";
     $("end").textContent = left && !ocupado() ? `Terminar turno (${left} sin actuar)` : "Terminar turno";
@@ -1306,6 +1323,20 @@
     if (terminada())
       return finish();
     espera();
+    panel();
+  }
+  async function deshacer() {
+    const id = s.moves[s.moves.length - 1]?.id;
+    if (id === undefined || estado.fase !== "espera" && estado.fase !== "unidad")
+      return;
+    estado = { fase: "ocupado" };
+    panel("<p>…</p>");
+    await perform(() => undo(s));
+    const u = byId(s, id);
+    if (u)
+      select(u);
+    else
+      espera();
     panel();
   }
   cv.addEventListener("click", (e) => {
@@ -1356,6 +1387,7 @@
     }
   };
   $("cancel").onclick = cancelar;
+  $("undo").onclick = () => void deshacer();
   $("info").onclick = (e) => {
     const b = e.target instanceof Element ? e.target.closest(".porque") : null, k = claves(FICHAS).find((f) => f === b?.dataset.k);
     if (k)
@@ -1380,6 +1412,10 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && plan())
       cancelar();
+    if (e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
+      e.preventDefault();
+      deshacer();
+    }
   });
   $("end").onclick = () => void terminar();
   async function terminar() {

@@ -10,7 +10,7 @@ import type { Figura } from './sprites';
 const IDS = {
   board: HTMLCanvasElement, cara: HTMLCanvasElement, dlg: HTMLDialogElement,
   cards: HTMLButtonElement, mute: HTMLButtonElement, leer: HTMLButtonElement, antes: HTMLButtonElement, luego: HTMLButtonElement,
-  attack: HTMLButtonElement, wait: HTMLButtonElement, cancel: HTMLButtonElement, end: HTMLButtonElement,
+  attack: HTMLButtonElement, wait: HTMLButtonElement, cancel: HTMLButtonElement, undo: HTMLButtonElement, end: HTMLButtonElement,
   clock: HTMLElement, wrap: HTMLElement, vista: HTMLElement, banner: HTMLElement, globo: HTMLElement, panel: HTMLElement, info: HTMLElement,
   completa: HTMLElement, paso: HTMLElement, cual: HTMLElement, escena: HTMLElement, voz: HTMLElement, nota: HTMLElement, texto: HTMLElement,
   avanza: HTMLElement, dlgbody: HTMLElement, dlgbtns: HTMLElement,
@@ -498,6 +498,7 @@ function panel(html?: string): void {
   const p = plan(), left = s.units.filter(o => o.side === 'dr' && !o.done).length;
   $('clock').textContent = `${E.clock(s.turn)} · ${s.turn}/${E.MAX_TURN}`;
   $('attack').hidden = p?.fase !== 'blanco'; $('wait').hidden = p?.fase !== 'destino'; $('wait').textContent = p && seMueve(p) ? 'Mover aquí' : 'Esperar'; $('cancel').hidden = !p; $('end').hidden = !!p;
+  $('undo').hidden = !s.moves.length || (estado.fase !== 'espera' && estado.fase !== 'unidad');
   $('end').disabled = $('cards').disabled = ocupado(); $('end').className = left ? '' : 'main'; $('end').textContent = left && !ocupado() ? `Terminar turno (${left} sin actuar)` : 'Terminar turno';
   if (html) $('info').innerHTML = html;
   else if (p?.fase === 'blanco') {
@@ -516,6 +517,16 @@ async function commit() {
   await perform(() => E.act(s, u.id, to, foe));
   if (terminada()) return finish();
   espera(); panel();
+}
+/* Devuelve la última unidad que se movió y la deja elegida, para corregir enseguida. */
+async function deshacer(): Promise<void> {
+  const id = s.moves[s.moves.length - 1]?.id;
+  if (id === undefined || (estado.fase !== 'espera' && estado.fase !== 'unidad')) return;
+  estado = { fase: 'ocupado' }; panel('<p>…</p>');
+  await perform(() => E.undo(s));
+  const u = E.byId(s, id);
+  if (u) select(u); else espera();
+  panel();
 }
 cv.addEventListener('click', e => {
   if (ocupado()) return;
@@ -545,6 +556,7 @@ vista.addEventListener('scroll', () => { bordes(); colocar(); }, { passive: true
 $('attack').onclick = $('wait').onclick = () => void commit();
 const cancelar = () => { if (!ocupado()) { espera(); panel(); } };
 $('cancel').onclick = cancelar;
+$('undo').onclick = () => void deshacer();
 $('info').onclick = e => {
   const b = e.target instanceof Element ? e.target.closest<HTMLElement>('.porque') : null, k = claves(FICHAS).find(f => f === b?.dataset.k);
   if (k) void porque(k);
@@ -553,7 +565,10 @@ $('cards').onclick = () => void archive(); $('leer').onclick = () => void read()
 $('antes').onclick = () => { shown--; fichas(); }; $('luego').onclick = () => { shown++; fichas(); };
 wide.addEventListener('change', fichas);
 $('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? 'Sin sonido' : 'Sonido'; $('mute').setAttribute('aria-pressed', String(muted)); };
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && plan()) cancelar(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && plan()) cancelar();
+  if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey) { e.preventDefault(); void deshacer(); }
+});
 
 $('end').onclick = () => void terminar();
 async function terminar(): Promise<void> {

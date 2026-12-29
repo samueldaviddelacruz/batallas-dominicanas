@@ -66,6 +66,8 @@ dialog ul{padding-left:20px}
   #actions button{flex:none}
 }
 @media(max-width:420px){h1{font-size:15px}#clock{font-size:12px}header{gap:5px;padding:5px 7px}header button{padding:4px 7px;font-size:12px}}
+/* Que Deshacer y Terminar turno quepan en una fila: si no, el mapa se encoge al moverse */
+@media(max-width:374px){#actions button{font-size:13px;padding:8px 6px}}
 @media(prefers-reduced-motion:reduce){#banner{transition:none}}
 @media(max-width:799px) and (max-height:700px){
   #info{height:88px;min-height:0;font-size:14px;line-height:1.3}

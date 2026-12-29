@@ -35,6 +35,8 @@ export interface State {
   fled: number;
   /** Los cañones dominicanos ya dispararon. */
   guns: boolean;
+  /** Movimientos dominicanos que aún se pueden deshacer, del más viejo al más nuevo. Un ataque o el fin del turno los hace definitivos. */
+  moves: { readonly id: number; readonly from: Pos }[];
 }
 
 /** Un ataque es normal, una carga o metralla; nunca carga y metralla a la vez. */
@@ -158,7 +160,7 @@ function add(s: State, side: Side, [type, x, y, name, bonus]: Placement): void {
   s.units.push({ id: s.nextId++, side, type, x, y, hp: 10, done: false, name: name || TYPES[type].name, bonus: bonus || 0 });
 }
 export function create(): State {
-  const s: State = { turn: 1, units: [], nextId: 1, over: null, lost: 0, killed: 0, fled: 0, guns: false };
+  const s: State = { turn: 1, units: [], nextId: 1, over: null, lost: 0, killed: 0, fled: 0, guns: false, moves: [] };
   DR.forEach(d => add(s, 'dr', d));
   spawn(s);
   return s;
@@ -236,6 +238,8 @@ export function act(s: State, id: number, to: Pos, targetId?: number | null): Ga
   if (targetId && (!d || d.side === u.side || !canHit(u, to, d))) return ev;
   // Se calcula antes de mover: la carga depende de lo avanzado.
   const attack = d ? { d, f: forecast(s, u, to, d), st: style(u, to, d) } : null;
+  if (attack) s.moves = [];
+  else if (u.side === 'dr') s.moves.push({ id, from: { x: u.x, y: u.y } });
   if (dest.prev) {
     const path: Pos[] = [];
     for (let c: Step | null = dest; c; c = c.prev) path.unshift({ x: c.x, y: c.y });
@@ -261,6 +265,14 @@ export function act(s: State, id: number, to: Pos, targetId?: number | null): Ga
   u.done = true;
   check(s);
   return ev;
+}
+/* Deshace el último movimiento (o espera). Se deshacen en orden inverso, así que la casilla de origen siempre está libre. */
+export function undo(s: State): GameEvent[] {
+  const m = s.over ? undefined : s.moves.pop(), u = m && byId(s, m.id);
+  if (!m || !u) return [];
+  const now = { x: u.x, y: u.y };
+  u.x = m.from.x; u.y = m.from.y; u.done = false;
+  return dist(now, m.from) ? [{ t: 'move', id: u.id, path: [now, m.from] }] : [];
 }
 function check(s: State): void {
   if (s.over) return;
@@ -310,7 +322,7 @@ export function enemyStep(s: State): GameEvent[] | null {
   tiles.sort((a, b) => g(a) - g(b) || a.cost - b.cost);
   return act(s, u.id, first(tiles));
 }
-export function startEnemy(s: State): void { s.units.forEach(u => { if (u.side === 'ht') u.done = false; }); }
+export function startEnemy(s: State): void { s.moves = []; s.units.forEach(u => { if (u.side === 'ht') u.done = false; }); }
 export function nextTurn(s: State): Wave | null {
   if (s.over) return null;
   if (s.turn >= MAX_TURN) { s.over = { win: true, why: 'tiempo' }; return null; }

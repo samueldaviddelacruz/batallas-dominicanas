@@ -72,6 +72,7 @@ fact file and badge change in the same commit. If a claim loses its only source,
 
 1. Watch the opening scene (or skip it), then read the map and the incoming attack.
 2. Act with any units you choose: each may move, attack, or both, once per turn. Using them all is optional.
+   *Deshacer* takes back moves one at a time, newest first. An attack or the end of the turn makes earlier moves final.
 3. End the turn; the opponent moves and attacks.
 4. A first-time event adds a short history card without stopping play: in the side panel on wide screens, behind a tappable strip on phones. Cards left unread on a phone appear on the final screen, where every card is a title that opens on tap.
 5. Some units offer an optional history question when selected. Its answer carries the badge of the matching card.
@@ -149,6 +150,7 @@ Art is one of the project's biggest challenges, so:
 
 | Date | Who | Finding | Change |
 |---|---|---|---|
+| 2026-12-29 | Creator | Moved a unit to the wrong square by mistake, on a computer | *Deshacer* button; watch for misclicks in the friends' playtest |
 | 2026-12-26 | Creator | Played with Toño's scenes: good, but his last line gave away that the battle was almost over | Line no longer mentions the time |
 | 2026-12-26 | Creator | Did not know what makes you lose | Losing rules and fort count in the turn panel, captured forts marked, healing explained |
 | 2026-12-25 | Creator | Reworked battle: cavalry flight and the shift to the right were clear; won with one unit left | None; watch whether others find the end too tight |
