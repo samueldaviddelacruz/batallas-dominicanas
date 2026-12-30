@@ -57,7 +57,8 @@ const pos = new Map<number, Punto>(), ghosts = new Map<number, Unit>(), rumbo = 
 // ghosts: quienes caen o huyen, que ya no están en las reglas. rumbo: hacia dónde mira cada quien; sin él, hacia el enemigo.
 let fx: Efecto[] = [], shake = 0, muted = false, ac: AudioContext | null = null;
 const seen = new Set<FichaId>(), unread = new Set<FichaId>();
-const wide = matchMedia('(min-width: 800px)');
+const wide = matchMedia('(min-width: 800px) and (min-height: 501px)');
+const alLado = matchMedia('(min-width: 800px), (max-height: 500px) and (orientation: landscape)'); // el panel va junto al mapa, no debajo
 let cuenta = { metralla: 0, carga: 0 }; // para comparar con la batalla real
 let shown = -1; // ficha visible en el panel lateral
 const dicho = new Set<EscenaInicial | FraseId>(); // escenas y frases ya vistas: no se repiten al reintentar
@@ -99,7 +100,7 @@ const campo = crearCampo($('board'), lienzo($('board')), $('vista'), {
 });
 /* Mueve la cámara lo justo para que se vean estos puntos. Si no caben todos, manda el último. */
 async function mirar(...ps: Pos[]): Promise<void> {
-  const caja = $('vista').getBoundingClientRect(), tapa = $('escena').hidden || wide.matches ? caja.bottom : $('escena').getBoundingClientRect().top;
+  const caja = $('vista').getBoundingClientRect(), tapa = $('escena').hidden || alLado.matches ? caja.bottom : $('escena').getBoundingClientRect().top;
   const [dx, dy] = campo.falta(ps, Math.min(caja.bottom, tapa) - caja.top);
   if (Math.hypot(dx, dy) < 3) return;
   let hecho = 0;

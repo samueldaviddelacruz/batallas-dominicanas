@@ -1354,7 +1354,8 @@
   var ac = null;
   var seen = new Set;
   var unread = new Set;
-  var wide = matchMedia("(min-width: 800px)");
+  var wide = matchMedia("(min-width: 800px) and (min-height: 501px)");
+  var alLado = matchMedia("(min-width: 800px), (max-height: 500px) and (orientation: landscape)");
   var cuenta = { metralla: 0, carga: 0 };
   var shown = -1;
   var dicho = new Set;
@@ -1422,7 +1423,7 @@
     inicio: enLinea
   });
   async function mirar(...ps) {
-    const caja = $("vista").getBoundingClientRect(), tapa = $("escena").hidden || wide.matches ? caja.bottom : $("escena").getBoundingClientRect().top;
+    const caja = $("vista").getBoundingClientRect(), tapa = $("escena").hidden || alLado.matches ? caja.bottom : $("escena").getBoundingClientRect().top;
     const [dx, dy] = campo.falta(ps, Math.min(caja.bottom, tapa) - caja.top);
     if (Math.hypot(dx, dy) < 3)
       return;

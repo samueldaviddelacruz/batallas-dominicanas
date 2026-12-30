@@ -1,6 +1,6 @@
 # Plan: the new art in the real Santiago battle
 
-Status: approved by the creator on 2026-12-29. Steps 1 to 4 are done, on the branch `santiago-ancho`; the live game is `main` and has not changed.
+Status: approved by the creator on 2026-12-29. Steps 1 to 5 are done and published on 2026-12-30.
 
 ## What the mock-ups showed
 
@@ -37,7 +37,7 @@ The live game does not change until step 5.
    - The envoys meet face to face in the savanna and walk back.
    - Choosing a unit moves the map just enough to show it, its range towards the enemy and whoever it can attack.
    - Cards, attack range and undo checked in both views at phone size.
-5. **Try it, then publish.** Phone and desktop, a full battle won and one lost, reduced motion. Then it replaces the current game.
+5. **Try it, then publish.** Phone and desktop, a full battle won and one lost, reduced motion. Then it replaces the current game. **Done**, at phone sizes emulated on a computer; not yet on a real phone.
 
 ## Details to solve on the way
 
@@ -64,3 +64,4 @@ Crowds were hard to read because the figures were too big for their squares, not
 - The cost: less of the map fits at the same figure size, so figures are drawn smaller. On a phone, each turn opens on the unit with the enemy nearest, its neighbours if they fit, and that enemy.
 - The view from above stays as an option.
 - Rules, distances and balance did not change.
+- With the phone on its side, the panel now goes beside the map instead of below it, where it left the map as a thin strip.
