@@ -115,7 +115,8 @@ Las fuentes usan "ocupación", "dominación" y "anexión". El juego dice "ocupac
   que López mandara esperar parte de que dejaron avanzar la columna antes de la metralla, [BE] p. 56, pero no consta quién dio la orden.
 - **La tregua en el mapa.** El encuentro en medio de la sabana sigue a [BE] p. 56. Las palabras, la bandera blanca y la reacción del
   parlamentario son recreadas. Que se mostrara la hoja es tradición, [LC]; no mostrarla es una opción inventada.
-- Los retratos y la apariencia de Imbert y López son arte provisional, sin investigar.
+- La cara de Imbert sigue un retrato del Archivo General de la Nación, de autor y fecha desconocidos; su uniforme ese día no consta. De López y de los
+  dos parlamentarios no hallamos ninguna imagen: su apariencia es inventada. Detalles en `arte-gente.md`.
 
 ## Fuentes
 

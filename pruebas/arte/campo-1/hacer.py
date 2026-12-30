@@ -1,5 +1,6 @@
-"""Dibuja el suelo y arregla las plantas de la prueba. Uso: python3 hacer.py (en esta carpeta)."""
-import math, os, random
+"""Dibuja el suelo y arregla las plantas de la prueba. Uso: python3 hacer.py [ANCHO] (en esta carpeta).
+ANCHO de casilla: 64 (la ladera de prueba) o 96 (el juego, en suelo-96.png)."""
+import math, os, random, sys
 from PIL import Image
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
@@ -54,7 +55,8 @@ for img, eje, sombra in piezas:
     capa.alpha_composite(img, (0, 118 - img.getbbox()[3])); hoja.paste(capa, (x0, 0)); print('planta', x0, img.width, eje); x0 += img.width + 2
 hoja.save(os.path.join(AQUI, 'plantas.png'))
 
-# ---------- Suelo: casillas de 64x32 ----------
+# ---------- Suelo: casillas de T x T/2 ----------
+T = int(sys.argv[1]) if len(sys.argv) > 1 else 64; M, Q = T // 2, T // 4; VECES = T * T / 64 / 64
 rnd = random.Random(1844)
 red = [[rnd.random() for _ in range(16)] for _ in range(16)]
 def ruido(u, v, f): # se repite cada 4 casillas; f = 1, 2 o 4 celdas por casilla
@@ -63,25 +65,25 @@ def ruido(u, v, f): # se repite cada 4 casillas; f = 1, 2 o 4 celdas por casilla
     return (r(i, j) * (1 - p) + r(i + 1, j) * p) * (1 - q) + (r(i, j + 1) * (1 - p) + r(i + 1, j + 1) * p) * q
 HIERBA = [(118, 152, 66), (134, 168, 74), (148, 181, 84)]; BRIZNA = [(93, 128, 56), (168, 198, 98)]; SECA = (196, 181, 104)
 TIERRA = [(178, 144, 90), (194, 160, 102), (207, 175, 117)]; ORILLA = (147, 113, 70)
-def rombo(px, py, borde=1.045): return abs(px + .5 - 32) / 32 + abs(py + .5 - 16) / 16 <= borde
-def uv(px, py): a, b = (px + .5 - 32) / 32, (py + .5) / 16; return (a + b) / 2, (b - a) / 2
+def rombo(px, py, borde=1.045): return abs(px + .5 - M) / M + abs(py + .5 - Q) / Q <= borde
+def uv(px, py): a, b = (px + .5 - M) / M, (py + .5) / Q; return (a + b) / 2, (b - a) / 2
 def verde(i, j, u, v):
     n = ruido(i + u, j + v, 1) * .65 + ruido(i + u, j + v, 4) * .35
     return HIERBA[0 if n < .36 else 2 if n > .64 else 1]
-def dentro(px, py): return abs(px - 31.5) / 32 + abs(py - 15.5) / 16 < .8
+def dentro(px, py): return abs(px - M + .5) / M + abs(py - Q + .5) / Q < .8
 def matas(t, r, n, sirve):
     for _ in range(n):
         for _ in range(40):
-            x, y = r.randrange(6, 56), r.randrange(4, 28)
+            x, y = r.randrange(6, T - 8), r.randrange(4, M - 4)
             if dentro(x, y) and dentro(x + 4, y) and sirve(x + 2, y): break
         else: continue
         c = SECA if r.random() < .16 else BRIZNA[1]
         for dx, dy, k in [(0, -1, 0), (1, 0, 0), (2, -2, 1), (2, -1, 1), (2, 0, 0), (3, 0, 0), (4, -1, 0)][:r.choice((5, 7))]: t.putpixel((x + dx, y + dy), c if k else BRIZNA[0])
 def casilla(i, j, mascara=None, semilla=0):
-    r = random.Random(f'{i},{j},{mascara},{semilla}'); t = Image.new('RGBA', (64, 32)); pasto = set()
+    r = random.Random(f'{i},{j},{mascara},{semilla}'); t = Image.new('RGBA', (T, M)); pasto = set()
     ondas = [(r.uniform(.03, .09), r.choice((2, 3)), r.uniform(0, 6)) for _ in range(4)]
-    for py in range(32):
-        for px in range(64):
+    for py in range(M):
+        for px in range(T):
             if not rombo(px, py): continue
             u, v = uv(px, py); c = verde(i, j, u, v); d = 9
             if mascara is not None:
@@ -92,28 +94,28 @@ def casilla(i, j, mascara=None, semilla=0):
                     c = ORILLA if d < .035 else TIERRA[0 if n < .33 else 2 if n > .66 else 1]
                 else: pasto.add((px, py))
             t.putpixel((px, py), c + (255,))
-    if mascara is None: matas(t, r, 8, lambda x, y: True)
+    if mascara is None: matas(t, r, round(8 * VECES), lambda x, y: True)
     else:
-        matas(t, r, 3, lambda x, y: all((x + k, y - l) in pasto for k in (-2, 2) for l in (0, 2)))
-        for _ in range(4): # piedritas
-            x, y = r.randrange(16, 46), r.randrange(9, 22)
+        matas(t, r, round(3 * VECES), lambda x, y: all((x + k, y - l) in pasto for k in (-2, 2) for l in (0, 2)))
+        for _ in range(round(4 * VECES)): # piedritas
+            x, y = r.randrange(Q, T - 18), r.randrange(9, M - 10)
             if all((x + k, y + l) not in pasto for k in range(3) for l in range(2)): t.putpixel((x, y), (226, 204, 156, 255)); t.putpixel((x + 1, y), (214, 188, 138, 255)); t.putpixel((x, y + 1), ORILLA + (255,)); t.putpixel((x + 1, y + 1), ORILLA + (255,))
     return t
 # Filas 0-3: hierba. Filas 4-7: camino; la columna dice qué lados dan a la hierba (1 norte, 2 este, 4 sur, 8 oeste).
-suelo = Image.new('RGBA', (64 * 16, 32 * 8 + 104 * 2))
+suelo = Image.new('RGBA', (T * 16, M * 8 + (Q + 88) * 2))
 for f in range(4):
     for c in range(4):
-        for k in range(4): suelo.paste(casilla(c, f, semilla=k), ((c + 4 * k) * 64, f * 32))
-    for m in range(16): suelo.paste(casilla(f, f, m, f), (m * 64, (4 + f) * 32))
+        for k in range(4): suelo.paste(casilla(c, f, semilla=k), ((c + 4 * k) * T, f * M))
+    for m in range(16): suelo.paste(casilla(f, f, m, f), (m * T, (4 + f) * M))
 # Paredes: 32 de ancho, 24 px por nivel. Fila 0 mira al suroeste (con luz), fila 1 al sureste. Columnas 0-7 con hierba, 8-15 de camino.
 ESTRATOS = [(0, 5, (112, 77, 48)), (5, 13, (150, 107, 68)), (13, 15, (120, 83, 52)), (15, 24, (138, 97, 61))]
 for lado in (0, 1):
     for k in range(16):
-        r = random.Random(f'pared{lado}{k}'); luz = 1 if lado == 0 else .7; p = Image.new('RGBA', (32, 104))
-        onda = [round(math.sin(x / 5 + k) * .9) for x in range(32)]
-        piedras = [(r.randrange(3, 27), r.randrange(12, 82), r.choice((2, 3))) for _ in range(6)]
-        for x in range(32):
-            alto = x // 2 if lado == 0 else 15 - x // 2
+        r = random.Random(f'pared{lado}{k}'); luz = 1 if lado == 0 else .7; p = Image.new('RGBA', (M, Q + 88))
+        onda = [round(math.sin(x / 5 + k) * .9) for x in range(M)]
+        piedras = [(r.randrange(3, M - 5), r.randrange(12, 82), r.choice((2, 3))) for _ in range(round(6 * M / 32))]
+        for x in range(M):
+            alto = x // 2 if lado == 0 else Q - 1 - x // 2
             for t in range(86):
                 q = (t + onda[x]) % 24 if t > 4 else 2; c = next(e[2] for e in ESTRATOS if e[0] <= q < e[1])
                 if t >= 24 and q < 5: c = (124, 86, 54)
@@ -126,11 +128,11 @@ for lado in (0, 1):
                 p.putpixel((x, alto + t), tuple(round(z * luz) for z in c) + (255,))
         if k < 8: # la hierba cuelga por el borde
             x = 0
-            while x < 32:
+            while x < M:
                 largo, ancho = r.choice((1, 2, 2, 3, 4, 6)), r.choice((1, 1, 2, 3))
-                for a in range(x, min(32, x + ancho)):
-                    alto = a // 2 if lado == 0 else 15 - a // 2
+                for a in range(x, min(M, x + ancho)):
+                    alto = a // 2 if lado == 0 else Q - 1 - a // 2
                     for t in range(largo): p.putpixel((a, alto + t), tuple(round(z * (1 if lado == 0 else .84)) for z in (HIERBA[1] if t < largo - 1 else BRIZNA[0])) + (255,))
                 x += ancho
-        suelo.paste(p, (k * 32, 256 + lado * 104))
-suelo.save(os.path.join(AQUI, 'suelo.png'))
+        suelo.paste(p, (k * M, M * 8 + lado * (Q + 88)))
+suelo.save(os.path.join(AQUI, 'suelo.png' if T == 64 else f'suelo-{T}.png'))

@@ -25,6 +25,28 @@ for x in [*range(0, 17), *range(182, 198)]: # sin la raya negra al borde de la t
         if sum(fuerte.getpixel((x, y))[:3]) < 90: fuerte.putpixel((x, y), NADA)
 f_del = delante(fuerte, [(17, 64), (17, 41), (24, 40), (44, 41), (51, 44), (62, 50), (99, 68), (116, 60), (128, 67), (131, 90), (99, 106)],
                 [(133, 50), (153, 41), (173, 40), (180, 42), (181, 62), (147, 80), (137, 76), (137, 58)])
+# Fuerte del juego: con otra entrada en la muralla de atrás. P: punto del suelo (casillas desde la esquina norte) a z píxeles de alto, en la imagen.
+def P(u, v, z=0): return 99 + (u - v) * 32, 14 + (u + v) * 16 - z
+def bulto(v0, v1): # silueta de un trozo de esa muralla
+    m = Image.new('L', fuerte.size); d = ImageDraw.Draw(m); a, b, h = .2, .58, 21
+    for z in range(h + 1): d.polygon([P(a, v0, z), P(b, v0, z), P(b, v1, z), P(a, v1, z)], fill=255)
+    return m
+V0, V1 = 1.08, 1.92; corte, cerca = bulto(V0, V1), bulto(V1, 3); fuerte2 = fuerte.copy()
+canto = Image.new('L', fuerte.size); ImageDraw.Draw(canto).polygon([P(.2, V0), P(.58, V0), P(.58, V0, 21), P(.2, V0, 21)], fill=255)
+for x in range(fuerte.width):
+    for y in range(fuerte.height):
+        if cerca.getpixel((x, y)): continue
+        if canto.getpixel((x, y)): # donde termina la muralla se ven las estacas de punta
+            fuerte2.putpixel((x, y), fuerte.getpixel((147 + x % 12, 62 + (y - (x % 12) // -2) % 10)) if y > P(.2, V0, 18)[1] + (x - P(.2, V0)[0]) / 2 else (101, 73, 38, 255))
+        elif corte.getpixel((x, y)):
+            u = ((x - 99) / 32 + (y - 14) / 16) / 2
+            fuerte2.putpixel((x, y), fuerte.getpixel((84 + x % 27, 42 + y % 13)) if u >= 0 else NADA)
+d = ImageDraw.Draw(fuerte2); d.line([P(.22, V1, 21), P(.56, V1, 21)], fill=NEGRO); d.line([P(.2, V0, 21), P(.2, V0), P(.58, V0), P(.58, V0, 21)], fill=NEGRO)
+# Solo las murallas, sin el suelo: se dibujan otra vez encima de las casillas marcadas.
+muros = Image.new('L', fuerte.size); d = ImageDraw.Draw(muros)
+for u0, u1, v0, v1 in [(.18, .6, .18, V0), (.18, .6, V1, 2.82), (.18, 2.82, .18, .6), (.18, 2.82, 2.4, 2.82), (2.4, 2.82, .18, 1.1), (2.4, 2.82, 1.9, 2.82)]:
+    for z in range(23): d.polygon([P(u0, v0, z), P(u1, v0, z), P(u1, v1, z), P(u0, v1, z)], fill=255)
+murallas = Image.new('RGBA', fuerte.size); murallas.paste(fuerte2, (0, 0), muros)
 # Cementerio: sin losa, con una entrada en la pared del sureste.
 cem = corta(abre('cementerio'), lambda x: 58 + min(x, 169 - x) // 2); r = random.Random(1844)
 def tierra(x, y): cem.putpixel((x, y), r.choice([(168, 130, 48, 255)] * 5 + [(150, 116, 42, 255), (184, 142, 56, 255)]))
@@ -47,7 +69,14 @@ for x0, y0, x1, y1 in [(75, 57, 92, 79), (97, 45, 115, 67)]: # las dos cruces de
             a, b, c, _ = p = cem.getpixel((x, y))
             if not (a - b < 52 and b - c > 45 and a > 90): c_del.putpixel((x, y), p)
 
-hoja = Image.new('RGBA', (1400, 182)); x0 = 0
-for n, i in [('bohio', bohio), ('casa', casa), ('iglesia', iglesia), ('fuerte', fuerte), ('fuerte, delante', f_del), ('cementerio', cem), ('cementerio, delante', c_del)]:
+# Una cruz suelta, para el cementerio abierto del juego.
+cruz = Image.new('RGBA', (17, 22))
+for x in range(17):
+    for y in range(22):
+        a, b, c, _ = p = cem.getpixel((75 + x, 57 + y))
+        if not (a - b < 52 and b - c > 45 and a > 90) and min(p[:3]) < 150: cruz.putpixel((x, y), p)
+
+hoja = Image.new('RGBA', (1700, 182)); x0 = 0
+for n, i in [('bohio', bohio), ('casa', casa), ('iglesia', iglesia), ('fuerte', fuerte), ('fuerte, delante', f_del), ('cementerio', cem), ('cementerio, delante', c_del), ('fuerte con dos entradas', fuerte2), ('cruz', cruz), ('murallas', murallas)]:
     print(n, x0, i.size); hoja.paste(i, (x0, 0)); x0 += i.width + 2
 hoja = hoja.crop((0, 0, x0, 182)); hoja.save(os.path.join(AQUI, 'edificios.png')); print(hoja.size)

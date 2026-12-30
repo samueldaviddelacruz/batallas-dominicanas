@@ -99,7 +99,7 @@
     const i = new Image();
     i.onload = () => { lista(i); draw(); };
     i.onerror = () => { if (n) setTimeout(traer, 400, archivo, lista, n - 1); };
-    i.src = `arte/${archivo}?v=21${n < 4 ? '&otra=' + n : ''}`;
+    i.src = `arte/${archivo}?v=22${n < 4 ? '&otra=' + n : ''}`;
   }
   [['andullero-1', girado], ['infante-1', infante], ['granadero-1', granadero], ['tirador-1', tirador]].forEach(([carpeta, vistas]) => traer(carpeta + '/tira.png', i => VISTAS.forEach((v, k) => { vistas[v] = { img: i, borde: [k * 64, 2, 64, 60] }; })));
   /* Movimiento: cuadros de 84 px. Cada grupo de 4 filas va en orden sureste, suroeste, noroeste, noreste.

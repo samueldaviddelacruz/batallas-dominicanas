@@ -84,8 +84,8 @@ export const ESCENAS: Readonly<Record<EscenaInicial | Ramal, readonly Linea[]>> 
     ['lopez', 'Todavía no. Déjalos venir. De cerca, la metralla no perdona.'],
   ],
   giro: [
-    ['tono', 'Ya no empujan por la izquierda. ¿Se van?'],
-    ['lopez', 'No. Se están juntando. Mira a la derecha.', 'columnas'],
+    ['tono', 'Ya no empujan por el lado del río. ¿Se van?'],
+    ['lopez', 'No. Se están juntando. Mira a nuestra derecha, lejos del río.', 'columnas'],
     ['viejo', 'Entonces lo entendí: ahora venían todos contra nosotros.'],
   ],
   tregua: [

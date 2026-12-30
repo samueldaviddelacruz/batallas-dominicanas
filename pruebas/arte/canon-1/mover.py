@@ -1,4 +1,5 @@
 """Junta los movimientos del cañón, el artillero y Toño en moviendo.png (cuadros de 176 x 136).
+moviendo-2.png es lo mismo con la otra escuadra, para los cañones que no son el de López.
 
 Uso: python3 -I mover.py CARPETA, donde CARPETA tiene canon.zip, art.zip y tono.zip, bajados de PixelLab.
 Filas, en orden sureste, suroeste, noroeste, noreste: 0 caminar (8), 4 disparo (23), 8 caída (9); 12 victoria (9, solo sureste);
@@ -15,7 +16,7 @@ from PIL import Image
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
-from hacer import ARTE, SITIO  # noqa: E402
+from hacer import ARTE, SITIO, otra  # noqa: E402
 
 LADOS = ['south-east', 'south-west', 'north-west', 'north-east']
 W, H, CX, CY = 176, 136, 88, 92  # CX, CY: centro de la casilla
@@ -135,11 +136,11 @@ def chispa(o, d, golpe, fuerte):
         P[x + i, y + j] = (*c, 255)
 
 
-def main(carpeta):
+def main(carpeta, salida, viste=lambda im, quien: im):
     carpeta = Path(carpeta)
     a, t, c = (clips(carpeta / f'{n}.zip') for n in ('art', 'tono', 'canon'))
-    a = {k: [brasa(im, n) for n, im in enumerate(v)] for k, v in a.items()}
-    t = {('Empujar' if k[0].startswith('Empujar') else k[0], k[1]): v for k, v in t.items()}
+    a = {k: [viste(brasa(im, n), 'arti') for n, im in enumerate(v)] for k, v in a.items()}
+    t = {('Empujar' if k[0].startswith('Empujar') else k[0], k[1]): [viste(im, 'tono') for im in v] for k, v in t.items()}
     rueda = {k[1]: v for k, v in c.items()}
     fijo = {(n, d): Image.open(ARTE / n / f'{d}.png').convert('RGBA') for n in ('canon-1', 'artillero-1', 'tono-1') for d in LADOS}
 
@@ -238,8 +239,9 @@ def main(carpeta):
     for r, fila in enumerate(filas):
         for k, im in enumerate(fila):
             hoja.paste(im, (k * W, r * H))
-    hoja.save(AQUI / 'moviendo.png', optimize=True)
+    hoja.save(AQUI / salida, optimize=True)
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(sys.argv[1], 'moviendo.png')
+    main(sys.argv[1], 'moviendo-2.png', otra)

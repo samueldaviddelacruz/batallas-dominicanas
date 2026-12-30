@@ -2,7 +2,7 @@
    Los tipos describen solo situaciones posibles: una que no debe existir no compila. */
 export type Side = 'dr' | 'ht';
 export type UnitType = 'inf' | 'gren' | 'cav' | 'and' | 'art';
-export type Tile = '.' | 'r' | 'w' | '~' | 't' | 'F' | 'C' | 'c';
+export type Tile = '.' | 'r' | 'w' | '~' | 't' | 'F' | '#' | 'C' | 'c';
 export interface Pos { readonly x: number; readonly y: number }
 
 interface UnitBase {
@@ -72,21 +72,24 @@ export interface Wave {
   readonly units: readonly Placement[];
 }
 
-export const W = 9, H = 12, MAX_TURN = 10;
-// Oeste arriba: el flanco izquierdo dominicano queda a la izquierda de la pantalla.
+export const W = 13, H = 14, MAX_TURN = 10;
+// Oeste arriba en estas filas. En pantalla el mapa va girado (campo.ts).
+// Cada fuerte ocupa 3x3: murallas alrededor, el cañón en el centro y una entrada al frente y otra atrás.
 export const MAP: readonly string[] = [
-  '~~.r...r.',
-  '~~.r.w.r.',
-  '~..r...rw',
-  '~w.r.w.r.',
-  '~..r...r.',
-  '~c.r...r.',
-  '~c.r...r.',
-  '~tFtFtFt.',
-  '~..r.r.r.',
-  '~..rrrr.w',
-  '~..CCC...',
-  '~..CCC...',
+  '~.r...r...r..',
+  '~.r.w.r.w.r..',
+  '~.r...r...r.w',
+  '~wr...r.w.r..',
+  '~cr.w.r...r..',
+  '~cr...r...r..',
+  '~.r...r...r..',
+  '~#r#.#r#.#r#.',
+  '~#F#t#F#t#F#t',
+  '~#r#.#r#.#r#.',
+  '~.r...r...r..',
+  '~.rrrrrrrrr.w',
+  '~....CCC.....',
+  '~....CCC.....',
 ];
 export const TERRAIN: Readonly<Record<Tile, { readonly name: string; readonly cost: number; readonly def: number }>> = {
   '.': { name: 'Sabana', cost: 1, def: 0 },
@@ -95,30 +98,35 @@ export const TERRAIN: Readonly<Record<Tile, { readonly name: string; readonly co
   '~': { name: 'Río Yaque del Norte', cost: 3, def: -2 },
   't': { name: 'Foso', cost: 1, def: 2 },
   'F': { name: 'Fuerte', cost: 1, def: 3 },
+  '#': { name: 'Muralla', cost: Infinity, def: 0 },
   'C': { name: 'Santiago', cost: 1, def: 2 },
   'c': { name: 'Cementerio viejo', cost: 1, def: 2 },
 };
-export const FORTS: Readonly<Record<string, string>> = { '2,7': 'Libertad', '4,7': 'Patria', '6,7': 'Dios' };
+/** Columna del centro: la del fuerte Patria y la ciudad. */
+export const CENTRO = 6;
+export const FORTS: Readonly<Record<string, string>> = { '2,8': 'Libertad', '6,8': 'Patria', '10,8': 'Dios' };
 export const TYPES: Readonly<Record<UnitType, { readonly name: string; readonly atk: number; readonly move: number; readonly range: number }>> = {
   inf: { name: 'Infantería', atk: 5, move: 3, range: 1 },
   gren: { name: 'Granaderos', atk: 6, move: 3, range: 1 },
   cav: { name: 'Caballería', atk: 6, move: 5, range: 1 },
   and: { name: 'Andulleros', atk: 5, move: 4, range: 1 },
-  art: { name: 'Artillería', atk: 6, move: 1, range: 3 },
+  art: { name: 'Artillería', atk: 4, move: 1, range: 3 },
 };
+/** De cerca, el cañón pega mucho más y hiere también a los que van pegados al blanco. Decide la batalla, como en 1844 según Beras: lo vigila tests/sim.test.ts. */
+const METRALLA = { golpe: 5, alrededor: 4 } as const;
 const DR: readonly Placement[] = [
-  ['art', 2, 7, 'Libertad · cañón de a dos', -1], ['art', 4, 7, 'Cañón de Patria'], ['art', 6, 7, 'López · cañón de a ocho', 1],
-  ['and', 1, 6, 'Valerio · Sabana Iglesia'], ['inf', 3, 7, 'Tropas de La Vega'],
-  ['inf', 7, 7, 'Batallón La Flor'], ['inf', 5, 7, 'Pelletier'],
-  ['inf', 4, 8, 'Michel · reserva'], ['inf', 4, 10, 'Salcedo · San Luis'],
+  ['art', 2, 8, 'Libertad · cañón de a dos', -1], ['art', 6, 8, 'Cañón de Patria'], ['art', 10, 8, 'López · cañón de a ocho', 1],
+  ['and', 1, 6, 'Valerio · Sabana Iglesia'], ['inf', 4, 8, 'Tropas de La Vega'],
+  ['inf', 12, 8, 'Batallón La Flor'], ['inf', 8, 8, 'Pelletier'],
+  ['inf', 6, 10, 'Michel · reserva'], ['inf', 6, 12, 'Salcedo · San Luis'],
 ];
 // Parte de Imbert: tres ataques por la izquierda; luego se juntan y atacan la derecha.
 export const WAVES: Readonly<Record<number, Wave>> = {
   1: { side: 'izquierdo', units: [['cav', 3, 1], ['cav', 2, 1], ['inf', 3, 0], ['inf', 2, 0]] },
-  3: { side: 'izquierdo', units: [['inf', 3, 1], ['inf', 3, 0], ['gren', 2, 1]] },
-  4: { side: 'izquierdo', units: [['gren', 3, 1], ['inf', 3, 0], ['inf', 2, 1]] },
-  6: { side: 'derecho', join: true, units: [['inf', 7, 1], ['inf', 7, 0], ['gren', 6, 0]] },
-  7: { side: 'derecho', units: [['gren', 7, 1], ['gren', 6, 1], ['inf', 7, 0], ['inf', 6, 0], ['inf', 8, 0], ['gren', 8, 1]] },
+  3: { side: 'izquierdo', units: [['inf', 3, 1], ['inf', 3, 0], ['gren', 2, 1], ['inf', 2, 0], ['inf', 4, 0]] },
+  4: { side: 'izquierdo', units: [['gren', 3, 1], ['inf', 3, 0], ['inf', 2, 1], ['inf', 2, 0], ['gren', 4, 0], ['inf', 5, 0]] },
+  6: { side: 'derecho', join: true, units: [['inf', 10, 1], ['inf', 10, 0], ['gren', 9, 0], ['gren', 9, 1], ['inf', 11, 1]] },
+  7: { side: 'derecho', units: [['gren', 10, 1], ['gren', 9, 1], ['inf', 10, 0], ['inf', 9, 0], ['inf', 11, 0], ['gren', 11, 1]] },
 };
 const LAST_WAVE = Math.max(...Object.keys(WAVES).map(Number));
 const key = (x: number, y: number): string => x + ',' + y;
@@ -167,7 +175,7 @@ export function create(): State {
 }
 function spawn(s: State): Wave | null {
   const w = WAVES[s.turn];
-  if (w && w.join) s.units.forEach(u => { if (u.side === 'ht' && u.x <= 4) u.joining = true; });
+  if (w && w.join) s.units.forEach(u => { if (u.side === 'ht' && u.x < CENTRO) u.joining = true; });
   if (w) w.units.forEach(u => add(s, 'ht', u));
   return w || null;
 }
@@ -213,11 +221,11 @@ function style(a: Unit, from: Pos, d: Unit): Style {
 }
 export function forecast(s: State, a: Unit, from: Pos, d: Unit): Forecast {
   const r = dist(from, d), st = style(a, from, d);
-  const dmg = Math.min(d.hp, hit(a, a.hp, d, d, (st.charge ? 4 : 0) + (st.grape ? 2 : 0)));
+  const dmg = Math.min(d.hp, hit(a, a.hp, d, d, (st.charge ? 4 : 0) + (st.grape ? METRALLA.golpe : 0)));
   const left = d.hp - dmg;
   let counter = 0;
   if (left > 0 && r === 1 && !st.charge && d.type !== 'art') counter = Math.min(a.hp, Math.max(1, Math.round(hit(d, left, a, from) * 0.7)));
-  const splash = st.grape ? s.units.filter(o => o.side === d.side && o.id !== d.id && dist(o, d) === 1).map(o => ({ id: o.id, dmg: Math.min(o.hp, 3) })) : [];
+  const splash = st.grape ? s.units.filter(o => o.side === d.side && o.id !== d.id && dist(o, d) === 1).map(o => ({ id: o.id, dmg: Math.min(o.hp, METRALLA.alrededor) })) : [];
   return { dmg, counter, ...st, splash };
 }
 function hurt(s: State, u: Unit, n: number, ev: GameEvent[]): void {
@@ -303,9 +311,9 @@ export function enemyStep(s: State): GameEvent[] | null {
   if (!u) return null;
   const tiles = reachable(s, u);
   if (u.joining) {
-    if (u.x >= 5) u.joining = false;
+    if (u.x >= 8) u.joining = false;
     else {
-      const d = (t: Pos) => Math.abs(t.x - 6) + Math.max(0, t.y - 4);
+      const d = (t: Pos) => Math.abs(t.x - 10) + Math.max(0, t.y - 4);
       return act(s, u.id, first(tiles.slice().sort((a, b) => d(a) - d(b) || a.cost - b.cost)));
     }
   }

@@ -1,4 +1,5 @@
 """Junta el cañón, el artillero y Toño en tira.png (8 vistas de 124 x 104). Uso: python3 pruebas/arte/canon-1/hacer.py"""
+import colorsys
 from pathlib import Path
 from PIL import Image
 
@@ -12,6 +13,35 @@ SITIO = {
     'south-east': ((-29, 1), (20, -6), (42, 60)), 'south-west': ((29, 1), (-20, -6), (43, 60)),
     'north-east': ((-34, -3), (-6, -16), (40, 62)), 'north-west': ((34, -3), (6, -16), (45, 62)),
 }
+
+
+def otra(im, quien):
+    """Los mismos dibujos con otra ropa, para los cañones que no son el de López: Toño solo hay uno."""
+    im = im.copy(); P = im.load(); tela = {}
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = P[x, y]
+            if not a: continue
+            h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255); h *= 360
+            if quien == 'tono':
+                if 33 <= h <= 46 and l > .38 and (s < .5 or l > .75): tela[x, y] = l
+            elif (h < 8 or h > 335) and s > .35 and r > 80: # pañuelo rojo: ahora ocre
+                P[x, y] = tuple(min(255, round(v * (.3 + 1.6 * l))) for v in (214, 164, 72)) + (a,)
+    # Manchas de color crudo: la mayor de las claras es la camisa; la esponja es otra, y el pantalón es más oscuro.
+    manchas, faltan = [], set(tela)
+    while faltan:
+        cola = [faltan.pop()]; m = []
+        while cola:
+            c = cola.pop(); m.append(c)
+            for o in [(c[0] + i, c[1] + j) for i in (-1, 0, 1) for j in (-1, 0, 1)]:
+                if o in faltan: faltan.remove(o); cola.append(o)
+        if sum(sum(P[c][:3]) for c in m) / len(m) / 3 > 160: manchas.append(m)
+    if manchas:
+        camisa = max(manchas, key=len); xs, ys = zip(*camisa)
+        for m in manchas: # y las mangas sueltas, pegadas a ella
+            if m is camisa or len(m) < 35 and all(min(xs) - 4 <= x <= max(xs) + 8 and min(ys) - 2 <= y <= max(ys) + 4 for x, y in m):
+                for c in m: P[c] = tuple(round(v * (.35 + .7 * tela[c])) for v in (118, 146, 178)) + (255,)
+    return im
 
 
 def vista(d):

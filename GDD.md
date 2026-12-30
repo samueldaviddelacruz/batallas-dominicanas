@@ -29,9 +29,11 @@ A turn-based tactics game about Dominican historical battles, where players lear
 | Turn-based tactics, in the style of Advance Wars | Terrain and position teach how battles were won; should need far less art than a Metal Slug-style shooter and less engineering than an RTS (judgment, not costed) | Slower start, rules to learn, less instant thrill |
 | Browser game, plain JavaScript, no dependencies | Shareable by link, runs on phones | App store presence, engine tooling |
 | Spanish first | It is the players' history and language | Diaspora players who read only English |
-| Portrait map, 9 x 12 | Squares large enough to tap on a phone | Small battlefields; empty space on desktop |
+| Santiago's map is 13 x 14, with forts of 3 x 3 | Room for the diagonal art: on the first map, 9 x 12, the drawings would cover each other | On a phone the whole map does not fit at a comfortable size: the player drags and zooms |
+| Two views of the same battle: diagonal, and from above with one square per unit | The diagonal looks best, but in a crowd soldiers cover each other and targets are hard to pick | Every new drawing and animation has to work in both |
 | No randomness in combat | The forecast is exact, so losses come from choices, not dice | The same moves always give the same battle, which limits replay |
 | Santiago as the first battle | Natural defense map with distinct units and two flanks | Defense only; says nothing yet about attacking |
+| Santiago is the battle to learn on, the first of a series (creator, 2026-12-29) | New players should finish it and want the next one | Harder ideas wait for later battles |
 | Hosted on GitHub Pages, published by `.github/workflows/publicar.yml` | Free, updates on push to `main` if types and tests pass: https://samueldaviddelacruz.github.io/batallas-dominicanas/ | Repo must be public; a push that fails the checks leaves the last good version live |
 | History cards never interrupt the battle | The creator found popups broke the flow | Cards are easier to ignore; the playtest must check whether people read them |
 | A selected unit shows its move and attack range; cannons also show grapeshot range | Players could not tell how far a cannon fires | Busier map while a unit is selected |
@@ -90,7 +92,7 @@ the game says so when one is selected there.
 | Granaderos | 3 | 1 | 6 | Haitian side only for now |
 | Caballería | 5 | 1 | 6 | Weaker against andulleros |
 | Andulleros | 4 | 1 | 5 | Charge: attacking after advancing 2+ squares gives +4 and no return strike |
-| Artillería | 1 | 3 | 6 | Cannot move and fire. Within 2 squares: grapeshot, +2 and 3 damage to enemies next to the target |
+| Artillería | 1 | 3 | 4 | Cannot move and fire. Within 2 squares: grapeshot, +5 and 4 damage to enemies next to the target |
 
 | Terrain | Move cost | Defense |
 |---|---|---|
@@ -99,6 +101,9 @@ the game says so when one is selected there.
 | Foso, cementerio, ciudad | 1 | 2 |
 | Fuerte | 1 | 3 |
 | Río | 3 | -2 (takes more damage) |
+| Muralla | cannot be entered | - |
+
+A fort is a ring of walls with the cannon in the centre, an opening at the front and another at the back. Cannons fire over the walls.
 
 The two-fort loss is checked after every action, not only at the end of a turn. Cavalry's weakness applies when it attacks andulleros.
 The damage formula is `hit()` in `src/engine.ts`.
@@ -120,22 +125,22 @@ The damage formula is `hit()` in `src/engine.ts`.
 
 | Fact | In the game | Notes |
 |---|---|---|
-| Grapeshot against closed columns | Mechanic | Decides the battle: without it, careful bots fall from 88.5% to 20% wins |
+| Grapeshot against closed columns | Mechanic | Decides the battle: without the rule, careful bots fall from 94.5% to 13% wins. A careful bot that never fires up close wins 34%; the test fails above 45%, so the lesson cannot fade unnoticed |
 | Three attacks on the left, then all on the right, noon to five | Mechanic | Waves and clock, from Imbert's report |
-| Andulleros' charge | Mechanic | Helps without deciding: careful bots fall to 67% wins without it. Beras (1962) reads the real charge the same way |
+| Andulleros' charge | Mechanic | Helps without deciding: careful bots win 88% without it instead of 94.5%. Beras (1962) reads the real charge the same way |
 | Drownings in the Yaque | Card only | Opponents avoid the river |
 | Cavalry fled when the guns opened fire | Mechanic | The player's first cannon shot drives off all remaining cavalry |
 | Biggest gun at fort Dios, smallest at Libertad | Mechanic | +1 and -1 attack |
 
-**Difficulty target (proposed):** about half of first-time players win on the first try, most by the third.
+**Difficulty target:** a battle to learn on. Most first-time players should win, but doing nothing must lose.
 
-**Balance (`bun run test`):** careful bot 88.5% wins, reckless 73%, doing nothing always loses. The test fails outside 70-95%
-and 50-85%. Both bots only act when they can attack; they never plug gaps or retreat, and never won with fewer than 4 units lost.
-Losing two forts ended only 3 of 400 bot games. These numbers catch big changes; they do not show how people do.
+**Balance (`bun run test`):** careful bot 94.5% wins, reckless 90%, doing nothing always loses. The test fails outside 90-100%
+and 75-95%. Both bots only act when they can attack; they never plug gaps or retreat, lose more than 4 units on average, and never won
+without losing any. These numbers catch big changes; they do not show how people do.
 
 ## 7. Art and sound
 
-Current art is placeholder pixel art drawn in code; sounds are synthesized. Uniforms and colors are **not researched**.
+The battlefield and units are pixel art made with PixelLab and our own scripts, seen from a diagonal (`src/campo.ts`; steps in `docs/plan-arte-en-el-juego.md`). Portraits and the people of the scenes are in `docs/arte-gente.md`; sounds are synthesized. What we know and do not know about each uniform is in the `docs/arte-*.md` briefs.
 Art is one of the project's biggest challenges, so:
 
 1. After the friends' playtest, research uniforms and flags and add them to the fact file.

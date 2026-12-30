@@ -2,22 +2,24 @@
 (() => {
 
   // src/engine.ts
-  var W = 9;
-  var H = 12;
+  var W = 13;
+  var H = 14;
   var MAX_TURN = 10;
   var MAP = [
-    "~~.r...r.",
-    "~~.r.w.r.",
-    "~..r...rw",
-    "~w.r.w.r.",
-    "~..r...r.",
-    "~c.r...r.",
-    "~c.r...r.",
-    "~tFtFtFt.",
-    "~..r.r.r.",
-    "~..rrrr.w",
-    "~..CCC...",
-    "~..CCC..."
+    "~.r...r...r..",
+    "~.r.w.r.w.r..",
+    "~.r...r...r.w",
+    "~wr...r.w.r..",
+    "~cr.w.r...r..",
+    "~cr...r...r..",
+    "~.r...r...r..",
+    "~#r#.#r#.#r#.",
+    "~#F#t#F#t#F#t",
+    "~#r#.#r#.#r#.",
+    "~.r...r...r..",
+    "~.rrrrrrrrr.w",
+    "~....CCC.....",
+    "~....CCC....."
   ];
   var TERRAIN = {
     ".": { name: "Sabana", cost: 1, def: 0 },
@@ -26,34 +28,37 @@
     "~": { name: "Río Yaque del Norte", cost: 3, def: -2 },
     "t": { name: "Foso", cost: 1, def: 2 },
     "F": { name: "Fuerte", cost: 1, def: 3 },
+    "#": { name: "Muralla", cost: Infinity, def: 0 },
     "C": { name: "Santiago", cost: 1, def: 2 },
     "c": { name: "Cementerio viejo", cost: 1, def: 2 }
   };
-  var FORTS = { "2,7": "Libertad", "4,7": "Patria", "6,7": "Dios" };
+  var CENTRO = 6;
+  var FORTS = { "2,8": "Libertad", "6,8": "Patria", "10,8": "Dios" };
   var TYPES = {
     inf: { name: "Infantería", atk: 5, move: 3, range: 1 },
     gren: { name: "Granaderos", atk: 6, move: 3, range: 1 },
     cav: { name: "Caballería", atk: 6, move: 5, range: 1 },
     and: { name: "Andulleros", atk: 5, move: 4, range: 1 },
-    art: { name: "Artillería", atk: 6, move: 1, range: 3 }
+    art: { name: "Artillería", atk: 4, move: 1, range: 3 }
   };
+  var METRALLA = { golpe: 5, alrededor: 4 };
   var DR = [
-    ["art", 2, 7, "Libertad · cañón de a dos", -1],
-    ["art", 4, 7, "Cañón de Patria"],
-    ["art", 6, 7, "López · cañón de a ocho", 1],
+    ["art", 2, 8, "Libertad · cañón de a dos", -1],
+    ["art", 6, 8, "Cañón de Patria"],
+    ["art", 10, 8, "López · cañón de a ocho", 1],
     ["and", 1, 6, "Valerio · Sabana Iglesia"],
-    ["inf", 3, 7, "Tropas de La Vega"],
-    ["inf", 7, 7, "Batallón La Flor"],
-    ["inf", 5, 7, "Pelletier"],
-    ["inf", 4, 8, "Michel · reserva"],
-    ["inf", 4, 10, "Salcedo · San Luis"]
+    ["inf", 4, 8, "Tropas de La Vega"],
+    ["inf", 12, 8, "Batallón La Flor"],
+    ["inf", 8, 8, "Pelletier"],
+    ["inf", 6, 10, "Michel · reserva"],
+    ["inf", 6, 12, "Salcedo · San Luis"]
   ];
   var WAVES = {
     1: { side: "izquierdo", units: [["cav", 3, 1], ["cav", 2, 1], ["inf", 3, 0], ["inf", 2, 0]] },
-    3: { side: "izquierdo", units: [["inf", 3, 1], ["inf", 3, 0], ["gren", 2, 1]] },
-    4: { side: "izquierdo", units: [["gren", 3, 1], ["inf", 3, 0], ["inf", 2, 1]] },
-    6: { side: "derecho", join: true, units: [["inf", 7, 1], ["inf", 7, 0], ["gren", 6, 0]] },
-    7: { side: "derecho", units: [["gren", 7, 1], ["gren", 6, 1], ["inf", 7, 0], ["inf", 6, 0], ["inf", 8, 0], ["gren", 8, 1]] }
+    3: { side: "izquierdo", units: [["inf", 3, 1], ["inf", 3, 0], ["gren", 2, 1], ["inf", 2, 0], ["inf", 4, 0]] },
+    4: { side: "izquierdo", units: [["gren", 3, 1], ["inf", 3, 0], ["inf", 2, 1], ["inf", 2, 0], ["gren", 4, 0], ["inf", 5, 0]] },
+    6: { side: "derecho", join: true, units: [["inf", 10, 1], ["inf", 10, 0], ["gren", 9, 0], ["gren", 9, 1], ["inf", 11, 1]] },
+    7: { side: "derecho", units: [["gren", 10, 1], ["gren", 9, 1], ["inf", 10, 0], ["inf", 9, 0], ["inf", 11, 0], ["gren", 11, 1]] }
   };
   var LAST_WAVE = Math.max(...Object.keys(WAVES).map(Number));
   var key = (x, y) => x + "," + y;
@@ -108,7 +113,7 @@
     const w = WAVES[s.turn];
     if (w && w.join)
       s.units.forEach((u) => {
-        if (u.side === "ht" && u.x <= 4)
+        if (u.side === "ht" && u.x < CENTRO)
           u.joining = true;
       });
     if (w)
@@ -166,12 +171,12 @@
   }
   function forecast(s, a, from, d) {
     const r = dist(from, d), st = style(a, from, d);
-    const dmg = Math.min(d.hp, hit(a, a.hp, d, d, (st.charge ? 4 : 0) + (st.grape ? 2 : 0)));
+    const dmg = Math.min(d.hp, hit(a, a.hp, d, d, (st.charge ? 4 : 0) + (st.grape ? METRALLA.golpe : 0)));
     const left = d.hp - dmg;
     let counter = 0;
     if (left > 0 && r === 1 && !st.charge && d.type !== "art")
       counter = Math.min(a.hp, Math.max(1, Math.round(hit(d, left, a, from) * 0.7)));
-    const splash = st.grape ? s.units.filter((o) => o.side === d.side && o.id !== d.id && dist(o, d) === 1).map((o) => ({ id: o.id, dmg: Math.min(o.hp, 3) })) : [];
+    const splash = st.grape ? s.units.filter((o) => o.side === d.side && o.id !== d.id && dist(o, d) === 1).map((o) => ({ id: o.id, dmg: Math.min(o.hp, METRALLA.alrededor) })) : [];
     return { dmg, counter, ...st, splash };
   }
   function hurt(s, u, n, ev) {
@@ -285,10 +290,10 @@
       return null;
     const tiles = reachable(s, u);
     if (u.joining) {
-      if (u.x >= 5)
+      if (u.x >= 8)
         u.joining = false;
       else {
-        const d = (t) => Math.abs(t.x - 6) + Math.max(0, t.y - 4);
+        const d = (t) => Math.abs(t.x - 10) + Math.max(0, t.y - 4);
         return act(s, u.id, first(tiles.slice().sort((a, b) => d(a) - d(b) || a.cost - b.cost)));
       }
     }
@@ -381,8 +386,8 @@
       ["lopez", "Todavía no. Déjalos venir. De cerca, la metralla no perdona."]
     ],
     giro: [
-      ["tono", "Ya no empujan por la izquierda. ¿Se van?"],
-      ["lopez", "No. Se están juntando. Mira a la derecha.", "columnas"],
+      ["tono", "Ya no empujan por el lado del río. ¿Se van?"],
+      ["lopez", "No. Se están juntando. Mira a nuestra derecha, lejos del río.", "columnas"],
       ["viejo", "Entonces lo entendí: ahora venían todos contra nosotros."]
     ],
     tregua: [
@@ -409,179 +414,873 @@
     final: "¡No aflojen ahora! ¡Aguanten!"
   };
 
-  // src/sprites.ts
-  var cache = new Map;
-  function guardada(clave, pinta) {
-    const ya = cache.get(clave);
-    if (ya)
-      return ya;
-    const c = document.createElement("canvas");
-    c.width = c.height = 16;
-    const g = c.getContext("2d");
-    if (!g)
-      throw new Error("el navegador no puede dibujar en canvas");
-    pinta((color, x, y, w, h) => {
-      g.fillStyle = color;
-      g.fillRect(x, y, w, h);
-    });
-    cache.set(clave, c);
-    return c;
+  // src/animar.ts
+  var clase = (u) => u.type === "inf" && u.side === "dr" ? "tir" : u.type;
+  function lado(u, rumbo) {
+    return !rumbo || !rumbo.x && !rumbo.y ? u.side === "dr" ? 0 : 2 : hacia(rumbo);
   }
-  var P = {
-    dr: { coat: "#f3ead2", trim: "#c8202f", pants: "#8a6a45", hat: "#e2b84f", skin: "#8f5a3a" },
-    ht: { coat: "#28418f", trim: "#e04848", pants: "#d8d8d0", hat: "#1b2348", skin: "#5b3826" }
-  };
-  var GENTE = {
-    tono: { coat: "#f3ead2", trim: "#7a5230", pants: "#5d6f7d", hat: "#2a1a12", skin: "#8f5a3a" },
-    viejo: { coat: "#dfe3dc", trim: "#7a5230", pants: "#4b4b46", hat: "#e2b84f", skin: "#8f5a3a", beard: "#eef0ee" },
-    lopez: { coat: "#f3ead2", trim: "#c8202f", pants: "#8a6a45", hat: "#8a6a30", skin: "#b07a52" },
-    imbert: { coat: "#2f4a73", trim: "#c8202f", pants: "#e8e2d0", hat: "#1b2348", skin: "#d3a07a" },
-    enviado: { coat: "#28418f", trim: "#e04848", pants: "#d8d8d0", hat: "#1b2348", skin: "#5b3826", flag: true },
-    nuestro: { coat: "#f3ead2", trim: "#c8202f", pants: "#8a6a45", hat: "#e2b84f", skin: "#8f5a3a" }
-  };
-  function man(pinta, p, x, y, tall = false) {
-    const r = (c, a, b, w, h) => pinta(c, x + a, y + b, w, h);
-    r(p.skin, 1, 2, 3, 2);
-    r(p.hat, 0, 1, 5, 1);
-    r(p.hat, 1, tall ? -1 : 0, 3, tall ? 2 : 1);
-    if (tall)
-      r(p.trim, 2, -2, 1, 1);
-    r(p.coat, 0, 4, 5, 3);
-    r(p.trim, 0, 6, 5, 1);
-    r(p.pants, 1, 7, 1, 3);
-    r(p.pants, 3, 7, 1, 3);
+  function hacia(rumbo) {
+    return Math.abs(rumbo.y) >= Math.abs(rumbo.x) ? rumbo.y < 0 ? 0 : 2 : rumbo.x > 0 ? 1 : 3;
   }
-  var sombra = (r) => r("rgba(0,0,0,.28)", 2, 14, 12, 1);
-  var figura = (k) => guardada("G" + k, (r) => {
-    const p = GENTE[k];
-    sombra(r);
-    man(r, p, 5, 4);
-    if (p.flag) {
-      r("#6d4524", 11, 1, 1, 12);
-      r("#fff", 12, 1, 4, 4);
-    }
+  var CAMINA = 0;
+  var ATACA = 4;
+  var CAE = 8;
+  var CELEBRA = 12;
+  var GALOPE = 13;
+  var CORTO = 15;
+  var TROTE = [6, 8, 8, 8];
+  var VUELTA_GALOPE = [6, 6, 7, 7];
+  var FILO = [70, 80, 80, 90, 130, 80, 130, 100, 80];
+  var TIRO = [100, 120, 160, 160, 120, 120, 120, 120, 100];
+  var CANONAZO = [120, 90, 110, 160, 150, 90, 100, 130, 150, 130, 130, 120, 160, 80, 220, 110, 160, 220, 110, 130, 140, 140, 160];
+  var TOCA = {
+    and: [5, 5, 3, 5],
+    cav: [3, 4, 4, 4],
+    inf: [5, 5, 3, 3],
+    tir: [5, 5, 3, 3],
+    gren: [4, 5, 3, 3],
+    art: [5, 5, 5, 5]
+  };
+  var serie = (ms) => ms.map((_, i) => i);
+  function paso(u, rumbo, d, huye = false) {
+    const l = lado(u, rumbo);
+    if (u.type !== "cav")
+      return { fila: CAMINA + l, col: Math.floor(d * 6) % 8 };
+    return huye ? { fila: GALOPE + l, col: Math.floor(d * 4) % (VUELTA_GALOPE[l] ?? 6) } : { fila: CAMINA + l, col: Math.floor(d * 5) % (TROTE[l] ?? 8) };
+  }
+  var persona = (rumbo, d, quieto) => ({ fila: (d === undefined ? 0 : 4) + hacia(rumbo), col: (d === undefined ? quieto : Math.floor(d * 6)) % 8 });
+  function ataque(u, rumbo, corto = false) {
+    const l = lado(u, rumbo), c = clase(u), todo = c === "art" ? CANONAZO : c === "and" || c === "cav" ? FILO : TIRO, ms = corto && c === "art" ? todo.slice(0, 9) : todo;
+    return { fila: ATACA + l, cols: serie(ms), ms, toca: TOCA[c][l] };
+  }
+  var finCorto = (u, rumbo) => ({ fila: CORTO + lado(u, rumbo), cols: [0, 1, 2, 3, 4], ms: [140, 130, 130, 130, 160], toca: 0 });
+  function herida(u, rumbo) {
+    const l = lado(u, rumbo), mas = u.type === "and" && l === 1 ? 1 : 0;
+    return { fila: CAE + l, cols: [1, 2, 2, 2, 2, 1].map((c) => c + mas), ms: [90, 120, 90, 90, 120, 90], toca: 1 };
+  }
+  var SACUDE = [0, 0, 4, -3, 2, 0];
+  function caida(u, rumbo) {
+    const ms = [80, 110, 120, 120, 120, 130, 120, 100, 500];
+    return { fila: CAE + lado(u, rumbo), cols: serie(ms), ms, toca: 8 };
+  }
+  function victoria() {
+    const cols = [0, 1, 2, 3, 4, 5, 6, 7, 8, 4, 5, 6, 7, 8];
+    return { fila: CELEBRA, cols, ms: cols.map((c) => [100, 80, 90, 110, 220, 120, 110, 120, 260][c] ?? 100), toca: 4 };
+  }
+  function encima(u, { fila, col }) {
+    if (u.type !== "art")
+      return null;
+    if (fila === ATACA || fila === ATACA + 1)
+      return { fila: fila + 9, col };
+    return fila === CORTO || fila === CORTO + 1 ? { fila, col: col + 5 } : null;
+  }
+
+  // src/campo.ts
+  var PUESTOS = { lopez: [-29, -2], tono: [20, -9] };
+  var PUEBLO = 3;
+  var VW = H + PUEBLO;
+  var VH = W;
+  var gira = (p) => ({ x: PUEBLO + H - 1 - p.y, y: p.x });
+  var clave = (x, y) => x + "," + y;
+  function tipo(X, Y) {
+    if (X < 0 || Y < 0 || X >= VW || Y >= VH)
+      return null;
+    if (X < PUEBLO)
+      return Y === 0 ? "~" : Y === CENTRO ? "r" : ".";
+    const c = tile(Y, PUEBLO + H - 1 - X);
+    return c === "C" ? "r" : c === "#" || c === "F" ? "fuerte" : c;
+  }
+  var FUERTES = Object.keys(FORTS).map((k) => {
+    const [x = 0, y = 0] = k.split(",").map(Number), c = gira({ x, y });
+    return { x: c.x - 1, y: c.y - 1 };
   });
-  var sprite = (type, side) => guardada(type + side, (r) => {
-    const p = P[side];
-    sombra(r);
-    if (type === "inf" || type === "gren") {
-      const t = type === "gren";
-      man(r, p, 2, 4, t);
-      man(r, p, 8, 4, t);
-      r("#3a2a1c", 7, 3, 1, 9);
-      r("#cfd4d8", 7, 1, 1, 2);
-      r("#3a2a1c", 13, 3, 1, 9);
-      r("#cfd4d8", 13, 1, 1, 2);
-    } else if (type === "and") {
-      man(r, p, 2, 4);
-      man(r, p, 8, 4);
-      r("#7a5230", 7, 1, 1, 12);
-      r("#e9eef0", 7, 0, 1, 3);
-      r("#7a5230", 13, 1, 1, 12);
-      r("#e9eef0", 13, 0, 1, 3);
-      r(p.trim, 6, 3, 1, 1);
-      r(p.trim, 12, 3, 1, 1);
-    } else if (type === "cav") {
-      r("#6b4226", 3, 8, 9, 4);
-      r("#6b4226", 11, 5, 2, 4);
-      r("#6b4226", 12, 5, 3, 2);
-      r("#2c1a10", 2, 8, 1, 4);
-      r("#4d2e1a", 4, 12, 1, 3);
-      r("#4d2e1a", 10, 12, 1, 3);
-      r(p.coat, 6, 4, 4, 4);
-      r(p.trim, 6, 7, 4, 1);
-      r(p.skin, 7, 2, 3, 2);
-      r(p.hat, 6, 1, 5, 1);
-      r(p.hat, 7, 0, 3, 1);
-      r("#e9eef0", 11, 1, 1, 4);
-    } else {
-      r("#2b2d31", 5, 3, 3, 8);
-      r("#4a4d54", 5, 3, 1, 8);
-      r("#17181b", 4, 2, 5, 1);
-      r("#6d4524", 3, 9, 7, 3);
-      r("#3c2412", 1, 8, 2, 6);
-      r("#3c2412", 10, 8, 2, 6);
-      r("#a5774a", 1, 10, 2, 1);
-      r("#a5774a", 10, 10, 2, 1);
-      r(p.skin, 13, 5, 2, 2);
-      r(p.hat, 12, 4, 4, 1);
-      r(p.coat, 12, 7, 3, 3);
-      r(p.pants, 13, 10, 1, 4);
+  var enFuerte = (X, Y) => FUERTES.find((f) => X >= f.x && X < f.x + 3 && Y >= f.y && Y < f.y + 3);
+  var CASILLAS = Array.from({ length: VW * VH }, (_, i) => ({ x: i % VW, y: Math.floor(i / VW) })).flatMap(({ x, y }) => {
+    const t = enFuerte(x, y) ? "fuerte" : tipo(x, y);
+    return t ? [{ x, y, t }] : [];
+  }).sort((a, b) => a.x + a.y - b.x - b.y || a.x - b.x);
+  var HONDO = { t: 0.75, "~": 0.35 };
+  var nivel = (X, Y) => {
+    const t = tipo(X, Y);
+    return t === null ? -0.5 : -(HONDO[t] ?? 0);
+  };
+  var VERSION = 1;
+  var HOJAS = {
+    suelo: "campo-1/suelo-96",
+    plantas: "campo-1/plantas",
+    agua: "agua-1/agua-96",
+    edificios: "edificios-1/edificios",
+    fuerte: "edificios-1/fuerte-96",
+    and: "andullero-1/reposo",
+    tir: "tirador-1/reposo",
+    inf: "infante-1/reposo",
+    gren: "granadero-1/reposo",
+    cav: "caballeria-1/reposo",
+    lopez: "canon-1/reposo",
+    art: "canon-1/reposo-2",
+    solo: "canon-1/reposo-solo",
+    gente: "gente-1/gente",
+    caras: "gente-1/caras"
+  };
+  var MOVIDAS = {
+    "and+": "andullero-1/moviendo",
+    "tir+": "tirador-1/moviendo",
+    "inf+": "infante-1/moviendo",
+    "gren+": "granadero-1/moviendo",
+    "cav+": "caballeria-1/moviendo",
+    "lopez+": "canon-1/moviendo",
+    "art+": "canon-1/moviendo-2"
+  };
+  var ruta = (h) => h in MOVIDAS ? MOVIDAS[h] : HOJAS[h];
+  var imagenes = new Map;
+  async function traer(h) {
+    for (let intento = 0;; intento++) {
+      try {
+        const i = new Image;
+        const carga = new Promise((bien, mal) => {
+          i.onload = bien;
+          i.onerror = () => mal(new Error("sin imagen"));
+        });
+        i.src = `pruebas/arte/${ruta(h)}.png?v=${VERSION}${intento ? "&otra=" + intento : ""}`;
+        await carga;
+        imagenes.set(h, i);
+        return;
+      } catch (e) {
+        if (intento >= 4)
+          throw new Error(`no se pudo cargar ${ruta(h)}.png`, { cause: e });
+        await new Promise((r) => setTimeout(r, 400 * (intento + 1)));
+      }
     }
-  });
-  var retrato = (k) => guardada("R" + k, (r) => {
-    const p = GENTE[k];
-    r("#8fae55", 0, 0, 16, 16);
-    r("#b9cfd6", 0, 0, 16, 8);
-    r(p.coat, 2, 12, 12, 4);
-    r(p.trim, 7, 12, 2, 4);
-    r(p.skin, 6, 10, 4, 3);
-    r(p.skin, 4, 4, 8, 7);
-    r(p.hat, 4, 2, 8, 3);
-    if (k !== "tono")
-      r(p.hat, /imbert|enviado/.test(k) ? 3 : 1, 4, /imbert|enviado/.test(k) ? 10 : 14, 1);
-    r("#1b1512", 6, 6, 1, 1);
-    r("#1b1512", 9, 6, 1, 1);
-    if (p.beard) {
-      r(p.beard, 4, 8, 8, 3);
-      r(p.beard, 5, 11, 6, 1);
-    }
-    r("#5a2f22", 6, 9, 4, 1);
-  });
-  var COL = { ".": "#8fae55", r: "#c8a76a", w: "#7f9f4b", "~": "#3f86a8", t: "#7c5b3a", F: "#a99b84", C: "#c9b48e", c: "#879a5b" };
-  var suelo = (ch, x, y) => guardada("T" + ch + x + "_" + y, (r) => {
-    let n = (x * 73 + y * 151 + 7) % 9973;
-    const rnd = (m) => (n = (n * 137 + 41) % 9973) % m;
-    r(COL[ch], 0, 0, 16, 16);
-    const speck = (col, q) => {
-      for (let i = 0;i < q; i++)
-        r(col, rnd(15), rnd(15), 1 + rnd(2), 1);
+  }
+  function img(h) {
+    const i = imagenes.get(h);
+    if (!i)
+      throw new Error(`falta la imagen ${h}`);
+    return i;
+  }
+  var T = 96;
+  var M = T / 2;
+  var Q = T / 4;
+  var HOMBRE = { w: 84, h: 84, sobra: 12, medio: 15, alto: 60, baja: 0 };
+  var CANON = { w: 176, h: 136, sobra: 38, medio: 28, alto: 76, baja: 20 };
+  var JINETE = { w: 85, h: 85, sobra: 5, medio: 20, alto: 80, baja: 5 };
+  var FILAS = { tono: 0, enviado: 8, nuestro: 16, imbert: 24 };
+  var PERSONA = { n: 92, sobra: 16 };
+  var CARAS = ["viejo", "tono", "lopez", "imbert", "enviado"];
+  var molde = (u) => u.type === "art" ? CANON : u.type === "cav" ? JINETE : HOMBRE;
+  var hojaDe = (u) => u.type === "art" ? /^López/.test(u.name) ? "lopez" : "art" : u.type === "inf" ? u.side === "dr" ? "tir" : "inf" : u.type;
+  var CASAS = [
+    { x: 0, y: 1, lado: 3, img: [312, 190, 180], pie: [96, 178] },
+    { x: 1, y: 7, lado: 2, img: [157, 153, 129], pie: [80, 128] },
+    { x: 1, y: 10, lado: 2, img: [0, 155, 145], pie: [76, 141] }
+  ];
+  var FUERTE = { fondo: 0, delante: 1, salida: 2, w: 288, h: 170, pie: [144, 169] };
+  var CRUZ = { x: 1448, w: 17, h: 22 };
+  var PLANTAS = { palma: [0, 83, 41], arbol: [85, 92, 45], arbusto: [179, 48, 24], hierba: [229, 37, 18] };
+  var VIENTO = { palma: [100, 4, 2.4, 4200], arbol: [88, 20, 1.8, 4800], arbusto: [113, 79, 1.5, 3400], hierba: [113, 76, 2.4, 3000] };
+  var MATAS = [
+    ...CASILLAS.filter((c) => c.t === "w").flatMap(({ x, y }, i) => x >= VW - 2 || y === VH - 1 ? [{ k: i % 2 ? "palma" : "arbol", x: x + 0.38, y: y + 0.38 }, { k: "arbusto", x: x + 0.45, y: y + 0.85 }] : [{ k: "arbusto", x: x + 0.3, y: y + 0.4 }, { k: "hierba", x: x + 0.85, y: y + 0.35 }, { k: "arbusto", x: x + 0.6, y: y + 0.9 }]),
+    ...CASILLAS.filter((c) => c.t === "." && c.x >= PUEBLO && (c.x * 5 + c.y * 11) % 19 === 3).map(({ x, y }) => ({ k: "hierba", x: x + 0.7, y: y + 0.3 })),
+    { k: "arbol", x: 0.4, y: 9.5 },
+    { k: "palma", x: 0.4, y: 5.4 },
+    { k: "arbusto", x: 2.6, y: 9.6 },
+    { k: "arbusto", x: 0.6, y: 12.5 }
+  ];
+  var SOMBRA = [6, 9, 11, 11, 9, 6];
+  var TUMBAS = [[0.2, 0.25], [0.6, 0.15], [0.15, 0.7], [0.85, 0.85]];
+  function crearCampo(cv, g, caja, op) {
+    const COMODA = 56, CERCA = 72, MAXIMO = 200, AIRE = 28, BOTONES = 60;
+    let z = 1, cx = 0.5, cy = 0.5, vw = 0, vh = 0, mw = 1, mh = 1, justo = 1, tw = 64, th = 32, lift = 24, ox = 0, oy = 0;
+    let plano = op.plano;
+    let vida = 0, ultimas = [], miras = [], cargado = false, solo = false;
+    const dpr = () => window.devicePixelRatio || 1;
+    const px = (n) => Math.round(n * dpr()) / dpr();
+    const escala = () => {
+      const r = dpr(), e = tw * r / (plano ? 74 : T), n = r >= 2 ? 2 : 1;
+      return (e >= 1 ? Math.round(e * n) / n : e) / r;
     };
-    if (ch === ".") {
-      speck("#7f9f4b", 7);
-      speck("#a3c066", 4);
+    function camara() {
+      justo = plano ? Math.min(vw / H, (vh - BOTONES) / VH) : Math.min(vw / ((VW + VH) / 2), vh / ((VW + VH) / 4 + 2));
+      z = Math.max(1, Math.min(z, Math.max(1, MAXIMO / justo)));
+      tw = justo * z;
+      th = tw / 2;
+      lift = plano ? 0 : tw / 4;
+      const alto = plano ? BOTONES : th * 2.6;
+      mw = plano ? H * tw : (VW + VH) * tw / 2;
+      mh = plano ? VH * tw + alto : (VW + VH) * th / 2 + alto + th * 0.6;
+      const lim = (c, m, v) => {
+        const a = (v / 2 - AIRE) / m;
+        return m <= v ? 0.5 : Math.max(a, Math.min(1 - a, c));
+      };
+      cx = lim(cx, mw, vw);
+      cy = lim(cy, mh, vh);
+      ox = Math.round(vw / 2 - cx * mw + (plano ? -PUEBLO * tw : VH * tw / 2));
+      oy = Math.round(vh / 2 - cy * mh + alto);
     }
-    if (ch === "r") {
-      speck("#b5935a", 7);
-      speck("#d9bd84", 4);
+    function zoom(n, X = vw / 2, Y = vh / 2) {
+      const a = cx + (X - vw / 2) / mw, b = cy + (Y - vh / 2) / mh;
+      z = n;
+      camara();
+      cx = a - (X - vw / 2) / mw;
+      cy = b - (Y - vh / 2) / mh;
+      camara();
+      botones();
+      op.repinta();
     }
-    if (ch === "~") {
-      speck("#67a9c4", 7);
-      speck("#2f6f90", 5);
+    function mueve(dx, dy) {
+      cx -= dx / mw;
+      cy -= dy / mh;
+      camara();
+      op.repinta();
     }
-    if (ch === "w")
-      [[1, 3], [8, 1], [5, 8], [11, 9]].forEach(([a, b]) => {
-        r("#5a3a20", a + 2, b + 4, 1, 3);
-        r("#2f6334", a, b, 5, 4);
-        r("#478546", a + 1, b, 3, 2);
+    function botones() {
+      op.botones.menos.disabled = op.botones.todo.disabled = z <= 1.001;
+      op.botones.mas.disabled = tw >= MAXIMO - 0.5;
+      op.botones.vista.textContent = plano ? "Diagonal" : "Desde arriba";
+    }
+    const comoda = () => plano ? 40 : COMODA, cerca = () => plano ? 46 : CERCA;
+    function cambia() {
+      const [a, b] = casillaEn(vw / 2, vh / 2);
+      plano = !plano;
+      z = 1;
+      camara();
+      if (justo < comoda())
+        z = cerca() / justo;
+      cx = cy = 0.5;
+      camara();
+      const [x, y] = punto(a, b);
+      cx += (x - vw / 2) / mw;
+      cy += (y - vh / 2) / mh;
+      camara();
+      botones();
+      op.alCambiarVista(plano);
+      op.repinta();
+    }
+    let abierto = false;
+    function mide() {
+      const r = dpr();
+      vw = caja.clientWidth;
+      vh = caja.clientHeight;
+      cv.style.width = vw + "px";
+      cv.style.height = vh + "px";
+      cv.width = Math.round(vw * r);
+      cv.height = Math.round(vh * r);
+      if (!vw || !vh)
+        return;
+      camara();
+      if (!abierto) {
+        abierto = true;
+        z = justo >= comoda() ? 1 : cerca() / justo;
+        cx = cy = 0.5;
+        camara();
+        const ps = op.inicio().map((p) => pie(gira(p))), n = ps.length || 1;
+        if (ps.length) {
+          cx += (ps.reduce((a, p) => a + p[0], 0) / n - vw / 2) / mw;
+          cy += (ps.reduce((a, p) => a + p[1], 0) / n - vh / 2) / mh;
+          camara();
+        }
+      }
+      botones();
+      op.repinta();
+    }
+    const punto = (X, Y, h = 0) => plano ? [ox + X * tw, oy + Y * tw] : [ox + (X - Y) * tw / 2, oy + (X + Y) * th / 2 - h * lift];
+    function casillaEn(x, y) {
+      if (plano)
+        return [(x - ox) / tw, (y - oy) / tw];
+      const a = (x - ox) / (tw / 2), b = (y - oy) / (th / 2);
+      return [(a + b) / 2, (b - a) / 2];
+    }
+    const cara = (X, Y, h) => [punto(X, Y, h), punto(X + 1, Y, h), punto(X + 1, Y + 1, h), punto(X, Y + 1, h)];
+    function suelo(p) {
+      const x0 = Math.floor(p.x), y0 = Math.floor(p.y), a = p.x - x0, b = p.y - y0, n = (x, y) => tipo(x, y) === null ? 0 : nivel(x, y);
+      return (n(x0, y0) * (1 - a) + (a ? n(x0 + 1, y0) * a : 0)) * (1 - b) + (b ? (n(x0, y0 + 1) * (1 - a) + (a ? n(x0 + 1, y0 + 1) * a : 0)) * b : 0);
+    }
+    const pie = (q, u) => {
+      if (plano) {
+        const [x, y] = punto(q.x + 0.5, q.y + 0.86);
+        return [x, y - (u?.type === "art" ? 18 * escala() : 0)];
+      }
+      const [x, y] = punto(q.x + 0.5, q.y + 0.5, suelo(q));
+      return [x, y + th * 0.18];
+    };
+    const traza = (pts) => {
+      g.beginPath();
+      pts.forEach((p, i) => {
+        if (i)
+          g.lineTo(p[0], p[1]);
+        else
+          g.moveTo(p[0], p[1]);
       });
-    if (ch === "t") {
-      r("#a37b50", 0, 0, 16, 4);
-      r("#4f3822", 0, 5, 16, 7);
-      for (let i = 0;i < 16; i += 4)
-        r("#c39a67", i, 2, 2, 5);
+      g.closePath();
+    };
+    const linea = (p, q, col, n) => {
+      g.beginPath();
+      g.moveTo(p[0], p[1]);
+      g.lineTo(q[0], q[1]);
+      g.strokeStyle = col;
+      g.lineWidth = n;
+      g.stroke();
+    };
+    const lados = ([n, e, s, o]) => [[0, -1, n, e], [1, 0, e, s], [0, 1, s, o], [-1, 0, o, n]];
+    function texto(t, x, y, n, col = "#fff", donde = "center") {
+      g.font = `700 ${n}px "Avenir Next","Segoe UI",sans-serif`;
+      g.textAlign = donde;
+      g.textBaseline = "middle";
+      g.lineWidth = 3;
+      g.lineJoin = "round";
+      g.strokeStyle = "rgba(20,28,24,.9)";
+      g.strokeText(String(t), x, y);
+      g.fillStyle = col;
+      g.fillText(String(t), x, y);
     }
-    if (ch === "F") {
-      r("#d1c5ad", 0, 0, 16, 3);
-      for (let i = 0;i < 16; i += 5)
-        r("#857864", i + 3, 0, 2, 3);
-      r("#857864", 0, 14, 16, 2);
-      r("#bdb09a", 2, 5, 12, 8);
+    function dibujo({ x, y, t }) {
+      if (t === "t")
+        return ["agua", (x + y) % 4, 4];
+      if (t === "~")
+        return ["agua", Math.floor(vida / 170) % 16, x % 2 + 2 * (y % 2)];
+      if (t === "r" || t === "fuerte") {
+        const pasto = (a, b) => {
+          const v = tipo(a, b);
+          return v !== null && v !== "r" && v !== "fuerte";
+        };
+        return ["suelo", (pasto(x, y - 1) ? 1 : 0) + (pasto(x + 1, y) ? 2 : 0) + (pasto(x, y + 1) ? 4 : 0) + (pasto(x - 1, y) ? 8 : 0), 4 + (x + y * 3) % 4];
+      }
+      return ["suelo", x % 4 + 4 * ((x * 7 + y * 3) % 4), y % 4];
     }
-    if (ch === "C") {
-      r("#e6d3ad", 2, 6, 12, 8);
-      r("#b4472f", 1, 3, 14, 4);
-      r("#8f3422", 1, 6, 14, 1);
-      r("#5c3b22", 7, 9, 3, 5);
-      r("#4d7b8c", 3, 9, 2, 2);
-      r("#4d7b8c", 11, 9, 2, 2);
+    function piso(q) {
+      const { x, y, t } = q, s = tw / T, pts = cara(x, y, nivel(x, y)), [n, e, , o] = pts, [de, i, j] = dibujo(q);
+      traza(pts);
+      g.fillStyle = t === "t" ? "#805b39" : t === "~" ? "#447870" : t === "r" || t === "fuerte" ? "#c2a066" : "#86a84a";
+      g.fill();
+      g.drawImage(img(de), i * T, j * M, T, M, o[0], n[1], tw, th);
+      if (t !== "~")
+        return;
+      if (tipo(x, y - 1) !== null && tipo(x, y - 1) !== "~")
+        linea([n[0], n[1] + s], [e[0], e[1] + s], "rgba(208,224,204,.75)", 2 * s);
+      if (tipo(x - 1, y) !== null && tipo(x - 1, y) !== "~")
+        linea([n[0], n[1] + s], [o[0], o[1] + s], "rgba(208,224,204,.75)", 2 * s);
     }
-    if (ch === "c")
-      [[3, 3], [10, 2], [6, 9], [12, 10]].forEach(([a, b]) => {
-        r("#d9d9cf", a, b, 1, 5);
-        r("#d9d9cf", a - 1, b + 1, 3, 1);
+    function cuadro(q) {
+      const { x, y, t } = q, [a, b] = punto(x, y), n = tw, muro = tile(y, PUEBLO + H - 1 - x) === "#";
+      if (a > vw || b > vh || a + n < 0 || b + n < 0)
+        return;
+      const x0 = px(a), y0 = px(b), w = px(a + n) - x0, h = px(b + n) - y0;
+      if (muro) {
+        g.fillStyle = "#5a3a22";
+        g.fillRect(x0, y0, w, h);
+        g.fillStyle = "#a5835a";
+        g.fillRect(x0, y0, w, h * 0.72);
+        g.fillStyle = "#7d5d3b";
+        for (let i = 0;i < 6; i++)
+          g.fillRect(x0 + (i + 0.15) * w / 6, y0 + h * 0.74, w / 9, h * 0.24);
+        return;
+      }
+      g.save();
+      g.beginPath();
+      g.rect(x0, y0, w, h);
+      g.clip();
+      g.fillStyle = t === "t" ? "#805b39" : t === "~" ? "#447870" : t === "r" || t === "fuerte" ? "#c2a066" : "#86a84a";
+      g.fillRect(x0, y0, w, h);
+      g.transform(n / T, -n / T, n / M, n / M, a - n / 2, b + n / 2);
+      const [de, i, j] = dibujo(q);
+      g.drawImage(img(de), i * T, j * M, T, M, 0, 0, T, M);
+      g.restore();
+      if (t === "t") {
+        g.strokeStyle = "rgba(20,16,10,.65)";
+        g.lineWidth = Math.max(2, n * 0.07);
+        g.strokeRect(x0 + n * 0.05, y0 + n * 0.05, w - n * 0.1, h - n * 0.1);
+      }
+      g.strokeStyle = "rgba(30,40,20,.16)";
+      g.lineWidth = 1;
+      g.strokeRect(x0 + 0.5, y0 + 0.5, w - 1, h - 1);
+    }
+    function paredes({ x, y, t }) {
+      const h = nivel(x, y), [, e, s, o] = cara(x, y, h), k = tw / T, col = (".wc".includes(t) ? 0 : 8) + (x * 3 + y * 5) % 8;
+      [[nivel(x, y + 1), o, s, 0], [nivel(x + 1, y), s, e, 1]].forEach(([v, p, q, tono]) => {
+        const n = (h - v) * lift;
+        if (n <= 0)
+          return;
+        g.save();
+        traza([p, q, [q[0], q[1] + n], [p[0], p[1] + n]]);
+        g.clip();
+        g.drawImage(img("suelo"), col * M, M * 8 + tono * (Q + 88), M, Q + 88, p[0], Math.min(p[1], q[1]), M * k, (Q + 88) * k);
+        g.restore();
       });
-  });
+    }
+    function cantos({ x, y, t }) {
+      if (t === "~")
+        return;
+      const h = nivel(x, y);
+      lados(cara(x, y, h)).forEach(([dx, dy, p, q]) => {
+        const v = nivel(x + dx, y + dy);
+        if (tipo(x + dx, y + dy) === null || v === h)
+          return;
+        linea(p, q, v < h ? "rgba(255,246,205,.45)" : "rgba(20,28,20,.45)", v < h ? 1.5 : 3);
+      });
+    }
+    function casa({ x, y, lado: n, img: [de, w, h], pie: [a, b] }) {
+      const s = escala(), [X, Y] = punto(x + n / 2, y + n / 2);
+      g.drawImage(img("edificios"), de, 0, w, h, px(X - a * s), px(Y + (n * 16 - b) * s), w * s, h * s);
+    }
+    function fuerte(f, capa) {
+      const { w, h, pie: [a, b] } = FUERTE, s = tw / T, [X, Y] = punto(f.x + 3, f.y + 3);
+      g.drawImage(img("fuerte"), capa * w, 0, w, h, px(X - a * s), px(Y - b * s), w * s, h * s);
+    }
+    function marcar({ fuego, metralla, pasos, pequenas, marcos }) {
+      const casilla = (p) => {
+        const q = gira(p);
+        return cara(q.x, q.y, nivel(q.x, q.y));
+      };
+      const zona = (set, relleno, borde) => {
+        const mias = new Set([...set].map((k) => {
+          const [x = 0, y = 0] = k.split(",").map(Number), q = gira({ x, y });
+          return clave(q.x, q.y);
+        }));
+        mias.forEach((k) => {
+          const [x = 0, y = 0] = k.split(",").map(Number), pts = cara(x, y, nivel(x, y));
+          traza(pts);
+          g.fillStyle = relleno;
+          g.fill();
+          lados(pts).forEach(([dx, dy, p, q]) => {
+            if (!mias.has(clave(x + dx, y + dy)))
+              linea(p, q, borde, 2);
+          });
+        });
+      };
+      zona(fuego, "rgba(214,30,44,.34)", "#c01626");
+      zona(metralla, "rgba(214,30,44,.34)", "#ffe08a");
+      pasos.forEach((p) => {
+        const pts = casilla(p), [n, , s] = pts, m = [(n[0] + s[0]) / 2, (n[1] + s[1]) / 2], k = pequenas ? 0.4 : 0.96;
+        traza(pts.map((q) => [m[0] + (q[0] - m[0]) * k, m[1] + (q[1] - m[1]) * k]));
+        g.fillStyle = pequenas ? "rgba(255,255,255,.75)" : "rgba(255,255,255,.4)";
+        g.fill();
+        if (!pequenas) {
+          g.strokeStyle = "rgba(255,255,255,.75)";
+          g.lineWidth = 1;
+          g.stroke();
+        }
+      });
+      marcos.forEach(({ p, col, ancho }) => {
+        traza(casilla(p));
+        g.strokeStyle = "rgba(20,28,24,.55)";
+        g.lineWidth = ancho + 2;
+        g.stroke();
+        g.strokeStyle = col;
+        g.lineWidth = ancho;
+        g.stroke();
+      });
+    }
+    function tapa({ k, x, y }, X, Y, piezas, marcadas) {
+      if (plano)
+        return false;
+      const [, w, eje] = PLANTAS[k], s = escala(), bajo = k === "arbusto" || k === "hierba";
+      const a = X - (eje - 8) * s, b = X + (w - eje - 8) * s, c = Y - (bajo ? 34 : 112) * s, d = Y - (bajo ? 2 : 14) * s;
+      const detras = (q) => q.x + q.y + 1 < x + y + 0.35;
+      return piezas.some((o) => {
+        const q = gira(o.p);
+        if (!detras(q))
+          return false;
+        const [l, t, r, m] = silueta(o);
+        return l < b && r > a && t < d && m > c;
+      }) || marcadas.some((p) => {
+        const q = gira(p), [l, t] = pie(q);
+        return detras(q) && l > a && l < b && t > c && t < d;
+      });
+    }
+    function mata(m, piezas, marcadas) {
+      const { k, x, y } = m, [a, w, eje] = PLANTAS[k], s = escala(), [X, Y] = punto(x, y), [base, cima, ladeo, dura] = VIENTO[k];
+      if (X < -99 * s || X > vw + 99 * s || Y < 0 || Y > vh + 130 * s)
+        return;
+      const t = vida / dura * 2 * Math.PI - x * 0.8 - y * 0.3, soplo = op.quieto ? 0 : ladeo * (0.25 + 0.55 * Math.sin(t) + 0.2 * Math.sin(t * 1.7 + x));
+      const izq = px(X - eje * s), arriba = Y - 118 * s, corre = (f) => px(soplo * Math.max(0, (base - f) / (base - cima)) ** 1.5 * s);
+      if (tapa(m, X, Y, piezas, marcadas))
+        g.globalAlpha = 0.38;
+      for (let i = 0, j = 0;i < 124; i = j) {
+        const d = corre(i);
+        for (j = i + 1;j < 124 && corre(j) === d; )
+          j++;
+        const y0 = px(arriba + i * s), y1 = px(arriba + j * s);
+        if (y1 > y0)
+          g.drawImage(img("plantas"), a, i, w, j - i, izq + d, y0, w * s, y1 - y0);
+      }
+      g.globalAlpha = 1;
+    }
+    function cruz(X, Y) {
+      const s = escala();
+      g.drawImage(img("edificios"), CRUZ.x, 0, CRUZ.w, CRUZ.h, px(X - CRUZ.w / 2 * s), px(Y - (CRUZ.h - 2) * s), CRUZ.w * s, CRUZ.h * s);
+    }
+    function silueta({ u, p }) {
+      const m = molde(u), s = escala(), [x, y] = pie(gira(p), u);
+      return [x - m.medio * s, y - m.alto * s, x + m.medio * s, y + m.baja * s];
+    }
+    function respira(u) {
+      if (op.quieto)
+        return 0;
+      const t = vida + u.id * 1130;
+      if (u.type !== "cav")
+        return Math.floor(t / (300 + u.id % 3 * 40)) % 8;
+      const k = Math.floor(t / 170) % 24;
+      return k < 8 ? k : k < 15 ? 14 - k : 0;
+    }
+    const visible = (q) => Math.max(0, Math.min(1, 1 - (q.x - (VW - 1)) / 1.5));
+    function cuadroDe({ u, rumbo, gesto }) {
+      const movida = gesto && imagenes.get(`${hojaDe(u)}+`);
+      if (solo && !gesto && hojaDe(u) === "lopez")
+        return [img("solo"), { fila: 0, col: respira(u) }];
+      return movida ? [movida, gesto.pose] : [img(hojaDe(u)), { fila: lado(u, rumbo), col: respira(u) }];
+    }
+    function orilla(q) {
+      if (plano)
+        return;
+      const [, e, sur, o] = cara(Math.round(q.x), Math.round(q.y), 0), lejos = 200 * escala();
+      traza([[o[0] - lejos, o[1] - lejos * 2], [o[0] - lejos, o[1]], o, sur, e, [e[0] + lejos, e[1]], [e[0] + lejos, e[1] - lejos * 2]]);
+      g.clip();
+    }
+    function sombra(X, Y, filas, sube) {
+      const s = escala();
+      g.fillStyle = "rgba(20,30,16,.30)";
+      filas.forEach((a, i) => g.fillRect(Math.round(X) - a * s, Math.round(Y) + (i - sube) * s, 2 * a * s, s));
+    }
+    function pieza(o) {
+      const { u, p, tenue, gesto } = o, [hoja, { fila, col }] = cuadroDe(o);
+      const q = gira(p), m = molde(u), s = escala(), [X0, Y] = pie(q, u), X = X0 + (gesto?.sacude ?? 0) * s, t = tipo(Math.round(q.x), Math.round(q.y)), v = visible(q);
+      if (!v)
+        return;
+      g.save();
+      g.globalAlpha = v * (tenue ? 0.72 : 1) * (gesto?.alfa ?? 1);
+      const agua = t === "~", x0 = Math.round(X - m.w * s / 2), y0 = Math.round(Y - (m.h - m.sobra) * s), hondo = agua ? 15 : 0;
+      if (t === "t")
+        orilla(q);
+      if (!agua && u.type === "cav")
+        sombra(X, Y, [9, 14, 17, 19, 20, 20, 19, 17, 14, 9], 9);
+      else if (!agua && u.type !== "art")
+        sombra(X, Y, SOMBRA, 4);
+      const h = hondo ? m.h - m.sobra - hondo : m.h;
+      g.drawImage(hoja, col * m.w, fila * m.h, m.w, h, x0, y0 + hondo * s, m.w * s, h * s);
+      if (agua) {
+        const n = (u.type === "cav" ? 22 : 13) + Math.floor(vida / 680) % 2, x = Math.round(X), y = Math.round(Y);
+        g.fillStyle = "rgba(208,224,204,.85)";
+        [[-n, 0, 4], [n - 4, 0, 4], [-n + 3, 2, 6], [n - 9, 2, 6], [-n + 9, 3, 2 * n - 18]].forEach(([a, b, c]) => g.fillRect(x + a * s, y + b * s, c * s, s));
+      }
+      g.restore();
+    }
+    function humo(o) {
+      const e = o.gesto && encima(o.u, o.gesto.pose), hoja = imagenes.get(`${hojaDe(o.u)}+`);
+      if (!e || !hoja)
+        return;
+      const m = molde(o.u), s = escala(), [X, Y] = pie(gira(o.p), o.u);
+      g.drawImage(hoja, e.col * m.w, e.fila * m.h, m.w, m.h, Math.round(X - m.w * s / 2), Math.round(Y - (m.h - m.sobra) * s), m.w * s, m.h * s);
+    }
+    function rotulo({ u, p, fuerza, lista, caida }) {
+      const q = gira(p), v = visible(q);
+      if (!v || caida)
+        return;
+      const [X, Y] = pie(q, u), s = escala(), w = Math.max(22, 30 * s), y = Math.round(Y + (u.type === "art" ? 13 : 5) * s), x = Math.round(X - w / 2);
+      g.globalAlpha = v;
+      g.fillStyle = "#1b211e";
+      g.fillRect(x - 1, y - 1, w + 2, 6);
+      g.fillStyle = u.side === "dr" ? "#f5d547" : "#ff6b5e";
+      g.fillRect(x, y, w * Math.max(0, fuerza) / 10, 4);
+      if (fuerza < 10)
+        texto(fuerza, x + w + 3, y + 1, Math.max(12, 13 * s), "#fff", "left");
+      if (lista) {
+        const a = Math.max(5, 6 * s), arriba = Y - (molde(u).alto + 5) * s;
+        traza([[X - a, arriba - a], [X + a, arriba - a], [X, arriba]]);
+        g.lineWidth = 3;
+        g.strokeStyle = "#1b211e";
+        g.stroke();
+        g.fillStyle = "#f5d547";
+        g.fill();
+      }
+      g.globalAlpha = 1;
+    }
+    const centroMira = (u) => {
+      const [x, y] = pie(gira(u), u);
+      return [x, y - (u.type === "cav" ? 40 : 30) * escala()];
+    };
+    function mira(u, elegido) {
+      const [x, y] = centroMira(u), n = Math.max(10, Math.min(18, tw * 0.16));
+      const trazo = (col, ancho) => {
+        g.strokeStyle = col;
+        g.lineWidth = ancho;
+        g.beginPath();
+        g.arc(x, y, n, 0, 7);
+        g.stroke();
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => linea([x + a * n * 0.45, y + b * n * 0.45], [x + a * n * 1.35, y + b * n * 1.35], col, ancho));
+      };
+      g.fillStyle = "rgba(224,32,46,.6)";
+      g.beginPath();
+      g.arc(x, y, n, 0, 7);
+      if (elegido)
+        g.fill();
+      trazo("#1b211e", 4);
+      trazo(elegido ? "#fff" : "#ff3b46", 2);
+    }
+    function pisa({ puesto = 0, canon, ...p }) {
+      const [x, y] = pie(gira(p)), s = escala(), [a, b] = PUESTOS[canon ?? "tono"], k = canon ? 1 : puesto;
+      return [x + a * s * k, y + (b - (plano ? 18 : 0)) * s * k];
+    }
+    function actor(a) {
+      const q = gira(a), s = escala(), [X, Y] = pisa(a), { n, sobra } = PERSONA;
+      const { fila, col } = persona(a.rumbo, a.d, op.quieto ? 0 : Math.floor(vida / 320 + FILAS[a.k] * 0.4));
+      g.save();
+      g.globalAlpha = visible(q);
+      if (tipo(Math.round(q.x), Math.round(q.y)) === "t")
+        orilla(q);
+      sombra(X, Y, SOMBRA, 4);
+      g.drawImage(img("gente"), col * n, (FILAS[a.k] + fila) * n, n, n, Math.round(X - n / 2 * s), Math.round(Y - (n - sobra) * s), n * s, n * s);
+      g.restore();
+    }
+    function retrato(g, k) {
+      g.clearRect(0, 0, 64, 64);
+      if (cargado)
+        g.drawImage(img("caras"), CARAS.indexOf(k) * 64, 0, 64, 64, 0, 0, 64, 64);
+    }
+    function pinta(c) {
+      ultimas = c.piezas;
+      solo = c.solo;
+      miras = (!plano && c.marcas?.blancos || []).map(({ u }) => {
+        const [x, y] = centroMira(u);
+        return { u, x, y };
+      });
+      const r = dpr();
+      g.setTransform(r, 0, 0, r, 0, 0);
+      g.clearRect(0, 0, vw, vh);
+      g.imageSmoothingEnabled = false;
+      if (!cargado)
+        return texto("Cargando…", vw / 2, vh / 2, 18);
+      if (c.temblor)
+        g.translate((Math.random() - 0.5) * c.temblor, (Math.random() - 0.5) * c.temblor);
+      if (plano)
+        for (const q of CASILLAS) {
+          if (q.x >= PUEBLO)
+            cuadro(q);
+        }
+      else
+        for (const q of CASILLAS) {
+          const [a, , b] = cara(q.x, q.y, 0);
+          if (a[0] < -tw || a[0] > vw + tw || b[1] < -th || a[1] > vh + th * 2)
+            continue;
+          piso(q);
+          paredes(q);
+          cantos(q);
+        }
+      if (c.marcas)
+        marcar(c.marcas);
+      const cosas = [];
+      const pon = (d, x, f) => {
+        cosas.push({ d, x, f });
+      };
+      if (!plano)
+        CASAS.forEach((h) => pon(-9 + h.x + h.y, h.x, () => casa(h)));
+      if (!plano)
+        FUERTES.forEach((f) => {
+          const d = f.x + f.y;
+          pon(d + 1.5, f.x, () => fuerte(f, FUERTE.fondo));
+          pon(d + 2.5, f.x, () => fuerte(f, FUERTE.delante));
+          pon(d + 3.5, f.x, () => fuerte(f, FUERTE.salida));
+        });
+      const marcadas = [...c.marcas ? c.marcas.pasos : [], ...c.actores];
+      if (plano)
+        CASILLAS.filter((q) => q.t === "w").forEach((q) => pon(-9 + q.y, q.x, () => mata({ k: "arbusto", x: q.x + 0.5, y: q.y + 0.85 }, c.piezas, marcadas)));
+      else
+        MATAS.forEach((m) => pon(m.x < PUEBLO ? -8 + m.x + m.y : m.x + m.y - 1, m.x, () => mata(m, c.piezas, marcadas)));
+      CASILLAS.filter((q) => q.t === "c").forEach((q) => TUMBAS.forEach(([a, b]) => pon(plano ? -9 : q.x + q.y + a + b - 1, q.x, () => {
+        const [X, Y] = punto(q.x + a, q.y + b);
+        cruz(X, Y);
+      })));
+      const hondura = (q) => {
+        if (plano)
+          return q.y;
+        const f = enFuerte(Math.round(q.x), Math.round(q.y));
+        return q.x + q.y + (f && q.x < f.x + 1 ? 0.6 : 0);
+      };
+      c.piezas.forEach((o) => {
+        const q = gira(o.p);
+        pon(hondura(q) - (o.caida ? 0.4 : 0), q.x, () => pieza(o));
+      });
+      c.actores.forEach((a) => {
+        const q = gira(a);
+        pon(hondura(q) + (a.puesto ? -0.1 : 0.1), q.x, () => actor(a));
+      });
+      cosas.sort((a, b) => a.d - b.d || a.x - b.x).forEach((o) => o.f());
+      c.piezas.forEach(humo);
+      const s = tw / (plano ? 64 : T), letra = Math.max(11, Math.min(18, 13 * tw / 64));
+      c.fuertes.forEach(({ p, nombre, tomado }) => {
+        const q = gira(p), [X, Y] = plano ? punto(q.x + 0.5, q.y + 1.42) : punto(q.x + 2, q.y + 2);
+        if (tomado) {
+          traza(cara(q.x - 1, q.y - 1, 0).map((_, i) => punto(q.x + (i === 1 || i === 2 ? 2 : -1), q.y + (i >= 2 ? 2 : -1))));
+          g.strokeStyle = "#e0202e";
+          g.lineWidth = 4;
+          g.stroke();
+        }
+        texto((tomado ? "✕ " : "") + nombre, X, Y - 9 * s, letra, tomado ? "#ff9a90" : "#ffe9a8");
+      });
+      const [sx, sy] = punto(plano ? PUEBLO + 1 : PUEBLO - 1, CENTRO + 0.5);
+      texto("SANTIAGO", sx, sy, letra * 1.15, "#ffe9a8");
+      const [wx, wy] = plano ? punto(VW - 0.75, VH - 0.25) : punto(VW + 0.7, VH / 2 + 0.5);
+      texto(plano ? "Oeste →" : "Oeste ↘", wx, wy, letra);
+      c.piezas.forEach(rotulo);
+      if (!plano)
+        c.marcas?.blancos.forEach((b) => mira(b.u, b.elegido));
+      if (c.habla) {
+        const [x, abajo] = pisa(c.habla), arriba = abajo - 60 * escala(), w = Math.max(11, 13 * s), y = arriba - 4;
+        g.fillStyle = "#1b211e";
+        g.fillRect(x - w - 2, y - w - 2, 2 * w + 4, w + 4);
+        g.fillStyle = "#fff";
+        g.fillRect(x - w, y - w, 2 * w, w);
+        g.fillStyle = "#1b211e";
+        [-0.5, 0, 0.5].forEach((d) => g.fillRect(x + d * w - 1.5, y - w / 2 - 1.5, 3, 3));
+      }
+      c.efectos.forEach((f) => {
+        const [X, Y] = pie(gira(f));
+        if (f.text !== undefined)
+          texto(f.text, X, Y - (30 + 30 * f.a) * s, Math.max(17, 22 * s), f.col);
+        else {
+          g.globalAlpha = 1 - f.a;
+          g.fillStyle = f.col;
+          g.beginPath();
+          g.arc(X, Y - 26 * s, tw * (0.12 + f.a * f.size * 0.7), 0, 7);
+          g.fill();
+          g.globalAlpha = 1;
+        }
+      });
+    }
+    function sitio(p, u) {
+      const [x, y] = pie(gira(p), u), s = escala();
+      return { x, arriba: y - (u ? molde(u).alto : 60) * s, abajo: y + 14 * s };
+    }
+    function falta(ps, libre) {
+      const ult = ps[ps.length - 1];
+      if (!ult || !vw)
+        return [0, 0];
+      const eje = (n, v, a, b) => {
+        const xs = ps.map(n);
+        let lo = Math.min(...xs) - a, hi = Math.max(...xs) + b;
+        if (hi - lo > v) {
+          const c = n(ult);
+          lo = c - Math.min(a, v / 2);
+          hi = c + Math.min(b, v / 2);
+        }
+        return lo < 0 ? -lo : hi > v ? v - hi : 0;
+      };
+      const alto = Math.min(vh, libre);
+      const dx = eje((p) => pie(gira(p))[0], vw, tw * 0.7, tw * 0.7), dy = eje((p) => pie(gira(p))[1], alto, tw * 1.1, tw * 0.45);
+      const x = cx, y = cy;
+      cx -= dx / mw;
+      cy -= dy / mh;
+      camara();
+      const r = [(x - cx) * mw, (y - cy) * mh];
+      cx = x;
+      cy = y;
+      camara();
+      return r;
+    }
+    const lupa = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    function pintado({ u, p, rumbo }, X, Y) {
+      const m = molde(u), s = escala(), [x, y] = pie(gira(p), u), a = Math.floor((X - x) / s + m.w / 2), b = Math.floor((Y - y) / s + m.h - m.sobra);
+      if (!lupa || !cargado || a < 0 || b < 0 || a >= m.w || b >= m.h)
+        return false;
+      lupa.clearRect(0, 0, 1, 1);
+      lupa.drawImage(img(hojaDe(u)), respira(u) * m.w + a, lado(u, rumbo) * m.h + b, 1, 1, 0, 0, 1, 1);
+      return (lupa.getImageData(0, 0, 1, 1).data[3] ?? 0) > 0;
+    }
+    function toca(X, Y) {
+      const [a, b] = casillaEn(X, Y), x = Math.floor(a), y = Math.floor(b);
+      const dentro = x >= PUEBLO && x < VW && y >= 0 && y < VH, casilla = dentro ? { x: y, y: PUEBLO + H - 1 - x } : null;
+      const [blanco] = miras.map((m) => ({ u: m.u, d: Math.hypot(m.x - X, m.y - Y) })).filter((m) => m.d < Math.min(22, tw * 0.27)).sort((m, n) => m.d - n.d);
+      if (blanco)
+        return op.toque(blanco.u, null, true);
+      if (plano) {
+        const o = ultimas.find(({ p, caida }) => !caida && casilla && p.x === casilla.x && p.y === casilla.y);
+        return op.toque(o ? o.u : null, casilla, true);
+      }
+      const orden = ultimas.filter((o) => !o.caida).map((o) => ({ o, q: gira(o.p) })).sort((m, n) => n.q.x + n.q.y - m.q.x - m.q.y || n.q.x - m.q.x);
+      const encima = orden.find(({ o }) => pintado(o, X, Y)), quien = encima ?? orden.find(({ o }) => {
+        const [l, t, r, m] = silueta(o);
+        return X > l && X < r && Y > t && Y < m;
+      });
+      op.toque(quien ? quien.o.u : null, casilla, !!encima);
+    }
+    const dedos = new Map;
+    let inicio = [0, 0], arrastra = false;
+    const donde = (e) => {
+      const b = cv.getBoundingClientRect();
+      return [e.clientX - b.left, e.clientY - b.top];
+    };
+    const par = () => {
+      const [a = inicio, b = inicio] = [...dedos.values()];
+      return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])) };
+    };
+    cv.addEventListener("pointerdown", (e) => {
+      if (e.button)
+        return;
+      try {
+        cv.setPointerCapture(e.pointerId);
+      } catch {}
+      dedos.set(e.pointerId, donde(e));
+      if (dedos.size === 1) {
+        inicio = donde(e);
+        arrastra = false;
+      } else
+        arrastra = true;
+    });
+    cv.addEventListener("pointermove", (e) => {
+      const v = dedos.get(e.pointerId);
+      if (!v)
+        return;
+      const p = donde(e);
+      if (dedos.size === 2) {
+        const a = par();
+        dedos.set(e.pointerId, p);
+        const b = par();
+        mueve(b.x - a.x, b.y - a.y);
+        return zoom(z * b.d / a.d, b.x, b.y);
+      }
+      if (!arrastra && Math.hypot(p[0] - inicio[0], p[1] - inicio[1]) < 8)
+        return;
+      arrastra = true;
+      dedos.set(e.pointerId, p);
+      if (dedos.size === 1)
+        mueve(p[0] - v[0], p[1] - v[1]);
+    });
+    cv.addEventListener("pointerup", (e) => {
+      if (dedos.delete(e.pointerId) && !dedos.size && !arrastra)
+        toca(...inicio);
+    });
+    cv.addEventListener("pointercancel", (e) => {
+      dedos.delete(e.pointerId);
+      arrastra = true;
+    });
+    cv.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const [x, y] = donde(e);
+      zoom(z * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.006), x, y);
+    }, { passive: false });
+    op.botones.mas.onclick = () => zoom(z * 1.3);
+    op.botones.menos.onclick = () => zoom(z / 1.3);
+    op.botones.todo.onclick = () => zoom(1);
+    op.botones.vista.onclick = cambia;
+    new ResizeObserver(mide).observe(caja);
+    mide();
+    let ultimo = performance.now();
+    if (!op.quieto)
+      setInterval(() => {
+        const t = performance.now(), dt = t - ultimo;
+        ultimo = t;
+        if (document.hidden || !cargado)
+          return;
+        vida += dt;
+        op.repinta();
+      }, 85);
+    const claves = Object.keys(HOJAS), movidas = Object.keys(MOVIDAS);
+    const listo = Promise.all(claves.map(traer)).then(() => {
+      cargado = true;
+      op.repinta();
+      movidas.forEach((h) => void traer(h).catch(() => {}));
+    });
+    return { listo, pinta, falta, mueve, retrato, sitio };
+  }
 
   // src/ui.ts
   var IDS = {
@@ -598,6 +1297,10 @@
     cancel: HTMLButtonElement,
     undo: HTMLButtonElement,
     end: HTMLButtonElement,
+    todo: HTMLButtonElement,
+    menos: HTMLButtonElement,
+    mas: HTMLButtonElement,
+    vistas: HTMLButtonElement,
     clock: HTMLElement,
     wrap: HTMLElement,
     vista: HTMLElement,
@@ -628,12 +1331,8 @@
       throw new Error("el navegador no puede dibujar en canvas");
     return g;
   }
-  var cv = $("board");
-  var vista = $("vista");
-  var g = lienzo(cv);
   var calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var s = create();
-  var cell = 40;
   var estado = { fase: "ocupado" };
   var ocupado = () => estado.fase === "ocupado" || estado.fase === "leyendo";
   function plan() {
@@ -647,6 +1346,8 @@
   };
   var pos = new Map;
   var ghosts = new Map;
+  var rumbo = new Map;
+  var gestos = new Map;
   var fx = [];
   var shake = 0;
   var muted = false;
@@ -658,6 +1359,7 @@
   var shown = -1;
   var dicho = new Set;
   var actores = [];
+  var solo = false;
   var habla = null;
   var hablando = null;
   var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -686,145 +1388,95 @@
       n.start();
     } catch {}
   }
-  function resize() {
-    const w = $("wrap").clientWidth - 8, h = $("wrap").clientHeight - 8, r = window.devicePixelRatio || 1;
-    const fit = Math.floor(Math.min(w / W, h / H)), medio = (vista.scrollTop + vista.clientHeight / 2) / cell;
-    cell = fit >= 32 ? fit : Math.max(fit, Math.min(44, Math.floor(w / W)));
-    cv.style.width = cell * W + "px";
-    cv.style.height = cell * H + "px";
-    cv.width = Math.round(cell * W * r);
-    cv.height = Math.round(cell * H * r);
-    vista.scrollTop = medio * cell - vista.clientHeight / 2;
-    bordes();
-    draw();
+  var DETRAS = 9;
+  var enLinea = () => s.units.filter((u) => u.side === "dr" && u.y <= DETRAS);
+  function guardado(k) {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
   }
-  var largo = () => vista.scrollHeight - vista.clientHeight > 1;
-  function bordes() {
-    const t = vista.scrollTop, max = vista.scrollHeight - vista.clientHeight;
-    $("wrap").classList.toggle("arriba", t > 2);
-    $("wrap").classList.toggle("abajo", t < max - 2);
+  function guarda(k, v) {
+    try {
+      localStorage.setItem(k, v);
+    } catch {}
   }
-  async function mirar(...filas) {
-    if (!largo() || !filas.length)
+  var pedido = false;
+  function repinta() {
+    if (pedido)
       return;
-    const caja = vista.getBoundingClientRect(), tapa = $("escena").hidden || wide.matches ? caja.bottom : $("escena").getBoundingClientRect().top;
-    const alto = Math.min(caja.bottom, tapa) - caja.top, ult = filas[filas.length - 1] ?? 0;
-    let lo = Math.min(...filas) - 0.3, hi = Math.max(...filas) + 1.3;
-    if ((hi - lo) * cell > alto) {
-      if (ult === Math.min(...filas))
-        hi = lo + alto / cell;
-      else
-        lo = hi - alto / cell;
-    }
-    const de = vista.scrollTop;
-    let a = Math.max(de, hi * cell - alto);
-    a = Math.min(a, lo * cell);
-    a = Math.max(0, Math.min(vista.scrollHeight - vista.clientHeight, a));
-    if (Math.abs(a - de) > 2)
-      await anim(280, (k) => {
-        vista.scrollTop = de + (a - de) * k * (2 - k);
-      });
+    pedido = true;
+    requestAnimationFrame(() => {
+      pedido = false;
+      draw();
+    });
   }
-  var linea = () => mirar(...s.units.filter((u) => u.side === "dr" && u.y < 9).map((u) => u.y).sort((a, b) => b - a));
-  function label(t, x, y, size, col = "#fff") {
-    g.font = `700 ${size}px "Avenir Next","Segoe UI",sans-serif`;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.lineWidth = 3;
-    g.strokeStyle = "rgba(20,28,24,.9)";
-    g.strokeText(String(t), x, y);
-    g.fillStyle = col;
-    g.fillText(String(t), x, y);
+  var campo = crearCampo($("board"), lienzo($("board")), $("vista"), {
+    quieto: calm,
+    botones: { todo: $("todo"), menos: $("menos"), mas: $("mas"), vista: $("vistas") },
+    repinta,
+    plano: guardado("vista") === "arriba",
+    alCambiarVista: (p) => guarda("vista", p ? "arriba" : "diagonal"),
+    toque: tocar,
+    inicio: enLinea
+  });
+  async function mirar(...ps) {
+    const caja = $("vista").getBoundingClientRect(), tapa = $("escena").hidden || wide.matches ? caja.bottom : $("escena").getBoundingClientRect().top;
+    const [dx, dy] = campo.falta(ps, Math.min(caja.bottom, tapa) - caja.top);
+    if (Math.hypot(dx, dy) < 3)
+      return;
+    let hecho = 0;
+    await anim(280, (k) => {
+      const q = k * (2 - k);
+      campo.mueve(dx * (q - hecho), dy * (q - hecho));
+      hecho = q;
+    });
   }
-  function drawUnit(u, p, dim) {
-    const x = p.x * cell, y = p.y * cell, pad = cell * 0.04;
-    g.globalAlpha = dim ? 0.55 : 1;
-    g.drawImage(sprite(u.type, u.side), x + pad, y - pad, cell - 2 * pad, cell - 2 * pad);
-    g.globalAlpha = 1;
-    if (u.side === "dr" && !u.done && !ocupado()) {
-      const m = x + cell / 2, w = cell * 0.13;
-      g.beginPath();
-      g.moveTo(m - w, y - w * 0.6);
-      g.lineTo(m + w, y - w * 0.6);
-      g.lineTo(m, y + w * 0.7);
-      g.closePath();
-      g.lineWidth = 3;
-      g.strokeStyle = "#1b211e";
-      g.stroke();
-      g.fillStyle = "#f5d547";
-      g.fill();
-    }
-    const bw = cell * 0.8, bx = x + cell * 0.1, by = y + cell - 6;
-    g.fillStyle = "#1b211e";
-    g.fillRect(bx - 1, by - 1, bw + 2, 5);
-    g.fillStyle = u.side === "dr" ? "#f5d547" : "#ff6b5e";
-    g.fillRect(bx, by, bw * Math.max(0, u.hp) / 10, 3);
-    if (u.hp < 10)
-      label(u.hp, x + cell * 0.84, y + cell * 0.7, Math.max(11, cell * 0.26));
+  function linea() {
+    const [cerca] = enLinea().flatMap((u) => haitianas().map((e) => ({ u, e, d: dist(u, e) }))).sort((a, b) => a.d - b.d);
+    if (!cerca || wide.matches)
+      return mirar(...cerca ? [cerca.e] : [], ...enLinea());
+    const vecinas = enLinea().filter((u) => u !== cerca.u).sort((a, b) => dist(a, cerca.u) - dist(b, cerca.u)).slice(0, 3);
+    return mirar(cerca.e, ...vecinas, cerca.u);
+  }
+  function marcas(p) {
+    const { u, reach } = p, to = destino(p), gun = u.type === "art", z = zones(p), foe = p.fase === "blanco" ? p.foe : null;
+    return {
+      fuego: z.fire,
+      metralla: z.grape,
+      pequenas: gun,
+      blancos: hittable(p).map((u) => ({ u, elegido: u === foe })),
+      pasos: reach.filter((t) => !gun || t.x !== u.x || t.y !== u.y),
+      marcos: [
+        { p: u, col: "#fff", ancho: 3 },
+        ...to && seMueve(p) ? [{ p: to, col: "#f5d547", ancho: 3 }] : [],
+        ...hittable(p).map((d) => ({ p: d, col: d === foe ? "#fff" : "#e0202e", ancho: d === foe ? 4 : 3 }))
+      ]
+    };
   }
   function draw() {
-    const r = cv.width / (cell * W);
-    g.setTransform(r, 0, 0, r, 0, 0);
-    g.imageSmoothingEnabled = false;
-    if (shake)
-      g.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-    for (let y = 0;y < H; y++)
-      for (let x = 0;x < W; x++)
-        g.drawImage(suelo(tile(x, y), x, y), x * cell, y * cell, cell + 0.5, cell + 0.5);
-    const p = plan();
-    if (p) {
-      const { u, reach } = p, to = destino(p), gun = u.type === "art", z = zones(p);
-      zone(z.fire, "rgba(214,30,44,.30)", "#c01626");
-      if (gun)
-        zone(z.grape, "rgba(214,30,44,.30)", "#ffe08a");
-      reach.forEach((t) => {
-        const m = gun ? cell * 0.3 : 1;
-        g.fillStyle = gun ? "rgba(255,255,255,.75)" : "rgba(255,255,255,.34)";
-        if (!gun || t.x !== u.x || t.y !== u.y)
-          g.fillRect(t.x * cell + m, t.y * cell + m, cell - 2 * m, cell - 2 * m);
-      });
-      box(u.x, u.y, "#fff");
-      if (to && seMueve(p))
-        box(to.x, to.y, "#f5d547");
-      const foe = p.fase === "blanco" ? p.foe : null;
-      hittable(p).forEach((d) => box(d.x, d.y, d === foe ? "#fff" : "#e0202e", d === foe ? 4 : 3));
-    }
-    s.units.concat([...ghosts.values()].sort((a, b) => a.id - b.id)).sort((a, b) => a.y - b.y).forEach((o) => {
-      const pv = p && p.u === o && !ocupado() ? destino(p) : null;
-      drawUnit(o, pos.get(o.id) || pv || o, o.side === "dr" && o.done && !ocupado());
+    const p = plan(), lost = tomados(), alcanza = p && hittable(p);
+    campo.pinta({
+      piezas: [...s.units, ...ghosts.values()].map((u) => ({
+        u,
+        fuerza: u.hp,
+        rumbo: rumbo.get(u.id),
+        gesto: gestos.get(u.id),
+        caida: ghosts.has(u.id) && u.hp <= 0,
+        p: pos.get(u.id) ?? (p && p.u === u && !ocupado() ? destino(p) : null) ?? u,
+        tenue: !ocupado() && !gestos.has(u.id) && (u.side === "dr" ? u.done : !!alcanza && !alcanza.includes(u)),
+        lista: u.side === "dr" && !u.done && !ocupado()
+      })),
+      marcas: p && marcas(p),
+      actores,
+      solo,
+      habla: habla && habla(),
+      efectos: fx,
+      temblor: shake,
+      fuertes: Object.keys(FORTS).map((k) => ({ p: casilla(k), nombre: fuerte(k), tomado: lost.includes(k) }))
     });
-    actores.forEach((a) => g.drawImage(figura(a.k), a.x * cell, a.y * cell, cell, cell));
-    if (habla) {
-      const h = habla(), x = (h.x + 0.5) * cell, y = h.y * cell - 2, w = cell * 0.26;
-      g.fillStyle = "#1b211e";
-      g.fillRect(x - w - 2, y - w - 2, 2 * w + 4, w + 4);
-      g.fillStyle = "#fff";
-      g.fillRect(x - w, y - w, 2 * w, w);
-      g.fillStyle = "#1b211e";
-      [-0.5, 0, 0.5].forEach((d) => g.fillRect(x + d * w - 1.5, y - w / 2 - 1.5, 3, 3));
-    }
     colocar();
-    const lost = tomados();
-    for (const k in FORTS) {
-      const { x, y } = casilla(k), t = lost.includes(k);
-      if (t)
-        box(x, y, "#e0202e", 4);
-      label((t ? "✕ " : "") + fuerte(k), (x + 0.5) * cell, (y + 1) * cell + 6, Math.max(10, cell * 0.21), t ? "#ff9a90" : "#ffe9a8");
-    }
-    label("SANTIAGO", 4.5 * cell, 11.85 * cell, Math.max(11, cell * 0.25), "#ffe9a8");
-    label("↑ Oeste", 8.2 * cell, 11.6 * cell, Math.max(10, cell * 0.22));
-    fx.forEach((f) => {
-      if (f.text !== undefined)
-        label(f.text, (f.x + 0.5) * cell, (f.y + 0.4 - f.a * 0.5) * cell, Math.max(15, cell * 0.42), f.col);
-      else {
-        g.globalAlpha = 1 - f.a;
-        g.fillStyle = f.col;
-        g.beginPath();
-        g.arc((f.x + 0.5) * cell, (f.y + 0.5) * cell, cell * (0.15 + f.a * f.size), 0, 7);
-        g.fill();
-        g.globalAlpha = 1;
-      }
-    });
   }
   var fuerte = (k) => FORTS[k] ?? k;
   var tomados = () => Object.keys(FORTS).filter((k) => s.units.some((u) => {
@@ -849,28 +1501,6 @@
       reach.forEach((t) => fire.delete(t.x + "," + t.y));
     return { fire, grape };
   }
-  function zone(set, fill, line) {
-    g.lineWidth = 2;
-    g.strokeStyle = line;
-    set.forEach((k) => {
-      const { x, y } = casilla(k), X = x * cell, Y = y * cell;
-      g.fillStyle = fill;
-      g.fillRect(X, Y, cell, cell);
-      [[0, -1, X, Y, X + cell, Y], [0, 1, X, Y + cell, X + cell, Y + cell], [-1, 0, X, Y, X, Y + cell], [1, 0, X + cell, Y, X + cell, Y + cell]].forEach(([dx, dy, a, b, c, d]) => {
-        if (set.has(x + dx + "," + (y + dy)))
-          return;
-        g.beginPath();
-        g.moveTo(a, b);
-        g.lineTo(c, d);
-        g.stroke();
-      });
-    });
-  }
-  function box(x, y, col, w = 3) {
-    g.strokeStyle = col;
-    g.lineWidth = w;
-    g.strokeRect(x * cell + 2, y * cell + 2, cell - 4, cell - 4);
-  }
   function anim(ms, fn) {
     return new Promise((res) => {
       const t0 = performance.now(), dur = calm ? Math.min(ms, 80) : ms;
@@ -880,7 +1510,7 @@
           return;
         over = true;
         fn(1);
-        draw();
+        repinta();
         res();
       };
       const step = (t) => {
@@ -888,7 +1518,7 @@
           return;
         const k = Math.min(1, (t - t0) / dur);
         fn(Math.max(0, k));
-        draw();
+        repinta();
         if (k < 1)
           requestAnimationFrame(step);
         else
@@ -898,101 +1528,215 @@
       setTimeout(finish, dur + 250);
     });
   }
+  var ordenes = new Map;
+  var marchas = new Set;
+  var ritmo = 1;
+  function orden(id) {
+    const yo = {};
+    ordenes.set(id, yo);
+    return () => ordenes.get(id) === yo;
+  }
+  function aparte(p) {
+    marchas.add(p);
+    p.finally(() => marchas.delete(p));
+  }
+  async function calma() {
+    while (marchas.size)
+      await Promise.all(marchas);
+  }
+  async function pasar(id, c, aviso = () => {}, sacude = []) {
+    const mia = orden(id);
+    for (let i = calm ? c.toca : 0;i < c.cols.length; i++) {
+      if (!mia()) {
+        if (i <= c.toca)
+          aviso();
+        return false;
+      }
+      gestos.set(id, { pose: { fila: c.fila, col: c.cols[i] ?? 0 }, sacude: sacude[i] ?? 0, alfa: 1 });
+      repinta();
+      if (i === c.toca)
+        aviso();
+      await sleep(calm ? 260 : (c.ms[i] ?? 100) * ritmo);
+      if (calm)
+        break;
+    }
+    if (!mia())
+      return false;
+    gestos.delete(id);
+    repinta();
+    return true;
+  }
+  async function caminar(u, ruta, porCasilla, huye = false) {
+    const mia = orden(u.id), n = ruta.length - 1, [desde] = ruta;
+    if (!desde || n < 1)
+      return;
+    pos.set(u.id, { x: desde.x, y: desde.y });
+    await anim(porCasilla * n, (k) => {
+      if (!mia())
+        return;
+      const d = k * n, i = Math.min(n - 1, Math.floor(d)), a = ruta[i] ?? desde, b = ruta[i + 1] ?? a, t = d - i, r = { x: Math.sign(b.x - a.x), y: Math.sign(b.y - a.y) };
+      rumbo.set(u.id, r);
+      pos.set(u.id, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      gestos.set(u.id, { pose: paso(u, r, d, huye), sacude: 0, alfa: 1 });
+    });
+    if (mia())
+      gestos.delete(u.id);
+  }
+  async function caer(u) {
+    const c = caida(u, rumbo.get(u.id)), fila = c.fila, col = c.cols[c.cols.length - 1] ?? 8;
+    if (await pasar(u.id, c)) {
+      const mia = orden(u.id);
+      await anim(450, (k) => {
+        if (mia())
+          gestos.set(u.id, { pose: { fila, col }, sacude: 0, alfa: 1 - k });
+      });
+      if (!mia())
+        return;
+    }
+    ghosts.delete(u.id);
+    gestos.delete(u.id);
+    pos.delete(u.id);
+    repinta();
+  }
+  function atacar(u, a) {
+    const p = pos.get(u.id) ?? u, r = { x: a.x - p.x, y: a.y - p.y };
+    rumbo.set(u.id, r);
+    const recto = Math.abs(r.y) >= Math.abs(r.x), corto = u.type === "art" && !!unitAt(s, u.x + (recto ? 0 : Math.sign(r.x)), u.y + (recto ? Math.sign(r.y) : 0));
+    return new Promise((toca) => {
+      pasar(u.id, ataque(u, r, corto), () => {
+        sound(u.type === "art" ? "art" : u.type === "and" || u.type === "cav" ? "charge" : "shot");
+        if (u.type === "art" && !calm)
+          anim(260, (k) => {
+            shake = 6 * (1 - k);
+          });
+        toca();
+      }).then((entero) => {
+        if (entero && corto && !calm)
+          pasar(u.id, finCorto(u, r));
+      });
+    });
+  }
+  async function celebrar(us) {
+    us.forEach((u) => rumbo.delete(u.id));
+    await Promise.all(us.map(async (u, i) => {
+      await sleep(i % 4 * 110);
+      await pasar(u.id, victoria());
+    }));
+  }
+  var alReves = (r) => r && { x: -r.x, y: -r.y };
   async function perform(fn) {
     const before = new Map(s.units.map((u) => [u.id, { ...u }]));
     const ev = fn() ?? [];
-    let bolted = false;
     const real = s.units.map((u) => [u, u.hp]);
     real.forEach(([u]) => {
       const b = before.get(u.id);
       if (b)
         u.hp = b.hp;
     });
-    for (const [id, u] of before) {
-      if (!byId(s, id))
+    for (const [id, u] of before)
+      if (!byId(s, id)) {
         ghosts.set(id, u);
-      pos.set(id, { x: u.x, y: u.y });
-    }
+        pos.set(id, { x: u.x, y: u.y });
+      }
+    for (const e of ev)
+      if (e.t === "move" && e.path[0])
+        pos.set(e.id, { ...e.path[0] });
+    const quien = (id) => byId(s, id) ?? ghosts.get(id);
+    const ataque = ev.find((e) => e.t === "attack"), huyen = ev.filter((e) => e.t === "flee");
+    let golpes = 0;
     for (const e of ev) {
       if (e.t === "move") {
-        const [desde, ...resto] = e.path;
-        if (!desde)
+        const u = quien(e.id), desde = e.path[0], fin = e.path[e.path.length - 1];
+        if (!u || !desde || !fin)
           continue;
-        await mirar(desde.y, (resto[resto.length - 1] ?? desde).y);
-        let a = desde;
-        for (const b of resto) {
-          const de = a;
-          await anim(95, (k) => {
-            pos.set(e.id, { x: de.x + (b.x - de.x) * k, y: de.y + (b.y - de.y) * k });
-          });
-          a = b;
-        }
+        await mirar(desde, fin);
+        const va = caminar(u, e.path, u.side === "ht" ? u.type === "cav" ? 130 : 170 : u.type === "art" ? 420 : 230).then(() => {
+          if (ghosts.has(u.id))
+            return;
+          pos.delete(u.id);
+          if (!ataque)
+            rumbo.delete(u.id);
+          repinta();
+        });
+        if (u.side === "ht" && !ataque && !"FC".includes(tile(fin.x, fin.y))) {
+          aparte(va);
+          await sleep(110);
+        } else
+          await va;
       } else if (e.t === "attack") {
-        await mirar(e.from.y, e.to.y);
-        sound(e.type === "art" ? "art" : e.charge ? "charge" : "shot");
-        const puff = { x: e.from.x, y: e.from.y, a: 0, size: e.type === "art" ? 0.8 : 0.4, col: "#f2efe6" };
-        fx.push(puff);
+        const u = quien(e.id);
+        await mirar(e.from, e.to);
         if (e.charge)
           banner("¡A la carga!", 500);
-        const dx = e.to.x - e.from.x, dy = e.to.y - e.from.y, lunge = e.type === "art" ? -0.08 : 0.28;
-        await anim(e.type === "art" ? 260 : 190, (k) => {
-          puff.a = k;
-          const w = Math.sin(k * Math.PI) * lunge;
-          pos.set(e.id, { x: e.from.x + dx * w, y: e.from.y + dy * w });
-          shake = e.type === "art" && !calm ? 6 * (1 - k) : 0;
-        });
-        shake = 0;
-        fx = fx.filter((f) => f !== puff);
+        if (u)
+          await atacar(u, e.to);
         if (e.side === "dr" && e.grape)
           cuenta.metralla++;
         if (e.side === "dr" && e.charge)
           cuenta.carga++;
         if (e.side === "dr" && e.grape && e.splash) {
           card("metralla");
-          if (!ev.some((o) => o.t === "flee"))
+          if (!huyen.length)
             dice("metralla");
         }
         if (e.charge) {
           card("andulleros");
           dice("carga");
         }
-      } else if (e.t === "flee") {
-        if (!bolted) {
-          bolted = true;
-          await mirar(e.from.y);
-          banner("¡La caballería huye!", 900);
-          card("caballeria");
-          dice("huida", true);
-        }
-        await anim(420, (k) => {
-          pos.set(e.id, { x: e.from.x, y: e.from.y + (e.to.y - e.from.y) * k * k });
-        });
-        ghosts.delete(e.id);
       } else if (e.t === "hit") {
-        const u = byId(s, e.id) || ghosts.get(e.id);
-        if (u)
-          u.hp = Math.max(0, u.hp - e.n);
+        const u = quien(e.id);
+        if (!u)
+          continue;
+        if (ataque && e.id === ataque.id) {
+          const d = [...before.values()].map((b) => quien(b.id)).find((o) => o?.x === ataque.to.x && o.y === ataque.to.y && o.side !== ataque.side);
+          await sleep(calm ? 60 : 330 * ritmo);
+          if (d)
+            await atacar(d, ataque.from);
+        } else if (golpes++ === 0 || !rumbo.has(e.id))
+          rumbo.set(e.id, alReves(ataque && rumbo.get(ataque.id)) ?? { x: 0, y: 0 });
+        u.hp = Math.max(0, u.hp - e.n);
         const f = { x: e.x, y: e.y, a: 0, text: "-" + e.n, col: e.side === "dr" ? "#ffd0c8" : "#fff2a8" };
         fx.push(f);
-        anim(420, (k) => {
+        anim(700, (k) => {
           f.a = k;
         }).then(() => {
           fx = fx.filter((o) => o !== f);
-          draw();
+          repinta();
         });
-        await sleep(calm ? 60 : 150);
         if (e.dead)
-          ghosts.delete(e.id);
+          aparte(caer(u));
+        else
+          pasar(u.id, herida(u, rumbo.get(u.id)), undefined, u.type === "art" ? [] : SACUDE);
         if (e.river && e.side === "ht")
           card("rio");
+        await sleep(calm ? 40 : 40 * ritmo);
       }
     }
+    if (huyen.length) {
+      await sleep(calm ? 0 : 350);
+      await mirar(...huyen.map((e) => e.from));
+      banner("¡La caballería huye!", 900);
+      card("caballeria");
+      dice("huida", true);
+      await Promise.all(huyen.map(async (e) => {
+        const u = quien(e.id);
+        if (!u)
+          return;
+        const ruta = [];
+        for (let y = e.from.y;y >= e.to.y - 1; y--)
+          ruta.push({ x: e.from.x, y });
+        await caminar(u, ruta, 190, true);
+        ghosts.delete(u.id);
+        pos.delete(u.id);
+        gestos.delete(u.id);
+      }));
+    }
+    if (golpes)
+      await sleep(calm ? 60 : 320 * ritmo);
     real.forEach(([u, hp]) => {
       u.hp = hp;
     });
-    pos.clear();
-    ghosts.clear();
-    draw();
+    repinta();
   }
   function banner(t, ms) {
     $("banner").textContent = t;
@@ -1007,10 +1751,9 @@
     const el = $("globo"), u = el.hidden ? undefined : lugar();
     if (!u)
       return;
-    const p = pos.get(u.id) || u, W = $("wrap").clientWidth, top = cv.offsetTop - vista.scrollTop, h = el.offsetHeight;
-    el.style.left = Math.max(4, Math.min(W - el.offsetWidth - 4, cv.offsetLeft + (p.x + 0.5) * cell - el.offsetWidth / 2)) + "px";
-    const y = p.y < 9 ? top + (p.y + 1) * cell + 16 : top + p.y * cell - h - 8;
-    el.style.top = Math.max(4, Math.min($("wrap").clientHeight - h - 4, y)) + "px";
+    const p = pos.get(u.id) || u, q = campo.sitio(p, u), h = el.offsetHeight, v = $("vista"), W = $("wrap").clientWidth;
+    el.style.left = Math.max(4, Math.min(W - el.offsetWidth - 4, v.offsetLeft + q.x - el.offsetWidth / 2)) + "px";
+    el.style.top = Math.max(4, Math.min($("wrap").clientHeight - h - 4, v.offsetTop + q.arriba - h - 14)) + "px";
   }
   function dice(k, urgente = false) {
     if (dicho.has(k) || s.over || !lugar() || hablando && !urgente)
@@ -1032,22 +1775,27 @@
   async function escena(k, tropas) {
     if (dicho.has(k))
       return;
+    const OESTE = { x: 0, y: -1 }, ESTE = { x: 0, y: 1 };
+    const CALLE = 11;
     const inicio = k === "inicio", final = k === "tregua";
     if (!final)
       dicho.add(k);
-    const libre = ([x, y]) => !unitAt(s, x, y), c = canon();
+    const libre = ([x, y]) => !unitAt(s, x, y) && tile(x, y) !== "#", c = canon();
     const lados = c ? [[c.x, c.y + 1], [c.x - 1, c.y + 1], [c.x + 1, c.y + 1], [c.x, c.y + 2]] : [];
-    const [tx, ty] = lados.concat([[5, 9], [6, 9], [5, 8], [3, 9]]).find((p) => p[1] < H && libre(p)) ?? [5, 9];
+    const [tx, ty] = lados.concat([[7, 10], [8, 10], [7, 11], [5, 10]]).find((p) => p[1] < H && libre(p)) ?? [7, 10];
     const propia = (x, y) => unitAt(s, x, y)?.side === "dr";
-    const [mx, my] = [[3, 4], [3, 3], [3, 5], [6, 4], [6, 3], [3, 2]].find(([x, y]) => !propia(x, y) && !propia(x + 1, y)) ?? [3, 4];
+    const [mx, my] = [[7, 4], [7, 3], [7, 5], [3, 4], [3, 3], [7, 2]].find(([x, y]) => !propia(x, y) && !propia(x + 1, y)) ?? [7, 4];
     const gente = {
-      tono: { k: "tono", x: inicio ? 4 : tx, y: inicio ? 9 : ty },
-      imbert: { k: "imbert", x: 3, y: 9 },
-      enviado: { k: "enviado", x: mx, y: -1 },
-      nuestro: { k: "nuestro", x: mx + 1, y: 9 }
+      tono: { k: "tono", x: inicio ? CENTRO : tx, y: inicio ? CALLE : ty, rumbo: OESTE },
+      imbert: { k: "imbert", x: 3, y: CALLE, rumbo: OESTE },
+      enviado: { k: "enviado", x: mx, y: -1, rumbo: ESTE },
+      nuestro: { k: "nuestro", x: mx + 1, y: DETRAS + 1, rumbo: OESTE }
     };
     const { tono, enviado, nuestro } = gente;
-    actores = inicio ? [gente.imbert, tono] : final ? [tono, enviado] : [tono];
+    actores = [...inicio ? [gente.imbert] : [], ...inicio || !c ? [tono] : [], ...final ? [enviado] : []];
+    solo = inicio;
+    if (c)
+      rumbo.delete(c.id);
     const fila = tropas.map((u) => {
       const p = { x: u.x, y: final ? u.y : u.y - 5 };
       pos.set(u.id, p);
@@ -1055,30 +1803,75 @@
     });
     let viva = true, eleccion;
     let seguir = () => {};
-    const va = (o, x, y, ms) => {
-      const a = { x: o.x, y: o.y }, yo = o.orden = {};
+    const pasos = new Map;
+    const va = (o, x, y, ms, da) => {
+      const a = { x: o.x, y: o.y }, yo = {}, r = { x: x - a.x, y: y - a.y }, largo = Math.hypot(r.x, r.y);
+      pasos.set(o, yo);
       return anim(ms, (q) => {
-        if (viva && o.orden === yo) {
+        if (viva && pasos.get(o) === yo) {
           o.x = a.x + (x - a.x) * q;
           o.y = a.y + (y - a.y) * q;
+          da(r, q < 1 && largo ? q * largo : undefined);
         }
       });
     };
+    const marcha = (u, p, x, y) => void va(p, x, y, 1800, (r, d) => {
+      if (d === undefined) {
+        gestos.delete(u.id);
+        rumbo.delete(u.id);
+      } else {
+        rumbo.set(u.id, r);
+        gestos.set(u.id, { pose: paso(u, r, d), sacude: 0, alfa: 1 });
+      }
+    });
+    const anda = (o, x, y, porCasilla) => {
+      const n = Math.hypot(x - o.x, y - o.y);
+      return n ? va(o, x, y, n * porCasilla, (r, d) => {
+        o.rumbo = r;
+        o.d = d;
+      }) : Promise.resolve();
+    };
+    const llegaTono = async () => {
+      await anda(tono, tx, CALLE, 210);
+      await anda(tono, tx, ty, 210);
+      if (!c || !viva)
+        return void (tono.rumbo = OESTE);
+      await va(tono, c.x, c.y, 420, (r, d) => {
+        tono.rumbo = r;
+        tono.d = d;
+        tono.puesto = d === undefined ? 1 : Math.hypot(tono.x - tx, tono.y - ty) / Math.hypot(c.x - tx, c.y - ty);
+      });
+      if (viva) {
+        actores = actores.filter((a) => a !== tono);
+        solo = false;
+        repinta();
+      }
+    };
     const mueve = {
-      columnas: () => fila.forEach(({ u, p }) => void va(p, u.x, u.y, 1800)),
-      corre: () => void va(tono, tx, 9, 130 * Math.abs(tx - 4)).then(() => va(tono, tx, ty, 130 * Math.abs(ty - 9))),
-      retirada: () => fila.forEach(({ p }, i) => void va(p, 1 + i % 8, Math.floor(i / 8), 1800)),
-      enviado: () => void va(enviado, mx, my, 1600),
+      columnas: () => fila.forEach(({ u, p }) => marcha(u, p, u.x, u.y)),
+      corre: () => void llegaTono(),
+      retirada: () => fila.forEach(({ u, p }, i) => marcha(u, p, 1 + i % (W - 1), Math.floor(i / (W - 1)))),
+      enviado: () => void anda(enviado, mx, my, 320),
       encuentro: () => {
-        va(enviado, mx, my, 300);
+        anda(enviado, mx, my, 100).then(() => {
+          enviado.rumbo = { x: 1, y: 0 };
+          repinta();
+        });
         actores.push(nuestro);
-        va(nuestro, mx + 1, my, 1400);
+        anda(nuestro, mx + 1, my, 300).then(() => {
+          if (nuestro.y === my)
+            nuestro.rumbo = { x: -1, y: 0 };
+          repinta();
+        });
       },
       regreso: () => {
-        va(enviado, mx, -1, 1600);
-        va(nuestro, mx + 1, 9, 1600);
+        anda(enviado, mx, -1, 320);
+        anda(nuestro, mx + 1, DETRAS + 1, 300).then(() => {
+          nuestro.rumbo = OESTE;
+          repinta();
+        });
       },
-      marcha: () => fila.forEach(({ p }) => void va(p, p.x, -3, 1800))
+      marcha: () => fila.forEach(({ u, p }) => marcha(u, p, p.x, -3))
     };
     const el = $("escena");
     el.style.minHeight = wide.matches ? "" : $("panel").offsetHeight + "px";
@@ -1100,12 +1893,12 @@
       let [v] = l;
       if (v === "lopez" && !c)
         v = "imbert";
-      lienzo($("cara")).drawImage(retrato(v), 0, 0);
+      campo.retrato(lienzo($("cara")), v);
       $("voz").textContent = VOCES[v].name;
       $("nota").textContent = VOCES[v].nota;
       $("texto").textContent = texto;
-      const quien = v === "lopez" ? c : actores.find((a) => a.k === v);
-      habla = quien ? () => quien : null;
+      const donde = () => actores.find((a) => a.k === v) ?? (c && (v === "lopez" || v === "tono") ? { x: c.x, y: c.y, canon: v } : null), quien = donde();
+      habla = quien ? () => donde() ?? quien : null;
       const siguiente = boton("Seguir", "seguir", true);
       $("avanza").replaceChildren(...opciones ? opciones.map(([t, id], i) => boton(t, id, !i)) : [boton("Saltar", "saltar"), siguiente]);
       const sigue = new Promise((r) => {
@@ -1116,9 +1909,9 @@
         if (e.key === "Escape")
           seguir("saltar");
       };
-      const filas = tropas.map((u) => u.y).sort((a, b) => b - a);
-      const focos = { columnas: filas, marcha: [0], retirada: [3, 0], enviado: [my], encuentro: [my], regreso: [my] };
-      const foco = m && focos[m] || (quien ? [quien.y] : inicio ? [9] : []);
+      const medio = [{ x: mx, y: my }];
+      const focos = { columnas: tropas, corre: [tono, c ?? { x: tx, y: ty }], marcha: [{ x: CENTRO, y: 0 }], retirada: [{ x: CENTRO, y: 3 }, { x: CENTRO, y: 0 }], enviado: medio, encuentro: medio, regreso: medio };
+      const foco = m && focos[m] || (quien ? [{ x: quien.x, y: quien.y }] : inicio ? [{ x: CENTRO, y: CALLE }] : []);
       mirar(...foco);
       if (m)
         mueve[m]();
@@ -1136,8 +1929,13 @@
     viva = false;
     el.hidden = true;
     actores = [];
+    solo = false;
     habla = null;
     pos.clear();
+    tropas.forEach((u) => {
+      gestos.delete(u.id);
+      rumbo.delete(u.id);
+    });
     draw();
     return eleccion;
   }
@@ -1277,7 +2075,7 @@
     gren: "Infantería de choque. Pega más fuerte.",
     cav: "Rápida. Pierde fuerza contra las lanzas.",
     and: "Si avanzan 2 casillas o más antes de atacar, cargan: más daño y sin respuesta.",
-    art: "Alcance 3. El primer cañonazo espanta a la caballería. A 2 casillas o menos usa metralla, que también hiere a los enemigos pegados al blanco. No mueve y dispara en el mismo turno."
+    art: "Alcance 3. El primer cañonazo espanta a la caballería. De lejos la bala hace poco daño. A 2 casillas o menos usa metralla: mucho más daño, también a los enemigos pegados al blanco. No mueve y dispara en el mismo turno."
   };
   var cura = (x, y) => "FC".includes(tile(x, y));
   function describe(u, mio) {
@@ -1321,6 +2119,8 @@
     panel("<p>…</p>");
     await perform(() => act(s, u.id, to, foe));
     if (terminada())
+      await calma();
+    if (terminada())
       return finish();
     espera();
     panel();
@@ -1339,13 +2139,16 @@
       espera();
     panel();
   }
-  cv.addEventListener("click", (e) => {
+  function tocar(figura, suelo, justo) {
     if (ocupado())
       return;
-    const b = cv.getBoundingClientRect(), x = Math.floor((e.clientX - b.left) / cell), y = Math.floor((e.clientY - b.top) / cell);
-    if (x < 0 || y < 0 || x >= W || y >= H)
+    const p = plan();
+    if (!justo && p && suelo && p.reach.some((t) => t.x === suelo.x && t.y === suelo.y))
+      figura = null;
+    const c = figura ? p && p.u === figura ? destino(p) ?? figura : figura : suelo;
+    if (!c)
       return;
-    const o = unitAt(s, x, y), p = plan();
+    const { x, y } = c, o = unitAt(s, x, y);
     if (p && o && o.side === "ht") {
       if (p.fase === "blanco" && p.foe === o)
         return void commit();
@@ -1363,7 +2166,11 @@
         return panel(describe(o) + "<p>Ya actuó en este turno.</p>");
       }
       select(o);
-      return panel();
+      panel();
+      const q = plan();
+      if (q)
+        mirar(...hittable(q), { x: o.x, y: Math.max(0, o.y - TYPES[o.type].range) }, o);
+      return;
     }
     if (p && p.reach.some((t) => t.x === x && t.y === y)) {
       if (p.fase === "destino" && p.to.x === x && p.to.y === y)
@@ -1373,12 +2180,8 @@
     }
     espera();
     const t = terr(x, y), ch = tile(x, y);
-    panel(o ? describe(o) : `<p><b>${t.name}</b></p><p>Cuesta ${t.cost} de movimiento. ${t.def > 0 ? `Defensa +${t.def}.` : t.def < 0 ? "Quien lo cruza recibe más daño." : "Sin protección."}${cura(x, y) ? " Tus unidades recuperan 1 de fuerza por turno." : ""}</p>${ch === "C" ? "<p>Si entra una unidad haitiana, pierdes.</p>" : ch === "F" ? "<p>Si los haitianos toman dos fuertes, pierdes.</p>" : ""}`);
-  });
-  vista.addEventListener("scroll", () => {
-    bordes();
-    colocar();
-  }, { passive: true });
+    panel(o ? describe(o) : `<p><b>${t.name}</b></p><p>${ch === "#" ? "Nadie puede pasar por aquí. A los fuertes se entra por delante o por detrás." : `Cuesta ${t.cost} de movimiento.`} ${t.def > 0 ? `Defensa +${t.def}.` : t.def < 0 ? "Quien lo cruza recibe más daño." : ch === "#" ? "" : "Sin protección."}${cura(x, y) ? " Tus unidades recuperan 1 de fuerza por turno." : ""}</p>${ch === "C" ? "<p>Si entra una unidad haitiana, pierdes.</p>" : ch === "F" ? "<p>Si los haitianos toman dos fuertes, pierdes.</p>" : ""}`);
+  }
   $("attack").onclick = $("wait").onclick = () => void commit();
   var cancelar = () => {
     if (!ocupado()) {
@@ -1427,7 +2230,9 @@
     startEnemy(s);
     while (!terminada() && s.units.some((u) => u.side === "ht" && !u.done)) {
       const antes = tomados(), hubo = canon();
+      ritmo = 0.65;
       await perform(() => enemyStep(s));
+      ritmo = 1;
       const cayo = tomados().find((k) => !antes.includes(k));
       if (cayo && !terminada())
         await banner(`¡Tomaron el fuerte ${fuerte(cayo)}! Si toman otro, pierdes`, 1500);
@@ -1435,8 +2240,8 @@
         dice("canon", true);
       else if (cayo)
         dice("fuerte", true);
-      await sleep(60);
     }
+    await calma();
     if (terminada())
       return finish();
     const ya = new Set(s.units.map((u) => u.id)), w = nextTurn(s);
@@ -1447,8 +2252,8 @@
       await escena("giro", haitianas().filter((u) => !ya.has(u.id)));
     draw();
     if (w)
-      await mirar(...haitianas().filter((u) => !ya.has(u.id)).map((u) => u.y));
-    await banner(w ? w.join ? "Se juntan y atacan por la derecha" : `Otro ataque por la ${w.side.replace(/o$/, "a")}` : clock(s.turn), w ? 1300 : 700);
+      await mirar(...haitianas().filter((u) => !ya.has(u.id)));
+    await banner(w ? w.join ? "Se juntan y atacan por nuestra derecha" : w.side === "izquierdo" ? "Otro ataque por nuestra izquierda, junto al río" : "Otro ataque por nuestra derecha" : clock(s.turn), w ? 1300 : 700);
     await linea();
     if (w && w.side === "derecho")
       card("derecha");
@@ -1490,6 +2295,7 @@
     estado = { fase: "ocupado" };
     panel("<p>La batalla terminó.</p>");
     if (!over.win) {
+      await celebrar(haitianas());
       await ask(`<h2>Santiago ha caído</h2><p>${over.why === "ciudad" ? "Una unidad haitiana entró en la ciudad." : "El ejército haitiano tomó dos fuertes."} No fue lo que pasó en 1844: la línea aguantó.</p><p><b>Consejo:</b> deja los cañones en los fuertes, espera a que las columnas se acerquen a 2 casillas y guarda la reserva para tapar huecos.</p>${comparar(over)}${despues()}${pendientes()}`, "Volver a intentar");
       return start(false);
     }
@@ -1498,6 +2304,8 @@
     const c = await escena("tregua", haitianas());
     s.units = s.units.filter((u) => u.side === "dr");
     draw();
+    await linea();
+    await celebrar(s.units);
     const nota = c === "hoja" ? "<p>Mostraste la hoja falsa. Es lo que se cuenta que hicieron en 1844.</p>" : c === "sinhoja" ? "<p>No mostraste la hoja falsa. Se cuenta que en 1844 sí lo hicieron.</p>" : "";
     const rank = !s.lost ? "Ni una sola unidad perdida, como en el parte de Imbert." : s.lost <= 3 ? "Una defensa firme." : "Ganaste, pero a un precio alto.";
     await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p>${nota}${comparar(over)}${despues()}${pendientes()}`, "Jugar otra vez");
@@ -1508,29 +2316,37 @@
     cuenta = { metralla: 0, carga: 0 };
     pos.clear();
     ghosts.clear();
+    rumbo.clear();
+    gestos.clear();
+    ordenes.clear();
     fx = [];
     estado = { fase: "ocupado" };
     panel("<p>…</p>");
-    if (first)
+    if (first) {
+      try {
+        await campo.listo;
+      } catch {
+        await ask("<h2>No se pudo cargar el mapa</h2><p>Revisa tu conexión e inténtalo otra vez.</p>", "Volver a cargar");
+        return location.reload();
+      }
       await escena("inicio", haitianas());
+    }
     if (first)
       await ask(`<h2>Santiago, 30 de marzo de 1844</h2>
     <p>Defiende la ciudad del ejército haitiano. José María Imbert está al mando; tú das sus órdenes.</p>
-    <ul><li>En cada turno, cada unidad puede actuar una vez: moverse, atacar o ambas cosas. No tienes que usarlas todas.</li><li>Resiste hasta las 5:00 p. m. (10 turnos).</li><li>Pierdes si el enemigo entra en Santiago o toma dos fuertes.</li><li>Los cañones hieren a varias unidades si vienen pegadas.</li>${largo() ? "<li>Arrastra el mapa para ver el resto.</li>" : ""}</ul>
-    <p class="src">Basado en trabajos de historiadores y en prensa; ningún historiador ha revisado aún el juego. Toño es un personaje inventado, y los diálogos son recreados. Mapa esquemático y arte provisional.</p>`, "A las armas");
-    await mirar(...s.units.filter((u) => u.side === "ht").map((u) => u.y));
-    await banner("12:00. Atacan por la izquierda", 1200);
+    <ul><li>En cada turno, cada unidad puede actuar una vez: moverse, atacar o ambas cosas. No tienes que usarlas todas.</li><li>Resiste hasta las 5:00 p. m. (10 turnos).</li><li>Pierdes si el enemigo entra en Santiago o toma dos fuertes.</li><li>Los cañones hieren a varias unidades si vienen pegadas.</li><li>Arrastra el mapa para recorrerlo. Acércalo o aléjalo con dos dedos, la rueda del ratón o los botones. Si se juntan muchos soldados, toca «Desde arriba».</li></ul>
+    <p class="src">Basado en trabajos de historiadores y en prensa; ningún historiador ha revisado aún el juego. Toño es un personaje inventado, y los diálogos son recreados. El mapa es esquemático, y los rostros y la ropa son una aproximación.</p>`, "A las armas");
+    await mirar(...haitianas());
+    await banner("12:00. Atacan por nuestra izquierda, junto al río", 1200);
     await linea();
     card("izquierda");
     espera();
     panel();
   }
-  new ResizeObserver(resize).observe($("wrap"));
-  resize();
   start(true);
   window.__game = { get s() {
     return s;
   }, get busy() {
     return ocupado();
-  } };
+  }, sitio: campo.sitio };
 })();
