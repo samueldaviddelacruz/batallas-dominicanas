@@ -647,7 +647,7 @@ $('info').onclick = e => {
 $('cards').onclick = () => void archive(); $('leer').onclick = () => void read();
 $('antes').onclick = () => { shown--; fichas(); }; $('luego').onclick = () => { shown++; fichas(); };
 wide.addEventListener('change', fichas);
-$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? 'Sin sonido' : 'Sonido'; $('mute').setAttribute('aria-pressed', String(muted)); };
+$('mute').onclick = () => { muted = !muted; $('mute').innerHTML = muted ? '<i class="ico mudo"></i><span>Sin sonido</span>' : '<i class="ico sonido"></i><span>Sonido</span>'; };
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && plan()) cancelar();
   if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey) { e.preventDefault(); void deshacer(); }

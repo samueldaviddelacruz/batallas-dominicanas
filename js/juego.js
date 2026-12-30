@@ -636,7 +636,7 @@
     function botones() {
       op.botones.menos.disabled = op.botones.todo.disabled = z <= 1.001;
       op.botones.mas.disabled = tw >= MAXIMO - 0.5;
-      op.botones.vista.textContent = plano ? "Diagonal" : "Desde arriba";
+      op.botones.vista.innerHTML = plano ? '<i class="ico diagonal"></i><span>Diagonal</span>' : '<i class="ico arriba"></i><span>Desde arriba</span>';
     }
     const comoda = () => plano ? 40 : COMODA, cerca = () => plano ? 46 : CERCA;
     function cambia() {
@@ -2323,8 +2323,7 @@
   wide.addEventListener("change", fichas);
   $("mute").onclick = () => {
     muted = !muted;
-    $("mute").textContent = muted ? "Sin sonido" : "Sonido";
-    $("mute").setAttribute("aria-pressed", String(muted));
+    $("mute").innerHTML = muted ? '<i class="ico mudo"></i><span>Sin sonido</span>' : '<i class="ico sonido"></i><span>Sonido</span>';
   };
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && plan())

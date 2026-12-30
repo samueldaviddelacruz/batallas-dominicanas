@@ -245,7 +245,7 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
   function botones(): void {
     op.botones.menos.disabled = op.botones.todo.disabled = z <= 1.001;
     op.botones.mas.disabled = tw >= MAXIMO - 0.5;
-    op.botones.vista.textContent = plano ? 'Diagonal' : 'Desde arriba';
+    op.botones.vista.innerHTML = plano ? '<i class="ico diagonal"></i><span>Diagonal</span>' : '<i class="ico arriba"></i><span>Desde arriba</span>';
   }
   const comoda = (): number => plano ? 40 : COMODA, cerca = (): number => plano ? 46 : CERCA;
   /** Cambia de vista sin perder de vista el mismo punto del mapa. */

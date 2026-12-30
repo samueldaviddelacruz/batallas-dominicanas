@@ -31,9 +31,12 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 #vista{position:absolute;inset:0;overflow:hidden}
 #board{touch-action:none}
 #zoom{position:absolute;right:8px;top:8px;z-index:1;display:flex;gap:6px}
-#zoom button{min-width:44px;min-height:44px;padding:0 6px;font-size:22px;opacity:.92}
-#zoom #todo,#zoom #vistas{font-size:17px}
-#zoom #vistas{padding:0 10px}
+#zoom button{min-width:44px;min-height:44px;padding:0 6px;font-size:17px;opacity:.95}
+#zoom #todo,#zoom #vistas{padding:0 10px 0 7px}
+/* Iconos de arte/iconos-1/hacer.py */
+.ico{display:inline-block;width:32px;height:32px;margin:-6px 0;vertical-align:middle;image-rendering:pixelated;background:url(pruebas/arte/iconos-1/iconos.png)}
+.ico+span{margin-left:5px;vertical-align:middle}
+.ico.menos{background-position:-32px 0}.ico.todo{background-position:-64px 0}.ico.arriba{background-position:-96px 0}.ico.diagonal{background-position:-128px 0}.ico.fichas{background-position:-160px 0}.ico.sonido{background-position:-192px 0}.ico.mudo{background-position:-224px 0}
 #zoom button:disabled{opacity:.45}
 canvas{display:block;touch-action:manipulation;cursor:pointer}
 #banner{position:absolute;top:38%;left:0;right:0;text-align:center;background:linear-gradient(#1c4a86,#143763);border-block:3px double var(--oro);color:#fff;font:700 25px/1.25 var(--pluma);padding:10px;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -91,7 +94,9 @@ dialog ul{padding-left:20px}
   #actions button{flex:none}
 }
 @media(max-width:420px){h1{font-size:18px}#clock{font-size:15px}header{gap:4px;padding:5px 6px}header button{padding:4px 7px;font-size:15px}#info .quien b{font-size:19px}.porque{padding:3px 8px;font-size:15px}}
-@media(max-width:374px){h1{display:none}#clock{font-size:17px}}
+/* Si no cabe la palabra, queda el dibujo; el nombre sigue ahí para los lectores de pantalla */
+@media(max-width:420px){#mute span{position:absolute;right:0;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}}
+@media(max-width:374px){#todo span{position:absolute;right:0;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}h1{display:none}#clock{font-size:17px}}
 /* Que Deshacer y Terminar turno quepan en una fila: si no, el mapa se encoge al moverse */
 @media(max-width:374px){#actions button{font-size:17px;padding:8px 6px}}
 @media(prefers-reduced-motion:reduce){#banner{transition:none}}

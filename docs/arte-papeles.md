@@ -18,3 +18,7 @@ To read next: Emilio Rodríguez Demorizi, *La imprenta y los primeros periódico
 - No scrolls: letters and orders were on flat or folded sheets.
 - The history cards look printed, but they are ours. They must never look like a real document of 1844.
 - Lettering: everyday writing was cursive, but real cursive is hard to read on a phone. Middle ground: [Charm](https://fonts.google.com/specimen/Charm), a pen-like font with separate letters (files and open license in `letras/`), for all the text. We first kept rules and history texts in plain type, but the mix looked wrong. Only the strength numbers on the map stay plain, because they are tiny, and the ink stamps use a printed letter.
+
+## Button icons
+
+Added on 2026-12-30: `pruebas/arte/iconos-1/`, assembled by `hacer.py`. The magnifying glass, map, papers and bugle come from PixelLab (create_image_pixen, 32 x 32). The plus and minus signs, the red bar and the two small boards are drawn by the script.
