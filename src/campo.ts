@@ -52,6 +52,8 @@ export interface Marcas {
   /** Enemigos a los que se puede atacar: en diagonal llevan una mira encima, que también se toca. */
   readonly blancos: readonly { readonly u: Unit; readonly elegido: boolean }[];
 }
+/** Dónde está la cámara: ancho de casilla y punto del mapa (0 a 1) que queda en el centro. */
+export interface Toma { readonly tw: number; readonly cx: number; readonly cy: number }
 export type Efecto = Punto & { a: number; readonly col: string } & ({ readonly text: string } | { readonly text?: never; readonly size: number });
 export interface Cuadro {
   readonly piezas: readonly Pieza[];
@@ -59,7 +61,8 @@ export interface Cuadro {
   readonly actores: readonly Actor[];
   /** López atiende solo su cañón: su ayudante anda por la escena. */
   readonly solo: boolean;
-  readonly habla: Habla | null;
+  /** Durante una escena no se ve la fuerza de las unidades. */
+  readonly cine: boolean;
   readonly efectos: readonly Efecto[];
   readonly fuertes: readonly { readonly p: Pos; readonly nombre: string; readonly tomado: boolean }[];
   readonly temblor: number;
@@ -181,6 +184,17 @@ export interface Campo {
   /** Cuánto habría que mover la cámara, en píxeles, para que se vean estos puntos. Si no caben, manda el último. `libre`: alto sin tapar. */
   falta(ps: readonly Pos[], libre: number): Par;
   mueve(dx: number, dy: number): void;
+  /** Vuelve a medir el sitio que tiene; hace falta al quitar o poner el panel. */
+  mide(): void;
+  toma(): Toma;
+  /** `vuela`: a medio camino entre dos tomas, las figuras crecen poco a poco en vez de a saltos. */
+  pon(t: Toma, vuela?: boolean): void;
+  /** La toma que centra estos puntos a esa altura de la pantalla (0 arriba, 1 abajo), acercada `zoom` veces desde `base`. */
+  encuadre(ps: readonly Habla[], base: number, zoom: number, alto: number): { readonly toma: Toma; readonly caben: boolean };
+  /** La coronilla y los pies de quien habla, en píxeles del tablero. */
+  boca(h: Habla): { readonly x: number; readonly arriba: number; readonly abajo: number };
+  /** Dibuja de medio cuerpo a una unidad: las nuestras miran a la derecha y las haitianas a la izquierda. */
+  busto(g: CanvasRenderingContext2D, u: Unit): void;
   /** Dibuja el retrato de quien habla. */
   retrato(g: CanvasRenderingContext2D, k: VozId): void;
   /** Centro, coronilla y pies de lo que hay en un punto, en píxeles del tablero. */
@@ -206,11 +220,11 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
   const COMODA = 56, CERCA = 72, MAXIMO = 200, AIRE = 28, BOTONES = 60; // ancho de casilla que ya se toca bien, el de abrir si no se llega, el máximo, y margen al arrastrar
   let z = 1, cx = 0.5, cy = 0.5, vw = 0, vh = 0, mw = 1, mh = 1, justo = 1, tw = 64, th = 32, lift = 24, ox = 0, oy = 0;
   let plano = op.plano; // desde arriba: cada casilla es un cuadrado de lado tw, el oeste a la derecha y nadie tapa a nadie
-  let vida = 0, ultimas: readonly Pieza[] = [], miras: readonly { readonly u: Unit; readonly x: number; readonly y: number }[] = [], cargado = false, solo = false;
+  let vida = 0, ultimas: readonly Pieza[] = [], miras: readonly { readonly u: Unit; readonly x: number; readonly y: number }[] = [], cargado = false, solo = false, vuela = false;
   const dpr = (): number => window.devicePixelRatio || 1;
   const px = (n: number): number => Math.round(n * dpr()) / dpr();
   /** Tamaño en pantalla de un píxel de las figuras: un número entero de píxeles, o de medios en pantallas finas, si cabe. */
-  const escala = (): number => { const r = dpr(), e = tw * r / (plano ? 74 : T), n = r >= 2 ? 2 : 1; return (e >= 1 ? Math.round(e * n) / n : e) / r; };
+  const escala = (): number => { const r = dpr(), e = tw * r / (plano ? 74 : T), n = r >= 2 ? 2 : 1; return (e >= 1 && !vuela ? Math.round(e * n) / n : e) / r; };
 
   function camara(): void {
     justo = plano ? Math.min(vw / E.H, (vh - BOTONES) / VH) : Math.min(vw / ((VW + VH) / 2), vh / ((VW + VH) / 4 + 2));
@@ -247,7 +261,8 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
     const r = dpr(); vw = caja.clientWidth; vh = caja.clientHeight;
     cv.style.width = vw + 'px'; cv.style.height = vh + 'px'; cv.width = Math.round(vw * r); cv.height = Math.round(vh * r);
     if (!vw || !vh) return;
-    camara();
+    const antes = z > 1.001 ? tw : 0; camara();
+    if (abierto && antes) { z = antes / justo; camara(); } // que girar el teléfono no cambie el tamaño de la gente
     if (!abierto) {
       abierto = true; z = justo >= comoda() ? 1 : cerca() / justo; cx = cy = 0.5; camara();
       const ps = op.inicio().map(p => pie(gira(p))), n = ps.length || 1;
@@ -278,8 +293,9 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
   const linea = (p: Par, q: Par, col: string, n: number): void => { g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.strokeStyle = col; g.lineWidth = n; g.stroke(); };
   /* Vecinas de una casilla, con el lado que comparten. */
   const lados = ([n, e, s, o]: Esquinas): readonly (readonly [dx: number, dy: number, p: Par, q: Par])[] => [[0, -1, n, e], [1, 0, e, s], [0, 1, s, o], [-1, 0, o, n]];
+  /** Los nombres van con letra de pluma; los números, con letra clara. */
   function texto(t: string | number, x: number, y: number, n: number, col = '#fff', donde: CanvasTextAlign = 'center'): void {
-    g.font = `700 ${n}px "Avenir Next","Segoe UI",sans-serif`; g.textAlign = donde; g.textBaseline = 'middle';
+    g.font = /[a-z]{2}/i.test(String(t)) ? `700 ${n * 1.3}px Charm,Georgia,serif` : `700 ${n}px "Avenir Next","Segoe UI",sans-serif`; g.textAlign = donde; g.textBaseline = 'middle';
     g.lineWidth = 3; g.lineJoin = 'round'; g.strokeStyle = 'rgba(20,28,24,.9)'; g.strokeText(String(t), x, y); g.fillStyle = col; g.fillText(String(t), x, y);
   }
 
@@ -492,6 +508,14 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
     g.clearRect(0, 0, 64, 64); if (cargado) g.drawImage(img('caras'), CARAS.indexOf(k) * 64, 0, 64, 64, 0, 0, 64, 64);
   }
 
+  function busto(g: CanvasRenderingContext2D, u: Unit): void {
+    const n = g.canvas.width; g.imageSmoothingEnabled = false; g.clearRect(0, 0, n, n); if (!cargado) return;
+    const h = hojaDe(u); if (h === 'lopez') return void g.drawImage(img('caras'), CARAS.indexOf('lopez') * 64, 0, 64, 64, 0, 0, n, n);
+    const m = molde(u), art = u.type === 'art', cav = u.type === 'cav', lado = cav ? 48 : 36; // en el cañón, el artillero; a caballo cabe también la cabeza del animal
+    const x = m.w / 2 + (art ? PUESTOS.lopez[0] : 0) - lado / 2, y = m.h - m.sobra - (cav ? m.alto : 63) + (art ? PUESTOS.lopez[1] : 0);
+    g.drawImage(img(h), x, (u.side === 'dr' ? 0 : 1) * m.h + y, lado, lado, 0, 0, n, n);
+  }
+
   /* ---------- Todo junto ---------- */
   function pinta(c: Cuadro): void {
     ultimas = c.piezas; solo = c.solo;
@@ -539,15 +563,10 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
       if (tomado) { traza(cara(q.x - 1, q.y - 1, 0).map((_, i) => punto(q.x + (i === 1 || i === 2 ? 2 : -1), q.y + (i >= 2 ? 2 : -1)))); g.strokeStyle = '#e0202e'; g.lineWidth = 4; g.stroke(); }
       texto((tomado ? '✕ ' : '') + nombre, X, Y - 9 * s, letra, tomado ? '#ff9a90' : '#ffe9a8');
     });
-    const [sx, sy] = punto(plano ? PUEBLO + 1 : PUEBLO - 1, E.CENTRO + 0.5); texto('SANTIAGO', sx, sy, letra * 1.15, '#ffe9a8');
+    const [sx, sy] = plano ? punto(PUEBLO + 1, E.CENTRO + 0.5) : punto(PUEBLO, E.CENTRO - 0.9); texto('SANTIAGO', sx, sy, letra * 1.15, '#ffe9a8');
     const [wx, wy] = plano ? punto(VW - 0.75, VH - 0.25) : punto(VW + 0.7, VH / 2 + 0.5); texto(plano ? 'Oeste →' : 'Oeste ↘', wx, wy, letra);
-    c.piezas.forEach(rotulo);
+    if (!c.cine) c.piezas.forEach(rotulo);
     if (!plano) c.marcas?.blancos.forEach(b => mira(b.u, b.elegido));
-    if (c.habla) {
-      const [x, abajo] = pisa(c.habla), arriba = abajo - 60 * escala(), w = Math.max(11, 13 * s), y = arriba - 4;
-      g.fillStyle = '#1b211e'; g.fillRect(x - w - 2, y - w - 2, 2 * w + 4, w + 4); g.fillStyle = '#fff'; g.fillRect(x - w, y - w, 2 * w, w);
-      g.fillStyle = '#1b211e'; [-0.5, 0, 0.5].forEach(d => g.fillRect(x + d * w - 1.5, y - w / 2 - 1.5, 3, 3));
-    }
     c.efectos.forEach(f => {
       const [X, Y] = pie(gira(f));
       if (f.text !== undefined) texto(f.text, X, Y - (30 + 30 * f.a) * s, Math.max(17, 22 * s), f.col);
@@ -557,6 +576,19 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
   function sitio(p: Pos, u?: Unit): { x: number; arriba: number; abajo: number } {
     const [x, y] = pie(gira(p), u), s = escala(); return { x, arriba: y - (u ? molde(u).alto : 60) * s, abajo: y + 14 * s };
   }
+  const toma = (): Toma => ({ tw, cx, cy });
+  function pon(t: Toma, volando = false): void { vuela = volando; z = t.tw / justo; cx = t.cx; cy = t.cy; camara(); botones(); op.repinta(); }
+  function encuadre(ps: readonly Habla[], base: number, zoom: number, alto: number): { toma: Toma; caben: boolean } {
+    const antes = toma(), r = dpr(), paso = (plano ? 74 : T) / r / (r >= 2 ? 2 : 1); // anchos en los que las figuras caen en píxeles justos
+    const n = Math.max(justo, Math.min(MAXIMO, zoom === 1 ? base : Math.max(paso, Math.round(base * zoom / paso) * paso)));
+    z = n / justo; cx = cy = 0.5; camara();
+    const xs = ps.map(p => pisa(p)[0]), ys = ps.map(p => pisa(p)[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys);
+    cx += ((a + b) / 2 - vw / 2) / mw; cy += ((c + d) / 2 - vh * alto) / mh; camara();
+    const res = { toma: toma(), caben: b - a < vw - tw && d - c < vh * 0.6 };
+    z = antes.tw / justo; cx = antes.cx; cy = antes.cy; camara();
+    return res;
+  }
+  function boca(h: Habla): { x: number; arriba: number; abajo: number } { const [x, y] = pisa(h), s = escala(); return { x, arriba: y - 60 * s, abajo: y + 10 * s }; }
   function falta(ps: readonly Pos[], libre: number): Par {
     const ult = ps[ps.length - 1]; if (!ult || !vw) return [0, 0];
     const eje = (n: (p: Pos) => number, v: number, a: number, b: number): number => {
@@ -635,5 +667,5 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
   }, 85);
   const claves = Object.keys(HOJAS) as Quieta[], movidas = Object.keys(MOVIDAS) as Movida[];
   const listo = Promise.all(claves.map(traer)).then(() => { cargado = true; op.repinta(); movidas.forEach(h => void traer(h).catch(() => { /* sin movimientos, se juega igual */ })); });
-  return { listo, pinta, falta, mueve, retrato, sitio };
+  return { listo, pinta, falta, mueve, retrato, busto, sitio, mide, toma, pon, encuadre, boca };
 }

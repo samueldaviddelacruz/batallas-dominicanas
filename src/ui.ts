@@ -4,7 +4,7 @@ import type { GameEvent, HaitianUnit, Outcome, Pos, State, Step, Tile, Unit, Uni
 import { ESCENAS, FICHAS, FRASES, REAL, TAGS, VOCES } from './datos';
 import type { EscenaInicial, Ficha, FichaId, FraseId, Linea, Movimiento, Ramal } from './datos';
 import { crearCampo } from './campo';
-import type { Actor, Efecto, Figura, Gesto, Habla, Marcas, Punto } from './campo';
+import type { Actor, Efecto, Figura, Gesto, Habla, Marcas, Punto, Toma } from './campo';
 import * as A from './animar';
 import type { Clip } from './animar';
 
@@ -13,9 +13,9 @@ const IDS = {
   board: HTMLCanvasElement, cara: HTMLCanvasElement, dlg: HTMLDialogElement,
   cards: HTMLButtonElement, mute: HTMLButtonElement, leer: HTMLButtonElement, antes: HTMLButtonElement, luego: HTMLButtonElement,
   attack: HTMLButtonElement, wait: HTMLButtonElement, cancel: HTMLButtonElement, undo: HTMLButtonElement, end: HTMLButtonElement,
-  todo: HTMLButtonElement, menos: HTMLButtonElement, mas: HTMLButtonElement, vistas: HTMLButtonElement,
+  todo: HTMLButtonElement, menos: HTMLButtonElement, mas: HTMLButtonElement, vistas: HTMLButtonElement, saltar: HTMLButtonElement,
   clock: HTMLElement, wrap: HTMLElement, vista: HTMLElement, banner: HTMLElement, globo: HTMLElement, panel: HTMLElement, info: HTMLElement,
-  completa: HTMLElement, paso: HTMLElement, cual: HTMLElement, escena: HTMLElement, voz: HTMLElement, nota: HTMLElement, texto: HTMLElement,
+  completa: HTMLElement, paso: HTMLElement, cual: HTMLElement, escena: HTMLElement, bocadillo: HTMLElement, pico: HTMLElement, voz: HTMLElement, nota: HTMLElement, texto: HTMLElement,
   avanza: HTMLElement, dlgbody: HTMLElement, dlgbtns: HTMLElement,
 } as const;
 function $<K extends keyof typeof IDS>(id: K): InstanceType<(typeof IDS)[K]> {
@@ -58,11 +58,10 @@ const pos = new Map<number, Punto>(), ghosts = new Map<number, Unit>(), rumbo = 
 let fx: Efecto[] = [], shake = 0, muted = false, ac: AudioContext | null = null;
 const seen = new Set<FichaId>(), unread = new Set<FichaId>();
 const wide = matchMedia('(min-width: 800px) and (min-height: 501px)');
-const alLado = matchMedia('(min-width: 800px), (max-height: 500px) and (orientation: landscape)'); // el panel va junto al mapa, no debajo
 let cuenta = { metralla: 0, carga: 0 }; // para comparar con la batalla real
 let shown = -1; // ficha visible en el panel lateral
 const dicho = new Set<EscenaInicial | FraseId>(); // escenas y frases ya vistas: no se repiten al reintentar
-let actores: Actor[] = [], solo = false, habla: (() => Habla) | null = null, hablando: object | null = null;
+let actores: Actor[] = [], solo = false, habla: (() => Habla | null) | null = null, hablando: object | null = null;
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const claves = <K extends string>(o: Partial<Record<K, unknown>>) => Object.keys(o) as K[];
 const casilla = (k: string): Pos => { const [x = 0, y = 0] = k.split(',').map(Number); return { x, y }; };
@@ -100,8 +99,7 @@ const campo = crearCampo($('board'), lienzo($('board')), $('vista'), {
 });
 /* Mueve la cámara lo justo para que se vean estos puntos. Si no caben todos, manda el último. */
 async function mirar(...ps: Pos[]): Promise<void> {
-  const caja = $('vista').getBoundingClientRect(), tapa = $('escena').hidden || alLado.matches ? caja.bottom : $('escena').getBoundingClientRect().top;
-  const [dx, dy] = campo.falta(ps, Math.min(caja.bottom, tapa) - caja.top);
+  const [dx, dy] = campo.falta(ps, $('vista').clientHeight);
   if (Math.hypot(dx, dy) < 3) return;
   let hecho = 0;
   await anim(280, k => { const q = k * (2 - k); campo.mueve(dx * (q - hecho), dy * (q - hecho)); hecho = q; });
@@ -135,10 +133,10 @@ function draw(): void {
       // Con una unidad elegida, se apagan los enemigos que no puede atacar.
       tenue: !ocupado() && !gestos.has(u.id) && (u.side === 'dr' ? u.done : !!alcanza && !alcanza.includes(u)), lista: u.side === 'dr' && !u.done && !ocupado(),
     })),
-    marcas: p && marcas(p), actores, solo, habla: habla && habla(), efectos: fx, temblor: shake,
+    marcas: p && marcas(p), actores, solo, cine: !$('escena').hidden, efectos: fx, temblor: shake,
     fuertes: Object.keys(E.FORTS).map(k => ({ p: casilla(k), nombre: fuerte(k), tomado: lost.includes(k) })),
   });
-  colocar();
+  colocar(); bocadillo();
 }
 const fuerte = (k: string): string => E.FORTS[k] ?? k;
 // Fuertes con una unidad haitiana encima; durante la animación, solo cuando ya llegó.
@@ -310,9 +308,10 @@ function colocar(): void {
   const el = $('globo'), u = el.hidden ? undefined : lugar();
   if (!u) return;
   const p = pos.get(u.id) || u, q = campo.sitio(p, u), h = el.offsetHeight, v = $('vista'), W = $('wrap').clientWidth;
-  el.style.left = Math.max(4, Math.min(W - el.offsetWidth - 4, v.offsetLeft + q.x - el.offsetWidth / 2)) + 'px';
+  const x = v.offsetLeft + q.x, izq = Math.max(4, Math.min(W - el.offsetWidth - 4, x - el.offsetWidth / 2));
+  el.style.left = izq + 'px'; el.style.setProperty('--pico', Math.max(14, Math.min(el.offsetWidth - 26, x - izq)) + 'px');
   // Detrás de la unidad, hacia la ciudad: los que atacan vienen por delante, desde abajo.
-  el.style.top = Math.max(4, Math.min($('wrap').clientHeight - h - 4, v.offsetTop + q.arriba - h - 14)) + 'px';
+  el.style.top = Math.max(4, Math.min($('wrap').clientHeight - h - 4, v.offsetTop + q.arriba - h - 20)) + 'px';
 }
 // Una frase solo vale en su momento. Si Toño ya habla, lo urgente lo interrumpe y lo demás espera a repetirse.
 function dice(k: FraseId, urgente = false): void {
@@ -324,6 +323,19 @@ function dice(k: FraseId, urgente = false): void {
     for (let i = 0; i < 1800 + t.length * 45 && hablando === yo && s === b && !s.over && $('escena').hidden; i += 100) await sleep(100);
     if (hablando === yo) { hablando = null; el.hidden = true; }
   })();
+}
+/** El bocadillo sigue a quien habla: encima de su cabeza o, si no cabe, a sus pies. Si no está a la vista, va abajo. */
+function bocadillo(): void {
+  const el = $('bocadillo'); if ($('escena').hidden) return;
+  const h = habla && habla(), W = $('escena').clientWidth, H = $('escena').clientHeight, w = el.offsetWidth, a = el.offsetHeight, borde = 10;
+  const q = h && campo.boca(h), dentro = !!q && q.x > 0 && q.x < W && q.abajo > 0 && q.arriba < H;
+  el.classList.toggle('leyenda', !q); el.classList.toggle('lejos', !!q && !dentro);
+  if (!q || !dentro) { el.style.left = Math.round((W - w) / 2) + 'px'; el.style.top = H - a - 14 + 'px'; return; }
+  const debajo = q.arriba - a - 18 < 4 && q.abajo + a + 18 < H, y = Math.max(8, Math.min(H - a - 14, debajo ? q.abajo + 18 : q.arriba - a - 18));
+  const tope = W - w - (y < 60 && W > w + 120 ? 105 : borde); // que no tape «Saltar»
+  const x = Math.max(borde, Math.min(tope, q.x - w * 0.42));
+  el.classList.toggle('debajo', debajo); el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
+  $('pico').style.left = Math.round(Math.max(26, Math.min(w - 40, q.x - x))) + 'px';
 }
 type Respuesta = 'seguir' | 'saltar' | Ramal;
 /* Escena sobre el mapa. `tropas`: las unidades haitianas que llegan (o, en la tregua, las que se retiran).
@@ -385,8 +397,18 @@ async function escena(k: EscenaInicial, tropas: HaitianUnit[]): Promise<Ramal | 
     marcha: () => fila.forEach(({ u, p }) => marcha(u, p, p.x, -3)),
   };
   const el = $('escena');
-  el.style.minHeight = wide.matches ? '' : $('panel').offsetHeight + 'px';
-  el.hidden = false;
+  // El panel se quita y el mapa ocupa toda la pantalla; al terminar, todo vuelve a su sitio.
+  const antes = campo.toma(); document.body.classList.add('cine'); el.hidden = false; campo.mide();
+  const base = campo.toma().tw; let toma: object | null = null;
+  const vuela = (a: () => Toma, sigue: () => boolean): void => {
+    const yo = toma = {}, de = campo.toma();
+    void anim(750, k => {
+      if (toma !== yo) return;
+      const t = a(), q = k * k * (3 - 2 * k), m = (x: number, y: number): number => x + (y - x) * q;
+      campo.pon({ tw: m(de.tw, t.tw), cx: m(de.cx, t.cx), cy: m(de.cy, t.cy) }, k < 1);
+    }).then(async () => { while (viva && toma === yo && sigue()) { await new Promise(requestAnimationFrame); if (viva && toma === yo) campo.pon(a()); } });
+  };
+  $('saltar').onclick = e => { e.stopPropagation(); seguir('saltar'); };
   const boton = (t: string, v: Respuesta, main = false): HTMLButtonElement => {
     const o = document.createElement('button'); o.textContent = t; if (main) o.className = 'main';
     o.onclick = e => { e.stopPropagation(); seguir(v); }; return o;
@@ -400,22 +422,26 @@ async function escena(k: EscenaInicial, tropas: HaitianUnit[]): Promise<Ramal | 
     $('voz').textContent = VOCES[v].name; $('nota').textContent = VOCES[v].nota; $('texto').textContent = texto;
     const donde = (): Habla | null => actores.find(a => a.k === v) ?? (c && (v === 'lopez' || v === 'tono') ? { x: c.x, y: c.y, canon: v } : null), quien = donde();
     habla = quien ? () => donde() ?? quien : null; // Toño puede llegar a su puesto mientras habla
-    const siguiente = boton('Seguir', 'seguir', true);
-    $('avanza').replaceChildren(...(opciones ? opciones.map(([t, id], i) => boton(t, id, !i)) : [boton('Saltar', 'saltar'), siguiente]));
+    const siguiente = boton('Seguir', 'seguir', true); siguiente.className = 'sigue';
+    $('avanza').replaceChildren(...(opciones ? opciones.map(([t, id], i) => boton(t, id, !i)) : [siguiente]));
+    $('saltar').hidden = !!opciones; $('bocadillo').classList.toggle('elige', !!opciones);
     const sigue = new Promise<Respuesta>(r => { seguir = r; });
     el.onclick = opciones ? null : () => seguir('seguir');
     el.onkeydown = opciones ? null : e => { if (e.key === 'Escape') seguir('saltar'); };
     const medio: Pos[] = [{ x: mx, y: my }];
-    const focos: Partial<Record<Movimiento, readonly Pos[]>> = { columnas: tropas, corre: [tono, c ?? { x: tx, y: ty }], marcha: [{ x: E.CENTRO, y: 0 }], retirada: [{ x: E.CENTRO, y: 3 }, { x: E.CENTRO, y: 0 }], enviado: medio, encuentro: medio, regreso: medio };
-    const foco = (m && focos[m]) || (quien ? [{ x: quien.x, y: quien.y }] : inicio ? [{ x: E.CENTRO, y: CALLE }] : []);
-    void mirar(...foco);
-    if (m) mueve[m](); else draw();
+    const focos: Partial<Record<Movimiento, readonly Pos[]>> = { columnas: tropas, marcha: [{ x: E.CENTRO, y: 0 }], retirada: [{ x: E.CENTRO, y: 3 }, { x: E.CENTRO, y: 0 }], enviado: medio, encuentro: medio, regreso: medio };
+    // La cámara se acerca a quien habla, y lo sigue si camina. Si pasa algo en otra parte, se abre para que se vea.
+    const suyo = !m || m === 'corre' || m === 'encuentro' || m === 'regreso', foco = (m && focos[m]) || [{ x: E.CENTRO, y: inicio ? CALLE : 5 }];
+    if (m) mueve[m]();
+    if (quien && suyo) vuela(() => campo.encuadre([donde() ?? quien], base, 1.4, 0.66).toma, () => actores.some(a => a.k === v && a.d !== undefined));
+    else vuela(() => { const j = campo.encuadre([...foco, ...(quien ? [quien] : [])], base, 1, 0.5); return j.caben ? j.toma : campo.encuadre(foco, base, 1, 0.42).toma; }, () => false);
+    draw();
     (opciones ? el : siguiente).focus({ preventScroll: true });
     const r = await sigue;
     if (r === 'saltar') break;
     if (r !== 'seguir') { eleccion = r; lineas.push(...ESCENAS[r]); }
   }
-  viva = false; el.hidden = true; actores = []; solo = false; habla = null; pos.clear(); tropas.forEach(u => { gestos.delete(u.id); rumbo.delete(u.id); }); draw();
+  viva = false; toma = null; el.hidden = true; document.body.classList.remove('cine'); campo.mide(); campo.pon(antes); actores = []; solo = false; habla = null; pos.clear(); tropas.forEach(u => { gestos.delete(u.id); rumbo.delete(u.id); }); draw();
   return eleccion;
 }
 
@@ -527,12 +553,21 @@ const TIPS: Readonly<Record<UnitType, string>> = {
 };
 const cura = (x: number, y: number): boolean => 'FC'.includes(E.tile(x, y));
 /* Con `mio`, el plan del jugador para esta unidad: añade qué significa cada color del mapa. */
+/** Diez rayas de fuerza; las últimas `pierde` son las que caerían con este ataque. */
+const rayas = (u: Unit, pierde = 0): string => `<span class="fuerza" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="${i < u.hp - pierde ? 'va' : i < u.hp ? 'cae' : ''}"></i>`).join('')}</span>`;
+const cara = (u: Unit): string => `<canvas class="busto ${u.side}" width="72" height="72" data-u="${u.id}" aria-hidden="true"></canvas>`;
+/** Cara a cara antes de atacar: lo que perdería cada uno. */
+function duelo(a: Unit, d: Unit, dmg: number, counter: number): string {
+  const lado = (u: Unit, n: number): string => `<div class="rival ${u.side}"><b>${u.name.split(' · ')[0]}</b>${cara(u)}<div><span class="queda">${u.hp}${n ? ` → <strong>${u.hp - n}</strong>` : ''}</span>${rayas(u, n)}</div></div>`;
+  return `<div class="duelo">${lado(a, counter)}<i class="contra">contra</i>${lado(d, dmg)}</div>`;
+}
 function describe(u: Unit, mio?: Plan): string {
+  const [nombre, clase] = u.name.split(' · '); // «Libertad · cañón de a dos»
   const gun = u.type === 'art', gone = gun && !!mio && seMueve(mio);
   const key = !mio ? '' : `<p class="clave"><i class="mv"></i>Mover ${gone ? 'Si se mueve, no dispara.' : `<i class="at"></i>${gun ? 'Bala' : 'Atacar'}${gun ? ' <i class="gr"></i>Metralla' : ''}`}</p>`;
   const t = E.terr(u.x, u.y);
   const q = pregunta(u);
-  return `<p class="quien"><b>${u.name}</b>${q ? `<button class="porque" data-k="${q[0]}">${q[1]}</button>` : ''}</p>${key}<p>${E.TYPES[u.type].name}, fuerza ${u.hp}/10. ${t.name}${t.def > 0 ? `: defensa +${t.def}` : t.def < 0 ? ': recibe más daño' : ''}.${u.side === 'dr' && cura(u.x, u.y) ? ' Aquí recupera 1 de fuerza por turno.' : ''}</p><p>${TIPS[u.type]}</p>`;
+  return `<div class="carta">${cara(u)}<div><p class="quien"><b>${nombre}</b>${q ? `<button class="porque" data-k="${q[0]}">${q[1]}</button>` : ''}</p><p class="tipo">${!clase ? E.TYPES[u.type].name : gun ? 'C' + clase.slice(1) : `${E.TYPES[u.type].name} · ${clase}`}, fuerza ${u.hp}/10</p>${rayas(u)}</div></div>${key}<p>${t.name}${t.def > 0 ? `: defensa +${t.def}` : t.def < 0 ? ': recibe más daño' : ''}.${u.side === 'dr' && cura(u.x, u.y) ? ' Aquí recupera 1 de fuerza por turno.' : ''}</p><p>${TIPS[u.type]}</p>`;
 }
 function panel(html?: string): void {
   const p = plan(), left = s.units.filter(o => o.side === 'dr' && !o.done).length;
@@ -543,11 +578,12 @@ function panel(html?: string): void {
   if (html) $('info').innerHTML = html;
   else if (p?.fase === 'blanco') {
     const { u, foe: d } = p, f = E.forecast(s, u, p.to, d);
-    $('info').innerHTML = `<p><b>${u.name} contra ${d.name}</b></p><p>Haces ${f.dmg} de daño${f.dmg >= d.hp ? ' y rompes la unidad' : ''}. ${f.counter ? `Recibes ${f.counter}.` : 'No hay respuesta.'}</p>` +
+    $('info').innerHTML = duelo(u, d, f.dmg, f.counter) + `<p>Haces ${f.dmg} de daño${f.dmg >= d.hp ? ' y rompes la unidad' : ''}. ${f.counter ? `Recibes ${f.counter}.` : 'No hay respuesta.'}</p>` +
       (f.charge ? '<p>Carga de los andulleros.</p>' : '') + (f.grape ? `<p>Metralla${f.splash.length ? `: también hiere a ${f.splash.length} más` : ''}.</p>` : '');
   } else if (p) $('info').innerHTML = describe(p.u, p);
   else if (ocupado()) $('info').innerHTML = '<p>Turno haitiano…</p>';
   else $('info').innerHTML = `<p><b>Tu turno.</b> Resiste hasta las 5:00 p. m.</p><p>${left ? `Toca una unidad con flecha amarilla (${left} por actuar).` : 'Todas tus unidades actuaron. Termina el turno.'}</p><p>Pierdes si entran en Santiago o toman dos fuertes.</p><p class="${tomados().length ? 'peligro' : ''}">Fuertes tomados: ${tomados().length} de 2</p>`;
+  $('info').querySelectorAll<HTMLCanvasElement>('canvas[data-u]').forEach(c => { const u = E.byId(s, Number(c.dataset.u)); if (u) campo.busto(lienzo(c), u); });
   fichas(); draw();
 }
 async function commit() {

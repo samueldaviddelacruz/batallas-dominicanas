@@ -592,12 +592,12 @@
     const COMODA = 56, CERCA = 72, MAXIMO = 200, AIRE = 28, BOTONES = 60;
     let z = 1, cx = 0.5, cy = 0.5, vw = 0, vh = 0, mw = 1, mh = 1, justo = 1, tw = 64, th = 32, lift = 24, ox = 0, oy = 0;
     let plano = op.plano;
-    let vida = 0, ultimas = [], miras = [], cargado = false, solo = false;
+    let vida = 0, ultimas = [], miras = [], cargado = false, solo = false, vuela = false;
     const dpr = () => window.devicePixelRatio || 1;
     const px = (n) => Math.round(n * dpr()) / dpr();
     const escala = () => {
       const r = dpr(), e = tw * r / (plano ? 74 : T), n = r >= 2 ? 2 : 1;
-      return (e >= 1 ? Math.round(e * n) / n : e) / r;
+      return (e >= 1 && !vuela ? Math.round(e * n) / n : e) / r;
     };
     function camara() {
       justo = plano ? Math.min(vw / H, (vh - BOTONES) / VH) : Math.min(vw / ((VW + VH) / 2), vh / ((VW + VH) / 4 + 2));
@@ -667,7 +667,12 @@
       cv.height = Math.round(vh * r);
       if (!vw || !vh)
         return;
+      const antes = z > 1.001 ? tw : 0;
       camara();
+      if (abierto && antes) {
+        z = antes / justo;
+        camara();
+      }
       if (!abierto) {
         abierto = true;
         z = justo >= comoda() ? 1 : cerca() / justo;
@@ -723,7 +728,7 @@
     };
     const lados = ([n, e, s, o]) => [[0, -1, n, e], [1, 0, e, s], [0, 1, s, o], [-1, 0, o, n]];
     function texto(t, x, y, n, col = "#fff", donde = "center") {
-      g.font = `700 ${n}px "Avenir Next","Segoe UI",sans-serif`;
+      g.font = /[a-z]{2}/i.test(String(t)) ? `700 ${n * 1.3}px Charm,Georgia,serif` : `700 ${n}px "Avenir Next","Segoe UI",sans-serif`;
       g.textAlign = donde;
       g.textBaseline = "middle";
       g.lineWidth = 3;
@@ -1036,6 +1041,19 @@
       if (cargado)
         g.drawImage(img("caras"), CARAS.indexOf(k) * 64, 0, 64, 64, 0, 0, 64, 64);
     }
+    function busto(g, u) {
+      const n = g.canvas.width;
+      g.imageSmoothingEnabled = false;
+      g.clearRect(0, 0, n, n);
+      if (!cargado)
+        return;
+      const h = hojaDe(u);
+      if (h === "lopez")
+        return void g.drawImage(img("caras"), CARAS.indexOf("lopez") * 64, 0, 64, 64, 0, 0, n, n);
+      const m = molde(u), art = u.type === "art", cav = u.type === "cav", lado = cav ? 48 : 36;
+      const x = m.w / 2 + (art ? PUESTOS.lopez[0] : 0) - lado / 2, y = m.h - m.sobra - (cav ? m.alto : 63) + (art ? PUESTOS.lopez[1] : 0);
+      g.drawImage(img(h), x, (u.side === "dr" ? 0 : 1) * m.h + y, lado, lado, 0, 0, n, n);
+    }
     function pinta(c) {
       ultimas = c.piezas;
       solo = c.solo;
@@ -1116,22 +1134,14 @@
         }
         texto((tomado ? "✕ " : "") + nombre, X, Y - 9 * s, letra, tomado ? "#ff9a90" : "#ffe9a8");
       });
-      const [sx, sy] = punto(plano ? PUEBLO + 1 : PUEBLO - 1, CENTRO + 0.5);
+      const [sx, sy] = plano ? punto(PUEBLO + 1, CENTRO + 0.5) : punto(PUEBLO, CENTRO - 0.9);
       texto("SANTIAGO", sx, sy, letra * 1.15, "#ffe9a8");
       const [wx, wy] = plano ? punto(VW - 0.75, VH - 0.25) : punto(VW + 0.7, VH / 2 + 0.5);
       texto(plano ? "Oeste →" : "Oeste ↘", wx, wy, letra);
-      c.piezas.forEach(rotulo);
+      if (!c.cine)
+        c.piezas.forEach(rotulo);
       if (!plano)
         c.marcas?.blancos.forEach((b) => mira(b.u, b.elegido));
-      if (c.habla) {
-        const [x, abajo] = pisa(c.habla), arriba = abajo - 60 * escala(), w = Math.max(11, 13 * s), y = arriba - 4;
-        g.fillStyle = "#1b211e";
-        g.fillRect(x - w - 2, y - w - 2, 2 * w + 4, w + 4);
-        g.fillStyle = "#fff";
-        g.fillRect(x - w, y - w, 2 * w, w);
-        g.fillStyle = "#1b211e";
-        [-0.5, 0, 0.5].forEach((d) => g.fillRect(x + d * w - 1.5, y - w / 2 - 1.5, 3, 3));
-      }
       c.efectos.forEach((f) => {
         const [X, Y] = pie(gira(f));
         if (f.text !== undefined)
@@ -1149,6 +1159,37 @@
     function sitio(p, u) {
       const [x, y] = pie(gira(p), u), s = escala();
       return { x, arriba: y - (u ? molde(u).alto : 60) * s, abajo: y + 14 * s };
+    }
+    const toma = () => ({ tw, cx, cy });
+    function pon(t, volando = false) {
+      vuela = volando;
+      z = t.tw / justo;
+      cx = t.cx;
+      cy = t.cy;
+      camara();
+      botones();
+      op.repinta();
+    }
+    function encuadre(ps, base, zoom, alto) {
+      const antes = toma(), r = dpr(), paso = (plano ? 74 : T) / r / (r >= 2 ? 2 : 1);
+      const n = Math.max(justo, Math.min(MAXIMO, zoom === 1 ? base : Math.max(paso, Math.round(base * zoom / paso) * paso)));
+      z = n / justo;
+      cx = cy = 0.5;
+      camara();
+      const xs = ps.map((p) => pisa(p)[0]), ys = ps.map((p) => pisa(p)[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys);
+      cx += ((a + b) / 2 - vw / 2) / mw;
+      cy += ((c + d) / 2 - vh * alto) / mh;
+      camara();
+      const res = { toma: toma(), caben: b - a < vw - tw && d - c < vh * 0.6 };
+      z = antes.tw / justo;
+      cx = antes.cx;
+      cy = antes.cy;
+      camara();
+      return res;
+    }
+    function boca(h) {
+      const [x, y] = pisa(h), s = escala();
+      return { x, arriba: y - 60 * s, abajo: y + 10 * s };
     }
     function falta(ps, libre) {
       const ult = ps[ps.length - 1];
@@ -1279,7 +1320,7 @@
       op.repinta();
       movidas.forEach((h) => void traer(h).catch(() => {}));
     });
-    return { listo, pinta, falta, mueve, retrato, sitio };
+    return { listo, pinta, falta, mueve, retrato, busto, sitio, mide, toma, pon, encuadre, boca };
   }
 
   // src/ui.ts
@@ -1301,6 +1342,7 @@
     menos: HTMLButtonElement,
     mas: HTMLButtonElement,
     vistas: HTMLButtonElement,
+    saltar: HTMLButtonElement,
     clock: HTMLElement,
     wrap: HTMLElement,
     vista: HTMLElement,
@@ -1312,6 +1354,8 @@
     paso: HTMLElement,
     cual: HTMLElement,
     escena: HTMLElement,
+    bocadillo: HTMLElement,
+    pico: HTMLElement,
     voz: HTMLElement,
     nota: HTMLElement,
     texto: HTMLElement,
@@ -1355,7 +1399,6 @@
   var seen = new Set;
   var unread = new Set;
   var wide = matchMedia("(min-width: 800px) and (min-height: 501px)");
-  var alLado = matchMedia("(min-width: 800px), (max-height: 500px) and (orientation: landscape)");
   var cuenta = { metralla: 0, carga: 0 };
   var shown = -1;
   var dicho = new Set;
@@ -1423,8 +1466,7 @@
     inicio: enLinea
   });
   async function mirar(...ps) {
-    const caja = $("vista").getBoundingClientRect(), tapa = $("escena").hidden || alLado.matches ? caja.bottom : $("escena").getBoundingClientRect().top;
-    const [dx, dy] = campo.falta(ps, Math.min(caja.bottom, tapa) - caja.top);
+    const [dx, dy] = campo.falta(ps, $("vista").clientHeight);
     if (Math.hypot(dx, dy) < 3)
       return;
     let hecho = 0;
@@ -1472,12 +1514,13 @@
       marcas: p && marcas(p),
       actores,
       solo,
-      habla: habla && habla(),
+      cine: !$("escena").hidden,
       efectos: fx,
       temblor: shake,
       fuertes: Object.keys(FORTS).map((k) => ({ p: casilla(k), nombre: fuerte(k), tomado: lost.includes(k) }))
     });
     colocar();
+    bocadillo();
   }
   var fuerte = (k) => FORTS[k] ?? k;
   var tomados = () => Object.keys(FORTS).filter((k) => s.units.some((u) => {
@@ -1753,8 +1796,10 @@
     if (!u)
       return;
     const p = pos.get(u.id) || u, q = campo.sitio(p, u), h = el.offsetHeight, v = $("vista"), W = $("wrap").clientWidth;
-    el.style.left = Math.max(4, Math.min(W - el.offsetWidth - 4, v.offsetLeft + q.x - el.offsetWidth / 2)) + "px";
-    el.style.top = Math.max(4, Math.min($("wrap").clientHeight - h - 4, v.offsetTop + q.arriba - h - 14)) + "px";
+    const x = v.offsetLeft + q.x, izq = Math.max(4, Math.min(W - el.offsetWidth - 4, x - el.offsetWidth / 2));
+    el.style.left = izq + "px";
+    el.style.setProperty("--pico", Math.max(14, Math.min(el.offsetWidth - 26, x - izq)) + "px");
+    el.style.top = Math.max(4, Math.min($("wrap").clientHeight - h - 4, v.offsetTop + q.arriba - h - 20)) + "px";
   }
   function dice(k, urgente = false) {
     if (dicho.has(k) || s.over || !lugar() || hablando && !urgente)
@@ -1772,6 +1817,27 @@
         el.hidden = true;
       }
     })();
+  }
+  function bocadillo() {
+    const el = $("bocadillo");
+    if ($("escena").hidden)
+      return;
+    const h = habla && habla(), W = $("escena").clientWidth, H = $("escena").clientHeight, { offsetWidth: w, offsetHeight: a } = el, borde = 10;
+    const q = h && campo.boca(h), dentro = !!q && q.x > 0 && q.x < W && q.abajo > 0 && q.arriba < H;
+    el.classList.toggle("leyenda", !q);
+    el.classList.toggle("lejos", !!q && !dentro);
+    if (!q || !dentro) {
+      el.style.left = Math.round((W - w) / 2) + "px";
+      el.style.top = H - a - 14 + "px";
+      return;
+    }
+    const debajo = q.arriba - a - 18 < 4 && q.abajo + a + 18 < H, y = Math.max(8, Math.min(H - a - 14, debajo ? q.abajo + 18 : q.arriba - a - 18));
+    const tope = W - w - (y < 60 && W > w + 120 ? 105 : borde);
+    const x = Math.max(borde, Math.min(tope, q.x - w * 0.42));
+    el.classList.toggle("debajo", debajo);
+    el.style.left = Math.round(x) + "px";
+    el.style.top = Math.round(y) + "px";
+    $("pico").style.left = Math.round(Math.max(26, Math.min(w - 40, q.x - x))) + "px";
   }
   async function escena(k, tropas) {
     if (dicho.has(k))
@@ -1875,8 +1941,31 @@
       marcha: () => fila.forEach(({ u, p }) => marcha(u, p, p.x, -3))
     };
     const el = $("escena");
-    el.style.minHeight = wide.matches ? "" : $("panel").offsetHeight + "px";
+    const antes = campo.toma();
+    document.body.classList.add("cine");
     el.hidden = false;
+    campo.mide();
+    const base = campo.toma().tw;
+    let toma = null;
+    const vuela = (a, sigue) => {
+      const yo = toma = {}, de = campo.toma();
+      anim(750, (k) => {
+        if (toma !== yo)
+          return;
+        const t = a(), q = k * k * (3 - 2 * k), m = (x, y) => x + (y - x) * q;
+        campo.pon({ tw: m(de.tw, t.tw), cx: m(de.cx, t.cx), cy: m(de.cy, t.cy) }, k < 1);
+      }).then(async () => {
+        while (viva && toma === yo && sigue()) {
+          await new Promise(requestAnimationFrame);
+          if (viva && toma === yo)
+            campo.pon(a());
+        }
+      });
+    };
+    $("saltar").onclick = (e) => {
+      e.stopPropagation();
+      seguir("saltar");
+    };
     const boton = (t, v, main = false) => {
       const o = document.createElement("button");
       o.textContent = t;
@@ -1901,7 +1990,10 @@
       const donde = () => actores.find((a) => a.k === v) ?? (c && (v === "lopez" || v === "tono") ? { x: c.x, y: c.y, canon: v } : null), quien = donde();
       habla = quien ? () => donde() ?? quien : null;
       const siguiente = boton("Seguir", "seguir", true);
-      $("avanza").replaceChildren(...opciones ? opciones.map(([t, id], i) => boton(t, id, !i)) : [boton("Saltar", "saltar"), siguiente]);
+      siguiente.className = "sigue";
+      $("avanza").replaceChildren(...opciones ? opciones.map(([t, id], i) => boton(t, id, !i)) : [siguiente]);
+      $("saltar").hidden = !!opciones;
+      $("bocadillo").classList.toggle("elige", !!opciones);
       const sigue = new Promise((r) => {
         seguir = r;
       });
@@ -1911,13 +2003,18 @@
           seguir("saltar");
       };
       const medio = [{ x: mx, y: my }];
-      const focos = { columnas: tropas, corre: [tono, c ?? { x: tx, y: ty }], marcha: [{ x: CENTRO, y: 0 }], retirada: [{ x: CENTRO, y: 3 }, { x: CENTRO, y: 0 }], enviado: medio, encuentro: medio, regreso: medio };
-      const foco = m && focos[m] || (quien ? [{ x: quien.x, y: quien.y }] : inicio ? [{ x: CENTRO, y: CALLE }] : []);
-      mirar(...foco);
+      const focos = { columnas: tropas, marcha: [{ x: CENTRO, y: 0 }], retirada: [{ x: CENTRO, y: 3 }, { x: CENTRO, y: 0 }], enviado: medio, encuentro: medio, regreso: medio };
+      const suyo = !m || m === "corre" || m === "encuentro" || m === "regreso", foco = m && focos[m] || [{ x: CENTRO, y: inicio ? CALLE : 5 }];
       if (m)
         mueve[m]();
+      if (quien && suyo)
+        vuela(() => campo.encuadre([donde() ?? quien], base, 1.4, 0.66).toma, () => actores.some((a) => a.k === v && a.d !== undefined));
       else
-        draw();
+        vuela(() => {
+          const j = campo.encuadre([...foco, ...quien ? [quien] : []], base, 1, 0.5);
+          return j.caben ? j.toma : campo.encuadre(foco, base, 1, 0.42).toma;
+        }, () => false);
+      draw();
       (opciones ? el : siguiente).focus({ preventScroll: true });
       const r = await sigue;
       if (r === "saltar")
@@ -1928,7 +2025,11 @@
       }
     }
     viva = false;
+    toma = null;
     el.hidden = true;
+    document.body.classList.remove("cine");
+    campo.mide();
+    campo.pon(antes);
     actores = [];
     solo = false;
     habla = null;
@@ -2079,12 +2180,19 @@
     art: "Alcance 3. El primer cañonazo espanta a la caballería. De lejos la bala hace poco daño. A 2 casillas o menos usa metralla: mucho más daño, también a los enemigos pegados al blanco. No mueve y dispara en el mismo turno."
   };
   var cura = (x, y) => "FC".includes(tile(x, y));
+  var rayas = (u, pierde = 0) => `<span class="fuerza" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="${i < u.hp - pierde ? "va" : i < u.hp ? "cae" : ""}"></i>`).join("")}</span>`;
+  var cara = (u) => `<canvas class="busto ${u.side}" width="72" height="72" data-u="${u.id}" aria-hidden="true"></canvas>`;
+  function duelo(a, d, dmg, counter) {
+    const lado = (u, n) => `<div class="rival ${u.side}"><b>${u.name.split(" · ")[0]}</b>${cara(u)}<div><span class="queda">${u.hp}${n ? ` → <strong>${u.hp - n}</strong>` : ""}</span>${rayas(u, n)}</div></div>`;
+    return `<div class="duelo">${lado(a, counter)}<i class="contra">contra</i>${lado(d, dmg)}</div>`;
+  }
   function describe(u, mio) {
+    const [nombre, clase] = u.name.split(" · ");
     const gun = u.type === "art", gone = gun && !!mio && seMueve(mio);
     const key = !mio ? "" : `<p class="clave"><i class="mv"></i>Mover ${gone ? "Si se mueve, no dispara." : `<i class="at"></i>${gun ? "Bala" : "Atacar"}${gun ? ' <i class="gr"></i>Metralla' : ""}`}</p>`;
     const t = terr(u.x, u.y);
     const q = pregunta(u);
-    return `<p class="quien"><b>${u.name}</b>${q ? `<button class="porque" data-k="${q[0]}">${q[1]}</button>` : ""}</p>${key}<p>${TYPES[u.type].name}, fuerza ${u.hp}/10. ${t.name}${t.def > 0 ? `: defensa +${t.def}` : t.def < 0 ? ": recibe más daño" : ""}.${u.side === "dr" && cura(u.x, u.y) ? " Aquí recupera 1 de fuerza por turno." : ""}</p><p>${TIPS[u.type]}</p>`;
+    return `<div class="carta">${cara(u)}<div><p class="quien"><b>${nombre}</b>${q ? `<button class="porque" data-k="${q[0]}">${q[1]}</button>` : ""}</p><p class="tipo">${!clase ? TYPES[u.type].name : gun ? "C" + clase.slice(1) : `${TYPES[u.type].name} · ${clase}`}, fuerza ${u.hp}/10</p>${rayas(u)}</div></div>${key}<p>${t.name}${t.def > 0 ? `: defensa +${t.def}` : t.def < 0 ? ": recibe más daño" : ""}.${u.side === "dr" && cura(u.x, u.y) ? " Aquí recupera 1 de fuerza por turno." : ""}</p><p>${TIPS[u.type]}</p>`;
   }
   function panel(html) {
     const p = plan(), left = s.units.filter((o) => o.side === "dr" && !o.done).length;
@@ -2102,13 +2210,18 @@
       $("info").innerHTML = html;
     else if (p?.fase === "blanco") {
       const { u, foe: d } = p, f = forecast(s, u, p.to, d);
-      $("info").innerHTML = `<p><b>${u.name} contra ${d.name}</b></p><p>Haces ${f.dmg} de daño${f.dmg >= d.hp ? " y rompes la unidad" : ""}. ${f.counter ? `Recibes ${f.counter}.` : "No hay respuesta."}</p>` + (f.charge ? "<p>Carga de los andulleros.</p>" : "") + (f.grape ? `<p>Metralla${f.splash.length ? `: también hiere a ${f.splash.length} más` : ""}.</p>` : "");
+      $("info").innerHTML = duelo(u, d, f.dmg, f.counter) + `<p>Haces ${f.dmg} de daño${f.dmg >= d.hp ? " y rompes la unidad" : ""}. ${f.counter ? `Recibes ${f.counter}.` : "No hay respuesta."}</p>` + (f.charge ? "<p>Carga de los andulleros.</p>" : "") + (f.grape ? `<p>Metralla${f.splash.length ? `: también hiere a ${f.splash.length} más` : ""}.</p>` : "");
     } else if (p)
       $("info").innerHTML = describe(p.u, p);
     else if (ocupado())
       $("info").innerHTML = "<p>Turno haitiano…</p>";
     else
       $("info").innerHTML = `<p><b>Tu turno.</b> Resiste hasta las 5:00 p. m.</p><p>${left ? `Toca una unidad con flecha amarilla (${left} por actuar).` : "Todas tus unidades actuaron. Termina el turno."}</p><p>Pierdes si entran en Santiago o toman dos fuertes.</p><p class="${tomados().length ? "peligro" : ""}">Fuertes tomados: ${tomados().length} de 2</p>`;
+    $("info").querySelectorAll("canvas[data-u]").forEach((c) => {
+      const u = byId(s, Number(c.dataset.u));
+      if (u)
+        campo.busto(lienzo(c), u);
+    });
     fichas();
     draw();
   }
