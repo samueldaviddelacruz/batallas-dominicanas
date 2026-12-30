@@ -20,6 +20,9 @@ casa = abre('casa')
 casa = corta(casa, lambda x: 44 if x < 14 else 95.5 + (x - 15) / 2 if x <= 80 else 128 - (x - 80) * .47 if x <= 153 else 48)
 # Fuerte: sin losa y volteado, con la salida del cañón hacia el sureste.
 fuerte = corta(abre('fuerte'), lambda x: 62 + min(x, 197 - x) // 2).transpose(Image.FLIP_LEFT_RIGHT)
+for x in [*range(0, 17), *range(182, 198)]: # sin la raya negra al borde de la tierra pisada
+    for y in range(112):
+        if sum(fuerte.getpixel((x, y))[:3]) < 90: fuerte.putpixel((x, y), NADA)
 f_del = delante(fuerte, [(17, 64), (17, 41), (24, 40), (44, 41), (51, 44), (62, 50), (99, 68), (116, 60), (128, 67), (131, 90), (99, 106)],
                 [(133, 50), (153, 41), (173, 40), (180, 42), (181, 62), (147, 80), (137, 76), (137, 58)])
 # Cementerio: sin losa, con una entrada en la pared del sureste.

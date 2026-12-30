@@ -23,7 +23,7 @@
     ".": { name: "Sabana", cost: 1, def: 0 },
     "r": { name: "Camino", cost: 1, def: 0 },
     "w": { name: "Monte", cost: 2, def: 1 },
-    "~": { name: "Río Yaque", cost: 3, def: -2 },
+    "~": { name: "Río Yaque del Norte", cost: 3, def: -2 },
     "t": { name: "Foso", cost: 1, def: 2 },
     "F": { name: "Fuerte", cost: 1, def: 3 },
     "C": { name: "Santiago", cost: 1, def: 2 },

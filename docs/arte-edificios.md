@@ -35,13 +35,12 @@ Rejected: a hut with a glass window, a church with Roman columns, graves that lo
 
 ## On the hillside
 
-- The map grew from 8x9 to 12x13 squares: town on the terrace, fort at its edge, cemetery on lower ground. The order follows Beras; distances and houses are invented.
+- The map grew from 8x9 to 12x15 squares, river included (`arte-rio-y-fosos.md`): town on the terrace, fort at its edge, cemetery on lower ground. The order follows Beras; distances and houses are invented.
 - Houses are closed. In the fort and the cemetery a unit can stand only in the centre and in the opening. The front wall is drawn over whoever is inside.
 - A house turns see-through when it would hide a unit or a square the chosen unit can walk to.
 - The cannon's test range went from 2 to 3 squares, the same as in the real game, because it now sits behind a wall.
 
 ## Pending
 
-- Ditches and the river are ground, not buildings: still to draw.
 - Fort and cemetery take 3x3 squares here and one square each in the real game, so that map has to grow or they need smaller versions.
 - The fort only faces southeast. Real Santiago has three forts, facing west.

@@ -2,9 +2,10 @@
 (function () {
   'use strict';
   // La ciudad arriba, el fuerte al borde de la terraza y el cementerio en la sabana, como los describe Beras; las distancias y las casas son inventadas.
-  const ALT = ['333333332211', '333333332210', '333333322110', '333333321100', '333333221100', '333333211000', '333333110000', '333332100001', '332211000012', '211110000012', '111110000011', '111110000001', '000000000000'].map(r => [...r].map(Number));
-  const SUELO = ['...r........', '...r.....w..', '...r.......w', '..rrrrrrr...', '..r.....rr..', '..r......r..', '..r......r.w', '..r......r..', '..rrr...rr..', '....rr..r..w', 'w....rrrr...', '......r..w..', 'w.....r.....'];
-  const W = 12, H = 13, MAXH = 3, MOVER = 4;
+  const ALT = ['333333332211', '333333332210', '333333332110', '333333321100', '333333221100', '333333211000', '333333110000', '333332000001', '332211000012', '211110000012', '111110000011', '111110000000', '000000000000', '000000000000', '000000000000'].map(r => [...r].map(Number));
+  // . hierba, r camino, w monte, t foso, ~ río, v vado
+  const SUELO = ['...r..t.....', '...r..t..w..', '...r..t....w', '..rrrrrrr...', '..r.....rr..', '..r......r..', '..r......r.w', '..r....t.r..', '..rrr.ttrr..', '....rr..r..w', 'w....rrrr...', '......r..~~~', '~~~~~~v~~~~~', '~~~~~~v~~...', '.w....r.....'];
+  const W = 12, H = 15, MAXH = 3, MOVER = 4;
   /* Edificios de arte/edificios-1/hacer.py: esquina norte, lados, recorte en la hoja y punto que cae en la esquina sur.
      En los huecos (fuerte y cementerio) solo se pisan el centro y la entrada, al este; "delante" es lo que tapa a quien está dentro. */
   const BOHIO = { a: 2, b: 2, img: [0, 155, 145], pie: [76, 141] };
@@ -19,10 +20,13 @@
     { type: 'inf', side: 'dr', x: 6, y: 4, name: 'Tiradores' }, { type: 'and', side: 'dr', x: 2, y: 10, name: 'Andulleros' },
     { type: 'art', side: 'dr', x: 4, y: 5, name: 'Cañón' },
     { type: 'inf', side: 'ht', x: 8, y: 5, name: 'Infantería haitiana' }, { type: 'gren', side: 'ht', x: 9, y: 4, name: 'Granaderos haitianos' },
-    { type: 'inf', side: 'ht', x: 6, y: 10, name: 'Infantería haitiana' }, { type: 'cav', side: 'ht', x: 10, y: 3, name: 'Caballería haitiana' },
+    { type: 'inf', side: 'ht', x: 6, y: 12, name: 'Infantería haitiana' }, { type: 'cav', side: 'ht', x: 10, y: 3, name: 'Caballería haitiana' },
   ];
   let vista = 'diagonal', numeros = false, sel = null, reach = new Map(), tw, th, lift, ox, oy;
   const alt = (x, y) => ALT[y] && ALT[y][x] !== undefined ? ALT[y][x] : -1;
+  // Lo que se ve: el foso y el río quedan por debajo del terreno, aunque para las reglas estén a la misma altura.
+  const HUNDIDO = { t: 0.75, '~': 0.35, v: 0.35 }, agua = (x, y) => SUELO[y] !== undefined && (SUELO[y][x] === '~' || SUELO[y][x] === 'v');
+  const nivel = (x, y) => alt(x, y) < 0 ? -9 : alt(x, y) - (vista === 'diagonal' && HUNDIDO[SUELO[y][x]] || 0);
   const at = (x, y) => units.find(u => u.x === x && u.y === y);
   const casillas = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) casillas.push({ x, y });
@@ -70,17 +74,17 @@
     paso();
   }
   // Esquinas de la cara superior: norte, este, sur, oeste (o las cuatro esquinas del cuadrado).
-  function cara(x, y, h = alt(x, y)) {
+  function cara(x, y, h = nivel(x, y)) {
     const p = (a, b) => vista === 'frente' ? [ox + a * tw, oy + b * th - h * lift] : [ox + (a - b) * tw / 2, oy + (a + b) * th / 2 - h * lift];
     return [p(x, y), p(x + 1, y), p(x + 1, y + 1), p(x, y + 1)];
   }
   // Paredes visibles: hacia el sur y, en diagonal, también hacia el este.
   function paredes(x, y) {
-    const [, b, c, d] = cara(x, y), out = [], h = alt(x, y);
+    const [, b, c, d] = cara(x, y), out = [], h = nivel(x, y);
     const cae = (v, p, q, tono) => { const n = (h - v) * lift; if (n > 0) out.push({ pts: [p, q, [q[0], q[1] + n], [p[0], p[1] + n]], tono }); };
-    const base = v => v < 0 ? -0.5 : v;
-    cae(base(alt(x, y + 1)), d, c, 0);
-    if (vista === 'diagonal') cae(base(alt(x + 1, y)), c, b, 1);
+    const base = v => v === -9 ? -0.5 : v;
+    cae(base(nivel(x, y + 1)), d, c, 0);
+    if (vista === 'diagonal') cae(base(nivel(x + 1, y)), c, b, 1);
     return out;
   }
   function figura(x, y) {
@@ -95,7 +99,7 @@
     const i = new Image();
     i.onload = () => { lista(i); draw(); };
     i.onerror = () => { if (n) setTimeout(traer, 400, archivo, lista, n - 1); };
-    i.src = `arte/${archivo}?v=17${n < 4 ? '&otra=' + n : ''}`;
+    i.src = `arte/${archivo}?v=19${n < 4 ? '&otra=' + n : ''}`;
   }
   [['andullero-1', girado], ['infante-1', infante], ['granadero-1', granadero], ['tirador-1', tirador]].forEach(([carpeta, vistas]) => traer(carpeta + '/tira.png', i => VISTAS.forEach((v, k) => { vistas[v] = { img: i, borde: [k * 64, 2, 64, 60] }; })));
   /* Movimiento: cuadros de 84 px. Cada grupo de 4 filas va en orden sureste, suroeste, noroeste, noreste.
@@ -105,9 +109,9 @@
   const hojas = {}; let ocupado = false;
   traer('andullero-1/moviendo.png', i => { hojas.and = i; }); traer('infante-1/moviendo.png', i => { hojas.inf = i; }); traer('tirador-1/moviendo.png', i => { hojas.tir = i; }); traer('granadero-1/moviendo.png', i => { hojas.gren = i; }); traer('canon-1/moviendo.png', i => { hojas.art = i; }); traer('caballeria-1/moviendo.png', i => { hojas.cav = i; });
   /* Campo: suelo.png y plantas.png salen de arte/campo-1/hacer.py. Solo se usan en diagonal. */
-  traer('campo-1/suelo.png', i => { hojas.suelo = i; }); traer('campo-1/plantas.png', i => { hojas.plantas = i; }); traer('edificios-1/edificios.png', i => { hojas.edificios = i; });
+  traer('campo-1/suelo.png', i => { hojas.suelo = i; }); traer('campo-1/plantas.png', i => { hojas.plantas = i; }); traer('agua-1/agua.png', i => { hojas.agua = i; }); traer('edificios-1/edificios.png', i => { hojas.edificios = i; });
   const PLANTAS = { palma: [0, 83, 41], arbol: [85, 92, 45], arbusto: [179, 48, 24], hierba: [229, 37, 18] }; // izquierda, ancho y eje; 124 px de alto, pie en el 118
-  const campo = () => vista === 'diagonal' && hojas.suelo && hojas.plantas;
+  const campo = () => vista === 'diagonal' && hojas.suelo && hojas.plantas && hojas.agua;
   const escala = alto => { const r = window.devicePixelRatio || 1, e = tw * r / alto; return (e >= 1 ? Math.round(e) : e) / r; };
   const clase = u => u.type === 'inf' && u.side === 'dr' ? 'tir' : u.type;
   const cuadro = (u, fila, col) => u.type === 'art' ? { img: hojas.art, borde: [col * 176, fila * 136, 176, 136], alto: 60, sobra: 38 } : u.type === 'cav' ? { img: hojas.cav, borde: [col * 85, fila * 85, 85, 85], alto: 60, sobra: 5 } : ({ img: hojas[clase(u)], borde: [col * 84, fila * 84, 84, 84], alto: 60, sobra: 12 });
@@ -125,7 +129,7 @@
   function aparte(u) {
     if (u.sale) return [u.sale * tw / 2, u.sale * th / 2]; // huye fuera del mapa, hacia el este
     if (!u.paso) return [u.sacude || 0, 0];
-    const { de, a, k, z } = u.paso, piso = o => { const [x, y] = medio(o.x, o.y); return [x, y + alt(o.x, o.y) * lift]; }, [p, q] = [de, a].map(piso), m = medio(u.x, u.y);
+    const { de, a, k, z } = u.paso, piso = o => { const [x, y] = medio(o.x, o.y); return [x, y + nivel(o.x, o.y) * lift]; }, [p, q] = [de, a].map(piso), m = medio(u.x, u.y);
     return [p[0] + (q[0] - p[0]) * k - m[0], p[1] + (q[1] - p[1]) * k - z * lift - m[1]];
   }
   /* Cambiar de altura. Cada tramo: [ms, avance al empezar y al terminar, qué hace]. El borde entre las dos casillas está en 0,5. */
@@ -135,14 +139,14 @@
   // Dónde va la unidad a los "ms" de empezar el paso: avance k, altura z, píxeles que se agacha y si está en el aire.
   function momento(u, de, a, ms) {
     if (u.type === 'cav') ms *= u.huye ? 2.1 : 1.4; // a caballo se va más rápido
-    const h0 = alt(de.x, de.y), h1 = alt(a.x, a.y), sube = h1 - h0;
+    const h0 = nivel(de.x, de.y), h1 = nivel(a.x, a.y), sube = h1 - h0;
     if (!sube) { const k = Math.min(1, ms / 420); return { k, z: h0, baja: 0, que: 'anda', fin: k === 1 }; }
-    if (u.type === 'art') { const k = Math.min(1, ms / 700), e = Math.max(0, Math.min(1, (k - 0.25) / 0.5)); return { k, z: h0 + sube * e * e * (3 - 2 * e), baja: 0, que: 'anda', fin: k === 1 }; } // el cañón rueda, no salta
+    if (u.type === 'art' || Math.abs(sube) < 0.7) { const k = Math.min(1, ms / (u.type === 'art' ? 700 : 480)), e = Math.max(0, Math.min(1, (k - 0.25) / 0.5)); return { k, z: h0 + sube * e * e * (3 - 2 * e), baja: 0, que: 'anda', fin: k === 1 }; } // el cañón rueda, no salta; al río se entra andando
     for (const [dura, k0, k1, que] of sube > 0 ? SUBIR : BAJAR) {
       if (ms >= dura) { ms -= dura; continue; }
       const t = ms / dura, aire = que === 'salta';
       // Al subir pasa primero por encima del borde y después avanza; al bajar se deja caer.
-      const z = aire ? (sube > 0 ? h0 + 3.85 * t - 2.85 * t * t : h0 + 0.6 * t - 1.6 * t * t) : k0 < 0.5 ? h0 : h1;
+      const z = aire ? (sube > 0 ? h0 + sube * (3.85 * t - 2.85 * t * t) : h0 - sube * (0.6 * t - 1.6 * t * t)) : k0 < 0.5 ? h0 : h1;
       const baja = que === 'toma' ? (sube > 0 ? 6 : 3) * Math.sin(Math.PI / 2 * t) : que === 'cae' ? (sube > 0 ? 4 : 7) * Math.sin(Math.PI * (0.2 + 0.8 * t)) : 0;
       return { k: k0 + (k1 - k0) * (aire && sube > 0 ? t ** 1.5 : t), z, baja: Math.round(baja), que, fin: false };
     }
@@ -205,8 +209,8 @@
       const [x, y] = q.shift(), c = m.get(x + ',' + y);
       [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
         const a = x + dx, b = y + dy, sube = alt(a, b) - alt(x, y), k = a + ',' + b;
-        if (alt(a, b) < 0 || Math.abs(sube) > 1 || at(a, b) || cerrado(a, b)) return;
-        const n = c + 1 + Math.max(0, sube) + (SUELO[b][a] === 'w' ? 1 : 0);
+        if (alt(a, b) < 0 || Math.abs(sube) > 1 || at(a, b) || cerrado(a, b) || u.type === 'art' && SUELO[b][a] === '~') return; // el cañón solo cruza por el vado
+        const n = c + 1 + Math.max(0, sube) + ({ w: 1, v: 1, '~': 2 }[SUELO[b][a]] || 0);
         if (n <= pasos && n < (m.has(k) ? m.get(k) : 99)) { m.set(k, n); desde.set(k, { x, y }); q.push([a, b]); }
       });
     }
@@ -225,7 +229,7 @@
       for (let ini = performance.now(), fin = quieto(); !fin;) {
         const m = momento(u, de, a, performance.now() - ini); fin = m.fin;
         // Se dibuja con la casilla de delante, para que el suelo no le tape los pies, salvo si esa es más alta y la unidad sigue abajo.
-        const c = m.z < alt(delante.x, delante.y) ? atras : delante;
+        const c = m.z < nivel(delante.x, delante.y) - 0.01 ? atras : delante;
         u.x = c.x; u.y = c.y; u.paso = { de, a, ...m };
         // Las piernas avanzan con la distancia, no con el reloj: si se detiene en el borde, dejan de caminar.
         u.cuadro = m.que === 'anda' ? andando(u, hechas + m.k) : m.que === 'salta' ? [lado(u), (AIRE_COL[clase(u)] || [0, 0, 0, 0])[lado(u)]] : [8 + lado(u), 0];
@@ -312,13 +316,24 @@
   }
   /* Suelo y plantas dibujados, en píxeles del mismo tamaño que las figuras. */
   function piso(x, y, pts) {
-    const s = tw / 64, pasto = (a, b) => SUELO[b] && SUELO[b][a] && SUELO[b][a] !== 'r', camino = SUELO[y][x] === 'r';
+    const ch = SUELO[y][x], f = Math.floor(corriente);
+    if (HUNDIDO[ch]) {
+      const s = tw / 64, pon = (a, b) => g.drawImage(hojas.agua, a * 64, b * 32, 64, 32, pts[3][0], pts[0][1], 64 * s, 32 * s);
+      traza(pts); g.fillStyle = ch === 't' ? '#805b39' : '#447870'; g.fill();
+      if (ch === 't') return pon((x + y) % 4, 4);
+      pon(f, x % 2 + 2 * (y % 2)); if (ch === 'v') pon(4 + y % 4, 4);
+      // Espuma donde el agua toca la orilla de atrás.
+      const [a, b, , d] = pts; g.strokeStyle = 'rgba(208,224,204,.75)'; g.lineWidth = 2 * s;
+      [[0, -1, a, b], [-1, 0, a, d]].forEach(([p, q, m, n]) => { if (SUELO[y + q] && SUELO[y + q][x + p] && !agua(x + p, y + q)) { g.beginPath(); g.moveTo(m[0], m[1] + s); g.lineTo(n[0], n[1] + s); g.stroke(); } });
+      return;
+    }
+    const s = tw / 64, pasto = (a, b) => SUELO[b] && SUELO[b][a] && !'rv'.includes(SUELO[b][a]), camino = SUELO[y][x] === 'r';
     traza(pts); g.fillStyle = camino ? '#c2a066' : '#86a84a'; g.fill();
     const col = camino ? [[0, -1], [1, 0], [0, 1], [-1, 0]].reduce((n, [a, b], i) => n + (pasto(x + a, y + b) ? 1 << i : 0), 0) : x % 4 + 4 * ((x * 7 + y * 3) % 4);
     g.drawImage(hojas.suelo, col * 64, (camino ? 4 : 0) * 32 + (camino ? (x + y * 3) % 4 : y % 4) * 32, 64, 32, pts[3][0], pts[0][1], 64 * s, 32 * s);
   }
   function pared(x, y, w) {
-    const s = tw / 64, col = (SUELO[y][x] === 'r' ? 8 : 0) + (x * 3 + y * 5) % 8;
+    const s = tw / 64, col = ('.w'.includes(SUELO[y][x]) ? 0 : 8) + (x * 3 + y * 5) % 8;
     g.save(); traza(w.pts); g.clip(); g.drawImage(hojas.suelo, col * 32, 256 + w.tono * 104, 32, 104, w.pts[0][0], Math.min(w.pts[0][1], w.pts[1][1]), 32 * s, 104 * s); g.restore();
   }
   function planta(cual, X, Y, tenue) {
@@ -363,24 +378,38 @@
     g.font = `700 ${n}px "Avenir Next","Segoe UI",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineWidth = 3; g.strokeStyle = 'rgba(20,28,24,.9)'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y);
   }
+  // Cuánto de la figura queda bajo el agua, en píxeles de la figura. Entra y sale poco a poco.
+  function mojado(u) {
+    if (vista !== 'diagonal' || u.sale) return 0;
+    const de = c => ({ '~': 15, v: 7 })[(SUELO[c.y] || '')[c.x]] || 0;
+    if (!u.paso) return de(u);
+    const k = Math.max(0, Math.min(1, (u.paso.k - 0.3) / 0.4)); return Math.round(de(u.paso.de) * (1 - k) + de(u.paso.a) * k);
+  }
   function unidad(u) {
     if (u.fuera) return;
     const f = imagen(u), [x, y, n, alto] = caja(u), baja = u.paso ? u.paso.baja : 0;
     if (!f) { const m = baja * n / 60; return g.drawImage(window.sprite(u.type, u.side), x, y + m, n, n - m); }
-    const [a, b, w, h] = f.borde, s = alto / h;
+    const [a, b, w, h] = f.borde, s = alto / h, hondo = mojado(u);
+    if (hondo) { const v = h - (f.sobra || 0) - hondo; return g.drawImage(f.img, a, b, w, v, x, y + hondo * s, n, v * s); }
     if (!baja) return g.drawImage(f.img, a, b, w, h, x, y, n, alto);
     // Agacharse: el cuerpo baja unos píxeles sobre las piernas y los pies no se mueven.
     const muslo = h - (f.sobra || 0) - 20, hy = Math.round(muslo * s), by = Math.round(baja * s);
     g.drawImage(f.img, a, b + muslo, w, h - muslo, x, y + hy, n, alto - hy);
     g.drawImage(f.img, a, b, w, muslo + 1, x, y + by, n, (muslo + 1) * s);
   }
+  // En el agua, en vez de sombra, ondas alrededor de las piernas.
+  function ondas(u) {
+    const [X0, Y0] = medio(u.x, u.y), [ax, ay] = aparte(u), s = escala(60), m = (u.type === 'cav' ? 22 : u.type === 'art' ? 40 : 13) + Math.floor(corriente / 4) % 2, X = Math.round(X0 + ax), Y = Math.round(Y0 + ay + th * 0.18);
+    g.fillStyle = 'rgba(208,224,204,.85)';
+    for (const [dx, dy, n] of [[-m, 0, 4], [m - 4, 0, 4], [-m + 3, 2, 6], [m - 9, 2, 6], [-m + 9, 3, 2 * m - 18]]) g.fillRect(X + dx * s, Y + dy * s, n * s, s);
+  }
   // Sombra a los pies. En un salto se queda en el suelo: así se nota que la unidad está en el aire.
   function sombra(u) {
     if (!imagen(u) || u.sale || pruebas[cual] && u.type === 'and') return;
     let [X, Y] = medio(u.x, u.y);
     if (u.paso) {
-      const { de, a, k, z } = u.paso, suelo = k < 0.5 ? de : a, h = alt(suelo.x, suelo.y);
-      if (h < alt(u.x, u.y)) return; // el suelo que pisa queda detrás de la loma
+      const { de, a, k, z } = u.paso, suelo = k < 0.5 ? de : a, h = nivel(suelo.x, suelo.y);
+      if (h < nivel(u.x, u.y)) return; // el suelo que pisa queda detrás de la loma
       const [ax, ay] = aparte(u); X += ax; Y += ay + (z - h) * lift;
     } else X += u.sacude || 0;
     const s = escala(60); Y += th * 0.18 - 4 * s; g.fillStyle = 'rgba(20,30,16,.30)';
@@ -393,7 +422,7 @@
     const tinte = (pts, h) => { traza(pts); g.fillStyle = ['rgba(20,40,30,.20)', 'rgba(20,40,30,.06)', 'rgba(255,250,210,.10)', 'rgba(255,250,210,.24)'][h]; g.fill(); };
     orden().forEach(({ x, y }) => {
       const e = edificio.get(x + ',' + y), hueco = e && e.delante && campo() && hojas.edificios;
-      const pts = cara(x, y), h = alt(x, y), k = x + ',' + y, u = at(x, y), ch = e ? e.casilla || 'C' : SUELO[y][x];
+      const pts = cara(x, y), h = alt(x, y), k = x + ',' + y, u = at(x, y), ch = e ? e.casilla || 'C' : SUELO[y][x] === 'v' ? '~' : SUELO[y][x];
       // El suelo de un fuerte o cementerio va todo de una vez, y encima sus muros de atrás. Toca en esta casilla: ya está dibujado el terreno de detrás, y falta quien está en el centro.
       if (hueco && x === e.x && y === e.y + 2) { casillas.forEach(c => { if (edificio.get(c.x + ',' + c.y) === e) { const p = cara(c.x, c.y); piso(c.x, c.y, p); tinte(p, h); } }); construir(e, e.img[0]); }
       paredes(x, y).forEach(w => {
@@ -407,11 +436,11 @@
       const t = window.tile(ch === 'w' ? '.' : ch, x, y);
       if (campo()) { if (!hueco) piso(x, y, pts); } else if (vista === 'frente') g.drawImage(t, pts[0][0], pts[0][1], tw + 0.5, th + 0.5);
       else { g.transform(tw / 32, th / 32, -tw / 32, th / 32, pts[0][0], pts[0][1]); g.drawImage(t, 0, 0, 16.4, 16.4); base(); }
-      if (!hueco) tinte(pts, h);
+      if (!hueco && !(campo() && HUNDIDO[ch])) tinte(pts, h);
       // Borde claro donde el terreno cae y sombra al pie de lo más alto.
       const [a, b, c, d] = pts, linea = (p, q, col, n) => { g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.strokeStyle = col; g.lineWidth = n; g.stroke(); };
       [[0, -1, a, b], [1, 0, b, c], [0, 1, c, d], [-1, 0, d, a]].forEach(([dx, dy, p, q]) => {
-        const v = alt(x + dx, y + dy); if (v < 0 || v === h) return;
+        const v = nivel(x + dx, y + dy), h = nivel(x, y); if (v === -9 || v === h || agua(x, y) || hueco && dx + dy < 0) return; // en un hueco, el borde de atrás lo tapa el muro
         linea(p, q, v < h ? `rgba(255,246,205,${campo() ? 0.45 : 0.75})` : 'rgba(20,28,20,.45)', v < h ? 1.5 : 3);
       });
       if (sel) {
@@ -421,7 +450,7 @@
         if (u === S) { traza(pts); g.lineWidth = 3; g.strokeStyle = '#f5d547'; g.stroke(); }
       }
       if (campo()) { if (!e) plantas(x, y); else if (!hueco && hojas.edificios) casa(e, x, y); } else if (ch === 'w') arbol(x, y);
-      if (u) { sombra(u); if (u.sale) g.globalAlpha = Math.max(0, 1 - u.sale / 1.6); unidad(u); g.globalAlpha = 1; }
+      if (u) { const m = mojado(u); if (!m) sombra(u); if (u.sale) g.globalAlpha = Math.max(0, 1 - u.sale / 1.6); unidad(u); g.globalAlpha = 1; if (m && !u.fuera) ondas(u); }
       if (hueco && x === e.x + 1 && y === e.y + 1) construir(e, e.delante);
     });
     // El humo del cañón, y Toño cuando lo limpia, van por encima de lo que tienen delante.
@@ -430,6 +459,13 @@
     g.globalAlpha = 0.35; units.forEach(u => { if (!u.sale) unidad(u); }); g.globalAlpha = 1;
     if (numeros) casillas.forEach(({ x, y }) => { const [a, , c, d] = cara(x, y); vista === 'frente' ? texto(alt(x, y), a[0] + tw * 0.16, a[1] + th * 0.2, Math.max(10, tw * 0.24), '#ffe9a8') : texto(alt(x, y), a[0], c[1] - th * 0.3, Math.max(9, tw * 0.22), '#ffe9a8'); });
   }
+  /* La corriente: 16 cuadros que se repiten. Solo si se ve el río y nadie se mueve, que entonces ya se dibuja todo el tiempo. */
+  let corriente = 0, ultimo = performance.now();
+  setInterval(() => {
+    const t = performance.now(); if (quieto() || document.hidden || !campo()) { ultimo = t; return; }
+    corriente = (corriente + (t - ultimo) / 170) % 16; ultimo = t;
+    if (!ocupado && casillas.some(c => agua(c.x, c.y) && (([X, Y]) => X > -tw && X < vw + tw && Y > -th && Y < vh + th)(medio(c.x, c.y)))) draw();
+  }, 170);
   let abierto = false;
   function resize() {
     const r = window.devicePixelRatio || 1; vw = $('wrap').clientWidth; vh = $('wrap').clientHeight;
@@ -454,15 +490,17 @@
     return ok;
   }
   // De delante hacia atrás: gana lo que se ve encima. Tocar una pared cuenta como tocar su casilla.
-  const suelo = (X, Y) => orden().slice().reverse().find(({ x, y }) => dentro(cara(x, y), X, Y) || paredes(x, y).some(p => dentro(p.pts, X, Y)));
+  // En el foso cuenta toda la boca, no solo el trozo de fondo que se ve.
+  const suelo = (X, Y) => orden().slice().reverse().find(({ x, y }) => dentro(cara(x, y, alt(x, y)), X, Y) || paredes(x, y).some(p => dentro(p.pts, X, Y)));
   // El andullero ocupa solo el centro de su imagen; el resto es aire y no debe tapar al vecino.
   const quien = (X, Y) => orden().slice().reverse().map(t => at(t.x, t.y)).find(u => { if (!u) return false; const [x, y, n, alto] = caja(u), aire = imagen(u) && imagen(u) === mirando(u) ? 0.27 : 0.1; return X > x + n * aire && X < x + n * (1 - aire) && Y > y && Y < y + alto; });
+  const lugar = u => ({ t: ' · en el foso', '~': ' · en el río', v: ' · en el vado' })[SUELO[u.y][u.x]] || '';
   function info() {
     const u = sel && units[sel - 1];
     if (!u) { $('info').innerHTML = '<p><b>Toca una unidad</b>, dominicana o haitiana, para moverla o atacar.</p><p>Arrastra para mover el mapa. Acerca con dos dedos, con la rueda o con los botones.</p>'; return; }
     const h = alt(u.x, u.y), n = units.filter(e => e.side !== u.side && puedeTirar(u, e.x, e.y)).length;
-    if (cuerpo(u)) { $('info').innerHTML = `<p><b>${u.name}</b> · altura ${h}</p><p>${n ? `Toca al enemigo en rojo para darle un ${u.type === 'cav' ? 'sablazo' : 'machetazo'}.` : 'Toca una casilla blanca para avanzar. Para atacar hay que llegar junto al enemigo.'}</p>`; return; }
-    $('info').innerHTML = `<p><b>${u.name}</b> · altura ${h}</p><p>${n ? `Tiene ${n} ${n === 1 ? 'enemigo' : 'enemigos'} a tiro (en rojo). Toca uno para dispararle.` : 'Nadie a tiro desde aquí.'} Blanco: a dónde puede ir.</p><p class="src">Idea en prueba: tira una casilla más lejos si está 2 niveles por encima. Subir cuesta más y no se trepan barrancos.</p>`;
+    if (cuerpo(u)) { $('info').innerHTML = `<p><b>${u.name}</b> · altura ${h}${lugar(u)}</p><p>${n ? `Toca al enemigo en rojo para darle un ${u.type === 'cav' ? 'sablazo' : 'machetazo'}.` : 'Toca una casilla blanca para avanzar. Para atacar hay que llegar junto al enemigo.'}</p>`; return; }
+    $('info').innerHTML = `<p><b>${u.name}</b> · altura ${h}${lugar(u)}</p><p>${n ? `Tiene ${n} ${n === 1 ? 'enemigo' : 'enemigos'} a tiro (en rojo). Toca uno para dispararle.` : 'Nadie a tiro desde aquí.'} Blanco: a dónde puede ir.</p><p class="src">Idea en prueba: tira una casilla más lejos si está 2 niveles por encima. Subir cuesta más y no se trepan barrancos.</p>`;
   }
   // Los botones usan la unidad elegida; si no hay, el andullero.
   const nuestro = units.find(o => o.type === 'and'), quienActua = () => sel ? units[sel - 1] : nuestro;
