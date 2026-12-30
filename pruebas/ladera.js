@@ -99,7 +99,7 @@
     const i = new Image();
     i.onload = () => { lista(i); draw(); };
     i.onerror = () => { if (n) setTimeout(traer, 400, archivo, lista, n - 1); };
-    i.src = `arte/${archivo}?v=20${n < 4 ? '&otra=' + n : ''}`;
+    i.src = `arte/${archivo}?v=21${n < 4 ? '&otra=' + n : ''}`;
   }
   [['andullero-1', girado], ['infante-1', infante], ['granadero-1', granadero], ['tirador-1', tirador]].forEach(([carpeta, vistas]) => traer(carpeta + '/tira.png', i => VISTAS.forEach((v, k) => { vistas[v] = { img: i, borde: [k * 64, 2, 64, 60] }; })));
   /* Movimiento: cuadros de 84 px. Cada grupo de 4 filas va en orden sureste, suroeste, noroeste, noreste.
@@ -116,8 +116,8 @@
     if (u.type !== 'cav') return Math.floor(t / (300 + i % 3 * 40)) % 8;
     const k = Math.floor(t / 170) % 24; return k < 8 ? k : k < 15 ? 14 - k : 0;
   }
-  /* Campo: suelo.png sale de arte/campo-1/hacer.py y viento.png, las plantas en 12 cuadros, de viento.py. Solo se usan en diagonal. */
-  traer('campo-1/suelo.png', i => { hojas.suelo = i; }); traer('campo-1/viento.png', i => { hojas.plantas = i; }); traer('agua-1/agua.png', i => { hojas.agua = i; }); traer('edificios-1/edificios.png', i => { hojas.edificios = i; });
+  /* Campo: suelo.png y plantas.png salen de arte/campo-1/hacer.py. Solo se usan en diagonal. */
+  traer('campo-1/suelo.png', i => { hojas.suelo = i; }); traer('campo-1/plantas.png', i => { hojas.plantas = i; }); traer('agua-1/agua.png', i => { hojas.agua = i; }); traer('edificios-1/edificios.png', i => { hojas.edificios = i; });
   const PLANTAS = { palma: [0, 83, 41], arbol: [85, 92, 45], arbusto: [179, 48, 24], hierba: [229, 37, 18] }; // izquierda, ancho y eje; 124 px de alto, pie en el 118
   const campo = () => vista === 'diagonal' && hojas.suelo && hojas.plantas && hojas.agua;
   const escala = alto => { const r = window.devicePixelRatio || 1, e = tw * r / alto; return (e >= 1 ? Math.round(e) : e) / r; };
@@ -351,9 +351,20 @@
     const s = tw / 64, col = ('.w'.includes(SUELO[y][x]) ? 0 : 8) + (x * 3 + y * 5) % 8;
     g.save(); traza(w.pts); g.clip(); g.drawImage(hojas.suelo, col * 32, 256 + w.tono * 104, 32, 104, w.pts[0][0], Math.min(w.pts[0][1], w.pts[1][1]), 32 * s, 104 * s); g.restore();
   }
+  /* Viento: la planta se ladea entera, más cuanto más alto, en pasos de un píxel de la pantalla y no del dibujo: así se mece sin saltos.
+     Pie (de ahí para abajo no se mueve), cima, cuánto se ladea la copa en píxeles del dibujo y cuánto tarda en ir y volver. */
+  const VIENTO = { palma: [100, 4, 2.4, 4200], arbol: [88, 20, 1.8, 4800], arbusto: [113, 79, 1.5, 3400], hierba: [113, 76, 2.4, 3000] };
   function planta(cual, X, Y, tenue, x, y) {
-    const [a, w, eje] = PLANTAS[cual], s = escala(60), f = quieto() ? 0 : Math.floor(vida / 200 + 48 - x * 1.7 - y * 0.6) % 12; if (tenue) g.globalAlpha = 0.38;
-    g.drawImage(hojas.plantas, a, f * 124, w, 124, Math.round(X - eje * s), Math.round(Y - 118 * s), w * s, 124 * s); g.globalAlpha = 1;
+    const [a, w, eje] = PLANTAS[cual], s = escala(60), r = window.devicePixelRatio || 1, px = n => Math.round(n * r) / r;
+    const [pie, cima, ladeo, dura] = VIENTO[cual], t = vida / dura * 2 * Math.PI - x * 0.8 - y * 0.3, soplo = quieto() ? 0 : ladeo * (0.25 + 0.55 * Math.sin(t) + 0.2 * Math.sin(t * 1.7 + x));
+    const izq = px(X - eje * s), arriba = Y - 118 * s, corre = fila => px(soplo * Math.max(0, (pie - fila) / (pie - cima)) ** 1.5 * s);
+    if (tenue) g.globalAlpha = 0.38;
+    // Las filas que se corren lo mismo van juntas, en una sola franja.
+    for (let i = 0, j; i < 124; i = j) {
+      const d = corre(i); for (j = i + 1; j < 124 && corre(j) === d;) j++;
+      const y0 = px(arriba + i * s), y1 = px(arriba + j * s); if (y1 > y0) g.drawImage(hojas.plantas, a, i, w, j - i, izq + d, y0, w * s, y1 - y0);
+    }
+    g.globalAlpha = 1;
   }
   const bosque = casillas.filter(c => SUELO[c.y][c.x] === 'w');
   // El árbol se ve tenue si taparía a una unidad o una casilla a la que se puede ir.
@@ -479,7 +490,7 @@
   setInterval(() => {
     const t = performance.now(), dt = t - ultimo; ultimo = t; if (quieto() || document.hidden || !campo()) return;
     vida += dt; corriente = vida / 170 % 16; draw();
-  }, 170);
+  }, 85);
   let abierto = false;
   function resize() {
     const r = window.devicePixelRatio || 1; vw = $('wrap').clientWidth; vh = $('wrap').clientHeight;
