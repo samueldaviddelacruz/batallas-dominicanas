@@ -17,7 +17,7 @@ Charles Mackenzie, *Notes on Haiti* (1830), vol. I, rode to Santiago in the 1820
 ## How it was made
 
 - `pruebas/arte/campo-1/pixellab-original.png`: palm, shade tree, bush and dry grass from one PixelLab image (1 generation).
-- `pruebas/arte/campo-1/hacer.py` turns it into `plantas.png` and draws `suelo.png` from scratch. Run it again after changing it, then raise the `?v=` number in `pruebas/ladera.js`.
+- `pruebas/arte/campo-1/hacer.py` turns it into `plantas.png` and draws `suelo.png` from scratch. `viento.py` then makes `viento.png`, the plants swaying, which is what the page uses. Run both again after changing it, then raise the `?v=` number in `pruebas/ladera.js`.
 - PixelLab drew a coconut palm. The script removes the coconuts, adds the green crownshaft and the closed new leaf, and smooths the trunk.
 - Two PixelLab attempts at the ground were discarded (2 generations): one looked like broken paving, the other had brick-like sides.
 - Trees and plants turn see-through when they would cover a unit or a square the chosen unit can walk to.

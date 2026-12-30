@@ -68,4 +68,4 @@ Next, once he is approved: the same man with a lance, then the Haitian infantrym
 - Rows 9-12, fall (9 frames, same order of directions). Row 13, victory, south-east only: he turns to the player to celebrate. 7 more generations, one of them (a south-west victory) not used: the machete changed hands.
 - No blood. PixelLab added a red splash to one frame of the south-east fall when the description said "is hit"; it was painted out by hand and is still in PixelLab's copy. Say "collapses" instead.
 - Getting hit: no frames of its own. The page plays frames 2-3 of the fall (3-4 facing south-west) and returns to standing.
-- Not made: idle breathing.
+- Idle breathing: see `arte-reposo-y-viento.md`.

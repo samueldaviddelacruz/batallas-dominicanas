@@ -22,7 +22,7 @@
     { type: 'inf', side: 'ht', x: 8, y: 5, name: 'Infantería haitiana' }, { type: 'gren', side: 'ht', x: 9, y: 4, name: 'Granaderos haitianos' },
     { type: 'inf', side: 'ht', x: 6, y: 12, name: 'Infantería haitiana' }, { type: 'cav', side: 'ht', x: 10, y: 3, name: 'Caballería haitiana' },
   ];
-  let vista = 'diagonal', numeros = false, sel = null, reach = new Map(), tw, th, lift, ox, oy;
+  let vida = 0, corriente = 0, vista = 'diagonal', numeros = false, sel = null, reach = new Map(), tw, th, lift, ox, oy;
   const alt = (x, y) => ALT[y] && ALT[y][x] !== undefined ? ALT[y][x] : -1;
   // Lo que se ve: el foso y el río quedan por debajo del terreno, aunque para las reglas estén a la misma altura.
   const HUNDIDO = { t: 0.75, '~': 0.35, v: 0.35 }, agua = (x, y) => SUELO[y] !== undefined && (SUELO[y][x] === '~' || SUELO[y][x] === 'v');
@@ -99,7 +99,7 @@
     const i = new Image();
     i.onload = () => { lista(i); draw(); };
     i.onerror = () => { if (n) setTimeout(traer, 400, archivo, lista, n - 1); };
-    i.src = `arte/${archivo}?v=19${n < 4 ? '&otra=' + n : ''}`;
+    i.src = `arte/${archivo}?v=20${n < 4 ? '&otra=' + n : ''}`;
   }
   [['andullero-1', girado], ['infante-1', infante], ['granadero-1', granadero], ['tirador-1', tirador]].forEach(([carpeta, vistas]) => traer(carpeta + '/tira.png', i => VISTAS.forEach((v, k) => { vistas[v] = { img: i, borde: [k * 64, 2, 64, 60] }; })));
   /* Movimiento: cuadros de 84 px. Cada grupo de 4 filas va en orden sureste, suroeste, noroeste, noreste.
@@ -108,8 +108,16 @@
      Caballería: cuadros de 85 px, 0 trote, 4 sablazo, 8 caída, 12 victoria (suroeste), 13 galope. Sale de arte/caballeria-1/mover.py. */
   const hojas = {}; let ocupado = false;
   traer('andullero-1/moviendo.png', i => { hojas.and = i; }); traer('infante-1/moviendo.png', i => { hojas.inf = i; }); traer('tirador-1/moviendo.png', i => { hojas.tir = i; }); traer('granadero-1/moviendo.png', i => { hojas.gren = i; }); traer('canon-1/moviendo.png', i => { hojas.art = i; }); traer('caballeria-1/moviendo.png', i => { hojas.cav = i; });
-  /* Campo: suelo.png y plantas.png salen de arte/campo-1/hacer.py. Solo se usan en diagonal. */
-  traer('campo-1/suelo.png', i => { hojas.suelo = i; }); traer('campo-1/plantas.png', i => { hojas.plantas = i; }); traer('agua-1/agua.png', i => { hojas.agua = i; }); traer('edificios-1/edificios.png', i => { hojas.edificios = i; });
+  /* Reposo: 8 cuadros por lado, de arte/reposo.py. Cada hombre respira a su ritmo; el caballo mueve la cola, vuelve y descansa. Solo en diagonal. */
+  const reposo = {}; Object.entries({ and: 'andullero', inf: 'infante', tir: 'tirador', gren: 'granadero', art: 'canon', cav: 'caballeria' }).forEach(([c, n]) => traer(n + '-1/reposo.png', i => { reposo[c] = i; }));
+  function respira(u) {
+    if (quieto()) return 0;
+    const i = units.indexOf(u), t = vida + i * 1130;
+    if (u.type !== 'cav') return Math.floor(t / (300 + i % 3 * 40)) % 8;
+    const k = Math.floor(t / 170) % 24; return k < 8 ? k : k < 15 ? 14 - k : 0;
+  }
+  /* Campo: suelo.png sale de arte/campo-1/hacer.py y viento.png, las plantas en 12 cuadros, de viento.py. Solo se usan en diagonal. */
+  traer('campo-1/suelo.png', i => { hojas.suelo = i; }); traer('campo-1/viento.png', i => { hojas.plantas = i; }); traer('agua-1/agua.png', i => { hojas.agua = i; }); traer('edificios-1/edificios.png', i => { hojas.edificios = i; });
   const PLANTAS = { palma: [0, 83, 41], arbol: [85, 92, 45], arbusto: [179, 48, 24], hierba: [229, 37, 18] }; // izquierda, ancho y eje; 124 px de alto, pie en el 118
   const campo = () => vista === 'diagonal' && hojas.suelo && hojas.plantas && hojas.agua;
   const escala = alto => { const r = window.devicePixelRatio || 1, e = tw * r / alto; return (e >= 1 ? Math.round(e) : e) / r; };
@@ -155,6 +163,7 @@
   function mirando(u) {
     const a = lado(u);
     if (u.cuadro && hojas[clase(u)]) return cuadro(u, ...u.cuadro);
+    if (reposo[clase(u)] && vista !== 'frente') return { ...cuadro(u, a, respira(u)), img: reposo[clase(u)] };
     if (u.type === 'gren' && hojas.gren && vista !== 'frente') return cuadro(u, 8 + a, 0); // de pie, con sitio para el pompón
     return (u.type === 'and' ? girado : u.type === 'art' ? canon : u.type === 'cav' ? dragon : u.side === 'dr' ? tirador : u.type === 'gren' ? granadero : infante)[(vista === 'frente' ? ['east', 'south', 'west', 'north'] : ['south-east', 'south-west', 'north-west', 'north-east'])[a]];
   }
@@ -170,6 +179,12 @@
     const [, , w, h] = f.borde, s = escala(f.alto || h);
     const [px, py] = medio(u.x, u.y);
     return [Math.round(px + ax - w * s / 2), Math.round(py + ay + th * 0.18 - (h - (f.sobra || 0)) * s), w * s, h * s];
+  }
+  // Lo que ocupa el cuerpo dentro de su imagen: izquierda, arriba, derecha y abajo. El resto es aire y no debe tapar al vecino.
+  function silueta(u) {
+    const [x, y, n, alto] = caja(u), f = imagen(u); if (!f || pruebas.includes(f)) return [x + n * 0.1, y, x + n * 0.9, y + alto];
+    const s = alto / f.borde[3], [m, sube, baja] = { art: [28, 84, 20], cav: [20, 80, 5] }[u.type] || [15, 60, 0], pie = y + alto - (f.sobra || 0) * s;
+    return [x + n / 2 - m * s, pie - sube * s, x + n / 2 + m * s, pie + baja * s];
   }
   async function cargar(archivos) {
     const avisos = [], antes = pruebas.length;
@@ -336,24 +351,24 @@
     const s = tw / 64, col = ('.w'.includes(SUELO[y][x]) ? 0 : 8) + (x * 3 + y * 5) % 8;
     g.save(); traza(w.pts); g.clip(); g.drawImage(hojas.suelo, col * 32, 256 + w.tono * 104, 32, 104, w.pts[0][0], Math.min(w.pts[0][1], w.pts[1][1]), 32 * s, 104 * s); g.restore();
   }
-  function planta(cual, X, Y, tenue) {
-    const [a, w, eje] = PLANTAS[cual], s = escala(60); if (tenue) g.globalAlpha = 0.38;
-    g.drawImage(hojas.plantas, a, 0, w, 124, Math.round(X - eje * s), Math.round(Y - 118 * s), w * s, 124 * s); g.globalAlpha = 1;
+  function planta(cual, X, Y, tenue, x, y) {
+    const [a, w, eje] = PLANTAS[cual], s = escala(60), f = quieto() ? 0 : Math.floor(vida / 200 + 48 - x * 1.7 - y * 0.6) % 12; if (tenue) g.globalAlpha = 0.38;
+    g.drawImage(hojas.plantas, a, f * 124, w, 124, Math.round(X - eje * s), Math.round(Y - 118 * s), w * s, 124 * s); g.globalAlpha = 1;
   }
   const bosque = casillas.filter(c => SUELO[c.y][c.x] === 'w');
   // El árbol se ve tenue si taparía a una unidad o una casilla a la que se puede ir.
   function tapa(x, y, cual, X, Y) {
     const [, w, eje] = PLANTAS[cual], s = escala(60), bajo = cual === 'arbusto' || cual === 'hierba', a = X - (eje - 8) * s, b = X + (w - eje - 8) * s, c = Y - (bajo ? 34 : 112) * s, d = Y - (bajo ? 2 : 14) * s;
     const pisa = (l, t, r, m) => l < b && r > a && t < d && m > c;
-    if (units.some(u => u.x + u.y < x + y && (([l, t, n, m]) => pisa(l + n * 0.3, t + m * 0.15, l + n * 0.7, t + m))(caja(u)))) return true;
+    if (units.some(u => u.x + u.y < x + y && pisa(...silueta(u)))) return true;
     return [...reach.keys()].some(k => { const [p, q] = k.split(',').map(Number), [l, t] = medio(p, q); return p + q < x + y && pisa(l, t, l, t); });
   }
   function plantas(x, y) {
     const [X, Y] = medio(x, y), k = bosque.findIndex(c => c.x === x && c.y === y);
     if (k >= 0) {
-      const cual = k % 2 ? 'arbol' : 'palma', ty = Y - th * 0.12, tx = X + tw * 0.06, pon = (p, a, b) => planta(p, a, b, tapa(x, y, p, a, b));
+      const cual = k % 2 ? 'arbol' : 'palma', ty = Y - th * 0.12, tx = X + tw * 0.06, pon = (p, a, b) => planta(p, a, b, tapa(x, y, p, a, b), x, y);
       pon(cual, tx, ty); pon('arbusto', X - tw * 0.2, Y + th * 0.1);
-    } else if (SUELO[y][x] === '.' && (x * 5 + y * 11) % 17 === 3) planta('hierba', X + tw * 0.18, Y - th * 0.02, tapa(x, y, 'hierba', X + tw * 0.18, Y - th * 0.02));
+    } else if (SUELO[y][x] === '.' && (x * 5 + y * 11) % 17 === 3) planta('hierba', X + tw * 0.18, Y - th * 0.02, tapa(x, y, 'hierba', X + tw * 0.18, Y - th * 0.02), x, y);
   }
   // Con la esquina sur de su terreno en su sitio. "franja" limita el dibujo a unas columnas.
   function construir(e, desde, franja) {
@@ -459,12 +474,11 @@
     g.globalAlpha = 0.35; units.forEach(u => { if (!u.sale) unidad(u); }); g.globalAlpha = 1;
     if (numeros) casillas.forEach(({ x, y }) => { const [a, , c, d] = cara(x, y); vista === 'frente' ? texto(alt(x, y), a[0] + tw * 0.16, a[1] + th * 0.2, Math.max(10, tw * 0.24), '#ffe9a8') : texto(alt(x, y), a[0], c[1] - th * 0.3, Math.max(9, tw * 0.22), '#ffe9a8'); });
   }
-  /* La corriente: 16 cuadros que se repiten. Solo si se ve el río y nadie se mueve, que entonces ya se dibuja todo el tiempo. */
-  let corriente = 0, ultimo = performance.now();
+  // El reloj de lo que se mueve solo: el río (16 cuadros), el viento y la respiración. Se para con la página oculta o si se pide menos movimiento.
+  let ultimo = performance.now();
   setInterval(() => {
-    const t = performance.now(); if (quieto() || document.hidden || !campo()) { ultimo = t; return; }
-    corriente = (corriente + (t - ultimo) / 170) % 16; ultimo = t;
-    if (!ocupado && casillas.some(c => agua(c.x, c.y) && (([X, Y]) => X > -tw && X < vw + tw && Y > -th && Y < vh + th)(medio(c.x, c.y)))) draw();
+    const t = performance.now(), dt = t - ultimo; ultimo = t; if (quieto() || document.hidden || !campo()) return;
+    vida += dt; corriente = vida / 170 % 16; draw();
   }, 170);
   let abierto = false;
   function resize() {
@@ -492,8 +506,7 @@
   // De delante hacia atrás: gana lo que se ve encima. Tocar una pared cuenta como tocar su casilla.
   // En el foso cuenta toda la boca, no solo el trozo de fondo que se ve.
   const suelo = (X, Y) => orden().slice().reverse().find(({ x, y }) => dentro(cara(x, y, alt(x, y)), X, Y) || paredes(x, y).some(p => dentro(p.pts, X, Y)));
-  // El andullero ocupa solo el centro de su imagen; el resto es aire y no debe tapar al vecino.
-  const quien = (X, Y) => orden().slice().reverse().map(t => at(t.x, t.y)).find(u => { if (!u) return false; const [x, y, n, alto] = caja(u), aire = imagen(u) && imagen(u) === mirando(u) ? 0.27 : 0.1; return X > x + n * aire && X < x + n * (1 - aire) && Y > y && Y < y + alto; });
+  const quien = (X, Y) => orden().slice().reverse().map(t => at(t.x, t.y)).find(u => { if (!u) return false; const [a, b, c, d] = silueta(u); return X > a && X < c && Y > b && Y < d; });
   const lugar = u => ({ t: ' · en el foso', '~': ' · en el río', v: ' · en el vado' })[SUELO[u.y][u.x]] || '';
   function info() {
     const u = sel && units[sel - 1];
