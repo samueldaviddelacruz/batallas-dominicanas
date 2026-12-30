@@ -37,6 +37,8 @@ export function paso(u: Unit, rumbo: Pos | undefined, d: number, huye = false): 
   if (u.type !== 'cav') return { fila: CAMINA + l, col: Math.floor(d * 6) % 8 };
   return huye ? { fila: GALOPE + l, col: Math.floor(d * 4) % (VUELTA_GALOPE[l] ?? 6) } : { fila: CAMINA + l, col: Math.floor(d * 5) % (TROTE[l] ?? 8) };
 }
+/** Cuántas veces un pie ha llegado al suelo en `d` casillas: dos por cada vuelta de ocho cuadros. */
+export const pisadas = (d: number): number => Math.floor(d * 6 / 4 + 0.5);
 /** Alguien de las escenas, que no es una unidad. Primero van sus cuatro filas de pie. Sin `d`, no camina. */
 export const persona = (rumbo: Pos, d: number | undefined, quieto: number): Pose => ({ fila: (d === undefined ? 0 : 4) + hacia(rumbo), col: (d === undefined ? quieto : Math.floor(d * 6)) % 8 });
 /** `corto`: hay alguien justo delante del cañón, y el ayudante no sale a limpiarlo. */

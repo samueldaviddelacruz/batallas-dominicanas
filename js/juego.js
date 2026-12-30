@@ -448,6 +448,7 @@
       return { fila: CAMINA + l, col: Math.floor(d * 6) % 8 };
     return huye ? { fila: GALOPE + l, col: Math.floor(d * 4) % (VUELTA_GALOPE[l] ?? 6) } : { fila: CAMINA + l, col: Math.floor(d * 5) % (TROTE[l] ?? 8) };
   }
+  var pisadas = (d) => Math.floor(d * 6 / 4 + 0.5);
   var persona = (rumbo, d, quieto) => ({ fila: (d === undefined ? 0 : 4) + hacia(rumbo), col: (d === undefined ? quieto : Math.floor(d * 6)) % 8 });
   function ataque(u, rumbo, corto = false) {
     const l = lado(u, rumbo), c = clase(u), todo = c === "art" ? CANONAZO : c === "and" || c === "cav" ? FILO : TIRO, ms = corto && c === "art" ? todo.slice(0, 9) : todo;
@@ -1323,6 +1324,271 @@
     return { listo, pinta, falta, mueve, retrato, busto, sitio, mide, toma, pon, encuadre, boca };
   }
 
+  // src/sonido.ts
+  var CAPAS = ["batalla-1-calma", "batalla-2-marcha", "batalla-3-combate"];
+  var EFECTOS = ["canon", "metralla", "fusil", "choque", "galope", "paso", "papel", "toque"];
+  var NIVEL = { nada: 0, recuerdo: 0, calma: 1, marcha: 2, combate: 3 };
+  var LARGO = 64 * 4 * 60 / 88;
+  var RECUERDO = 24 * 6 * 0.27;
+  var CAMPO = 24;
+  var ANTES = { choque: 0.15, fusil: 0.05 };
+  var LEJOS = { musica: 30, efectos: 40, mudo: false };
+  function leeVolumen(txt) {
+    let o;
+    try {
+      o = JSON.parse(txt ?? "");
+    } catch {
+      o = null;
+    }
+    const v = o && typeof o === "object" ? o : {};
+    const n = (x, d) => typeof x === "number" && x >= 0 && x <= 100 ? x : d;
+    return { musica: n(v["musica"], LEJOS.musica), efectos: n(v["efectos"], LEJOS.efectos), mudo: v["mudo"] === true };
+  }
+  var curva = (n) => (n / 100) ** 2;
+  function crearSonido(vol) {
+    let mesa = null, quiere = "nada", capas = null, suelta = null, ambiente = null, conCampo = false;
+    const bytes = new Map, listos = new Map;
+    const baja = (n) => {
+      let p = bytes.get(n);
+      if (!p) {
+        p = fetch(`sonido/${n}.mp3`).then((r) => {
+          if (!r.ok)
+            throw new Error(`${n}: ${r.status}`);
+          return r.arrayBuffer();
+        });
+        p.catch(() => bytes.delete(n));
+        bytes.set(n, p);
+      }
+      return p;
+    };
+    const trae = (n, ac) => {
+      let p = listos.get(n);
+      if (!p) {
+        const larga = CAPAS.includes(n) || n === "recuerdo" || n === "campo";
+        p = baja(n).then(async (b) => {
+          bytes.delete(n);
+          if (!larga)
+            return ac.decodeAudioData(b);
+          let lector = ac;
+          try {
+            lector = new OfflineAudioContext(1, 1, 24000);
+          } catch {}
+          return lector.decodeAudioData(b);
+        });
+        p.catch(() => listos.delete(n));
+        listos.set(n, p);
+      }
+      return p;
+    };
+    const callado = () => vol.mudo || document.hidden;
+    const suave = (g, a, seg) => {
+      if (mesa)
+        g.setTargetAtTime(a, mesa.ac.currentTime, seg);
+    };
+    const nivelar = () => {
+      if (!mesa)
+        return;
+      suave(mesa.musica.gain, vol.mudo ? 0 : curva(vol.musica), 0.05);
+      suave(mesa.efectos.gain, vol.mudo ? 0 : curva(vol.efectos), 0.05);
+      suave(mesa.campo.gain, vol.mudo ? 0 : curva(vol.efectos) * 0.6, 0.05);
+    };
+    const lanza = (b, a, ac, o = {}) => {
+      const s = ac.createBufferSource(), v = ac.createGain();
+      s.buffer = b;
+      v.gain.value = o.g ?? 1;
+      s.playbackRate.value = o.ritmo ?? 1;
+      let de = o.desde ?? 0;
+      if (o.vuelta) {
+        const extra = b.duration - o.vuelta > 0.04 ? 1105 / 24000 : 0;
+        s.loop = true;
+        s.loopStart = extra;
+        s.loopEnd = extra + o.vuelta;
+        de = extra + de % o.vuelta;
+      }
+      s.connect(v).connect(a);
+      s.start(o.t ?? 0, de);
+      return { s, v };
+    };
+    const apaga = (x, seg) => {
+      if (!x || !mesa)
+        return;
+      const t = mesa.ac.currentTime;
+      x.v.gain.cancelScheduledValues(t);
+      x.v.gain.setTargetAtTime(0, t, seg / 3);
+      x.s.stop(t + seg * 2);
+    };
+    const mezcla = () => {
+      const n = NIVEL[quiere];
+      capas?.voces.forEach((x, i) => {
+        if (x)
+          suave(x.v.gain, i < n ? i === 0 && n === 3 ? 0.75 : 1 : 0, 0.5);
+      });
+    };
+    const sinCapas = () => {
+      capas?.voces.forEach((x) => apaga(x, 1));
+      capas = null;
+    };
+    const ponte = () => {
+      const m = mesa;
+      if (!m || vol.mudo || m.ac.state !== "running")
+        return;
+      const { ac } = m;
+      if (conCampo && !ambiente)
+        trae("campo", ac).then((b) => {
+          if (conCampo && !ambiente) {
+            ambiente = lanza(b, m.campo, ac, { vuelta: CAMPO, g: 0 });
+            suave(ambiente.v.gain, 1, 1);
+          }
+        }).catch(() => {});
+      if (NIVEL[quiere] && !capas) {
+        apaga(suelta, 1);
+        suelta = null;
+        const c = capas = { t0: -1, voces: CAPAS.map(() => null) };
+        const entra = async (i) => {
+          const n = CAPAS[i];
+          if (!n)
+            return;
+          const b = await trae(n, ac);
+          if (capas !== c)
+            return;
+          const t = ac.currentTime + 0.08;
+          if (c.t0 < 0)
+            c.t0 = t;
+          c.voces[i] = lanza(b, m.aparta, ac, { vuelta: LARGO, t, desde: t - c.t0, g: 0 });
+          mezcla();
+        };
+        entra(0).then(() => entra(1)).then(() => entra(2)).catch(() => {
+          if (capas === c && c.t0 < 0)
+            capas = null;
+        });
+      } else if (!NIVEL[quiere]) {
+        sinCapas();
+        if (quiere === "recuerdo" && !suelta)
+          trae("recuerdo", ac).then((b) => {
+            if (quiere === "recuerdo" && !suelta)
+              suelta = lanza(b, m.aparta, ac, { vuelta: RECUERDO, t: ac.currentTime + 0.05, g: 1.2 });
+          }).catch(() => {});
+        if (quiere === "nada") {
+          apaga(suelta, 1);
+          suelta = null;
+        }
+      }
+      mezcla();
+    };
+    const despierta = () => {
+      if (callado())
+        return;
+      try {
+        if (!mesa) {
+          const ac = new AudioContext, c = ac.createDynamicsCompressor(), g = (a) => {
+            const o = ac.createGain();
+            o.connect(a);
+            return o;
+          };
+          c.threshold.value = -10;
+          c.connect(ac.destination);
+          const musica = g(c);
+          mesa = { ac, musica, aparta: g(musica), efectos: g(c), campo: g(c) };
+          musica.gain.value = curva(vol.musica);
+          mesa.efectos.gain.value = curva(vol.efectos);
+          mesa.campo.gain.value = curva(vol.efectos) * 0.6;
+          EFECTOS.forEach((n) => void trae(n, ac).catch(() => {}));
+          ac.onstatechange = () => {
+            if (ac.state === "running")
+              ponte();
+          };
+        }
+        if (mesa.ac.state !== "running")
+          mesa.ac.resume().catch(() => {});
+        else
+          ponte();
+      } catch {}
+    };
+    const escucha = () => {
+      for (const e of ["pointerup", "keydown", "click"])
+        document.addEventListener(e, despierta, true);
+    };
+    document.addEventListener("visibilitychange", () => {
+      if (!mesa)
+        return;
+      if (document.hidden)
+        mesa.ac.suspend().catch(() => {});
+      else if (!vol.mudo)
+        mesa.ac.resume().catch(() => {});
+    });
+    escucha();
+    function suena(n, { en = 0, fuerza = 1, desde = 0, ritmo = 0.96 + Math.random() * 0.08 } = {}) {
+      const m = mesa;
+      if (!m || callado() || !vol.efectos || m.ac.state !== "running")
+        return () => {};
+      const { ac } = m, golpe = ac.currentTime + en;
+      let voz = null, cortado = false;
+      trae(n, ac).then((b) => {
+        const t = golpe - (ANTES[n] ?? 0), tarde = Math.max(0, ac.currentTime - t);
+        if (cortado || tarde > 0.4)
+          return;
+        voz = lanza(b, m.efectos, ac, { t: Math.max(ac.currentTime, t), desde: desde + tarde, g: fuerza, ritmo });
+        if (n === "canon" || n === "metralla") {
+          const g = m.aparta.gain;
+          g.cancelScheduledValues(golpe);
+          g.setTargetAtTime(0.45, golpe, 0.03);
+          g.setTargetAtTime(1, golpe + 0.7, 0.4);
+        }
+      }).catch(() => {});
+      return (seg = 0.25) => {
+        cortado = true;
+        apaga(voz, seg);
+      };
+    }
+    let ultimo = 0;
+    function pisa(fuerza = 1) {
+      const t = performance.now();
+      if (t - ultimo < 85)
+        return;
+      ultimo = t;
+      suena("paso", { fuerza, ritmo: 0.9 + Math.random() * 0.2 });
+    }
+    function musica(q) {
+      quiere = q;
+      ponte();
+    }
+    function campo(si) {
+      conCampo = si;
+      if (!si) {
+        apaga(ambiente, 1);
+        ambiente = null;
+      }
+      ponte();
+    }
+    function remate(n) {
+      quiere = "nada";
+      ponte();
+      const m = mesa;
+      if (!m || callado() || m.ac.state !== "running")
+        return;
+      trae(n, m.ac).then((b) => {
+        if (quiere === "nada")
+          suelta = lanza(b, m.aparta, m.ac, { t: m.ac.currentTime + 0.25, g: 1.2 });
+      }).catch(() => {});
+    }
+    function ajusta(v) {
+      Object.assign(vol, v);
+      if (!vol.mudo)
+        despierta();
+      nivelar();
+      ponte();
+    }
+    function prepara() {
+      if (!vol.mudo) {
+        for (const n of [...EFECTOS, "recuerdo", CAPAS[0]])
+          if (!listos.has(n))
+            baja(n).catch(() => {});
+      }
+    }
+    const mira = () => ({ quiere, estado: mesa?.ac.state, capas: capas?.voces.map((x) => x && +x.v.gain.value.toFixed(2)), suelta: !!suelta, campo: !!ambiente, volumen: mesa && +mesa.musica.gain.value.toFixed(3) });
+    return { suena, pisa, musica, campo, remate, ajusta, prepara, vol, mira };
+  }
+
   // src/ui.ts
   var IDS = {
     board: HTMLCanvasElement,
@@ -1359,6 +1625,10 @@
     voz: HTMLElement,
     nota: HTMLElement,
     texto: HTMLElement,
+    volumen: HTMLElement,
+    volmus: HTMLInputElement,
+    volefe: HTMLInputElement,
+    callar: HTMLButtonElement,
     avanza: HTMLElement,
     dlgbody: HTMLElement,
     dlgbtns: HTMLElement
@@ -1394,8 +1664,6 @@
   var gestos = new Map;
   var fx = [];
   var shake = 0;
-  var muted = false;
-  var ac = null;
   var seen = new Set;
   var unread = new Set;
   var wide = matchMedia("(min-width: 800px) and (min-height: 501px)");
@@ -1412,26 +1680,15 @@
     const [x = 0, y = 0] = k.split(",").map(Number);
     return { x, y };
   };
-  function sound(kind) {
-    if (muted)
-      return;
-    try {
-      ac = ac || new AudioContext;
-      if (ac.state === "suspended")
-        ac.resume();
-      const len = kind === "art" ? 0.55 : kind === "charge" ? 0.3 : 0.14;
-      const b = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = b.getChannelData(0);
-      for (let i = 0;i < d.length; i++)
-        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
-      const n = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
-      n.buffer = b;
-      f.type = "lowpass";
-      f.frequency.value = kind === "art" ? 320 : kind === "charge" ? 900 : 2200;
-      v.gain.value = kind === "art" ? 0.9 : 0.3;
-      n.connect(f).connect(v).connect(ac.destination);
-      n.start();
-    } catch {}
-  }
+  var son = crearSonido(leeVolumen(guardado("volumen")));
+  var musicaDeTurno = () => son.musica(s.turn >= MAX_TURN - 1 || tomados().length ? "marcha" : "calma");
+  document.addEventListener("click", (e) => {
+    const o = e.target instanceof Element ? e.target : null, b = o?.closest("button");
+    if (o?.closest("#cards,#leer,#antes,#luego,.porque,#dlgbtns,#escena,summary"))
+      son.suena("papel");
+    else if (b)
+      son.suena("toque");
+  }, true);
   var DETRAS = 9;
   var enLinea = () => s.units.filter((u) => u.side === "dr" && u.y <= DETRAS);
   function guardado(k) {
@@ -1615,6 +1872,8 @@
     if (!desde || n < 1)
       return;
     pos.set(u.id, { x: desde.x, y: desde.y });
+    const para = u.type === "cav" ? son.suena("galope", { desde: 0.8 }) : null;
+    let pie = 0;
     await anim(porCasilla * n, (k) => {
       if (!mia())
         return;
@@ -1622,7 +1881,12 @@
       rumbo.set(u.id, r);
       pos.set(u.id, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
       gestos.set(u.id, { pose: paso(u, r, d, huye), sacude: 0, alfa: 1 });
+      if (!para && pisadas(d) > pie) {
+        pie = pisadas(d);
+        son.pisa(u.side === "ht" ? 0.6 : 1);
+      }
     });
+    para?.(0.5);
     if (mia())
       gestos.delete(u.id);
   }
@@ -1642,13 +1906,17 @@
     pos.delete(u.id);
     repinta();
   }
-  function atacar(u, a) {
+  function atacar(u, a, metralla = false) {
     const p = pos.get(u.id) ?? u, r = { x: a.x - p.x, y: a.y - p.y };
     rumbo.set(u.id, r);
     const recto = Math.abs(r.y) >= Math.abs(r.x), corto = u.type === "art" && !!unitAt(s, u.x + (recto ? 0 : Math.sign(r.x)), u.y + (recto ? Math.sign(r.y) : 0));
     return new Promise((toca) => {
-      pasar(u.id, ataque(u, r, corto), () => {
-        sound(u.type === "art" ? "art" : u.type === "and" || u.type === "cav" ? "charge" : "shot");
+      const c = ataque(u, r, corto), filo = u.type === "and" || u.type === "cav";
+      if (filo)
+        son.suena("choque", { en: calm ? 0 : c.ms.slice(0, c.toca).reduce((t, m) => t + m, 0) * ritmo / 1000 });
+      pasar(u.id, c, () => {
+        if (!filo)
+          son.suena(u.type !== "art" ? "fusil" : metralla ? "metralla" : "canon");
         if (u.type === "art" && !calm)
           anim(260, (k) => {
             shake = 6 * (1 - k);
@@ -1712,8 +1980,10 @@
         await mirar(e.from, e.to);
         if (e.charge)
           banner("¡A la carga!", 500);
+        if (e.side === "ht")
+          son.musica("combate");
         if (u)
-          await atacar(u, e.to);
+          await atacar(u, e.to, e.grape);
         if (e.side === "dr" && e.grape)
           cuenta.metralla++;
         if (e.side === "dr" && e.charge)
@@ -1735,7 +2005,7 @@
           const d = [...before.values()].map((b) => quien(b.id)).find((o) => o?.x === ataque.to.x && o.y === ataque.to.y && o.side !== ataque.side);
           await sleep(calm ? 60 : 330 * ritmo);
           if (d)
-            await atacar(d, ataque.from);
+            await atacar(d, ataque.from, d.type === "art" && dist(d, ataque.from) <= 2);
         } else if (golpes++ === 0 || !rumbo.has(e.id))
           rumbo.set(e.id, alReves(ataque && rumbo.get(ataque.id)) ?? { x: 0, y: 0 });
         u.hp = Math.max(0, u.hp - e.n);
@@ -1845,6 +2115,7 @@
     const OESTE = { x: 0, y: -1 }, ESTE = { x: 0, y: 1 };
     const CALLE = 11;
     const inicio = k === "inicio", final = k === "tregua";
+    son.musica(k === "giro" ? "marcha" : "recuerdo");
     if (!final)
       dicho.add(k);
     const libre = ([x, y]) => !unitAt(s, x, y) && tile(x, y) !== "#", c = canon();
@@ -1889,13 +2160,19 @@
       } else {
         rumbo.set(u.id, r);
         gestos.set(u.id, { pose: paso(u, r, d), sacude: 0, alfa: 1 });
+        son.pisa(0.5);
       }
     });
     const anda = (o, x, y, porCasilla) => {
       const n = Math.hypot(x - o.x, y - o.y);
+      let pie = 0;
       return n ? va(o, x, y, n * porCasilla, (r, d) => {
         o.rumbo = r;
         o.d = d;
+        if (d !== undefined && pisadas(d) > pie) {
+          pie = pisadas(d);
+          son.pisa();
+        }
       }) : Promise.resolve();
     };
     const llegaTono = async () => {
@@ -2262,6 +2539,7 @@
     const c = figura ? p && p.u === figura ? destino(p) ?? figura : figura : suelo;
     if (!c)
       return;
+    son.suena("toque", { fuerza: 0.7 });
     const { x, y } = c, o = unitAt(s, x, y);
     if (p && o && o.side === "ht") {
       if (p.fase === "blanco" && p.foe === o)
@@ -2321,11 +2599,41 @@
     fichas();
   };
   wide.addEventListener("change", fichas);
-  $("mute").onclick = () => {
-    muted = !muted;
-    $("mute").innerHTML = muted ? '<i class="ico mudo"></i><span>Sin sonido</span>' : '<i class="ico sonido"></i><span>Sonido</span>';
+  function volumen() {
+    const { musica, efectos, mudo } = son.vol;
+    $("mute").innerHTML = mudo ? '<i class="ico mudo"></i><span>Sin sonido</span>' : '<i class="ico sonido"></i><span>Sonido</span>';
+    $("volmus").value = String(musica);
+    $("volefe").value = String(efectos);
+    $("volmus").disabled = $("volefe").disabled = mudo;
+    $("callar").textContent = mudo ? "Activar el sonido" : "Quitar el sonido";
+  }
+  var cambia = (v) => {
+    son.ajusta(v);
+    guarda("volumen", JSON.stringify(son.vol));
+    volumen();
   };
+  var abreVolumen = (si) => {
+    $("volumen").hidden = !si;
+    $("mute").setAttribute("aria-expanded", String(si));
+  };
+  volumen();
+  $("mute").onclick = () => abreVolumen($("volumen").hidden !== false);
+  $("volmus").oninput = () => cambia({ musica: Number($("volmus").value) });
+  $("volefe").oninput = () => cambia({ efectos: Number($("volefe").value) });
+  $("volefe").onchange = () => {
+    son.suena("fusil");
+  };
+  $("callar").onclick = () => cambia({ mudo: !son.vol.mudo });
+  document.addEventListener("pointerdown", (e) => {
+    if (e.target instanceof Element && !e.target.closest("#volumen,#mute"))
+      abreVolumen(false);
+  });
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("volumen").hidden) {
+      abreVolumen(false);
+      $("mute").focus();
+      return;
+    }
     if (e.key === "Escape" && plan())
       cancelar();
     if (e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
@@ -2339,6 +2647,7 @@
       return;
     estado = { fase: "ocupado" };
     panel();
+    son.musica("marcha");
     await banner("Turno haitiano", 600);
     startEnemy(s);
     while (!terminada() && s.units.some((u) => u.side === "ht" && !u.done)) {
@@ -2367,6 +2676,7 @@
     if (w)
       await mirar(...haitianas().filter((u) => !ya.has(u.id)));
     await banner(w ? w.join ? "Se juntan y atacan por nuestra derecha" : w.side === "izquierdo" ? "Otro ataque por nuestra izquierda, junto al río" : "Otro ataque por nuestra derecha" : clock(s.turn), w ? 1300 : 700);
+    musicaDeTurno();
     await linea();
     if (w && w.side === "derecho")
       card("derecha");
@@ -2408,6 +2718,7 @@
     estado = { fase: "ocupado" };
     panel("<p>La batalla terminó.</p>");
     if (!over.win) {
+      son.remate("derrota");
       await celebrar(haitianas());
       await ask(`<h2>Santiago ha caído</h2><p>${over.why === "ciudad" ? "Una unidad haitiana entró en la ciudad." : "El ejército haitiano tomó dos fuertes."} No fue lo que pasó en 1844: la línea aguantó.</p><p><b>Consejo:</b> deja los cañones en los fuertes, espera a que las columnas se acerquen a 2 casillas y guarda la reserva para tapar huecos.</p>${comparar(over)}${despues()}${pendientes()}`, "Volver a intentar");
       return start(false);
@@ -2418,6 +2729,7 @@
     s.units = s.units.filter((u) => u.side === "dr");
     draw();
     await linea();
+    son.remate("victoria");
     await celebrar(s.units);
     const nota = c === "hoja" ? "<p>Mostraste la hoja falsa. Es lo que se cuenta que hicieron en 1844.</p>" : c === "sinhoja" ? "<p>No mostraste la hoja falsa. Se cuenta que en 1844 sí lo hicieron.</p>" : "";
     const rank = !s.lost ? "Ni una sola unidad perdida, como en el parte de Imbert." : s.lost <= 3 ? "Una defensa firme." : "Ganaste, pero a un precio alto.";
@@ -2442,6 +2754,7 @@
         await ask("<h2>No se pudo cargar el mapa</h2><p>Revisa tu conexión e inténtalo otra vez.</p>", "Volver a cargar");
         return location.reload();
       }
+      son.prepara();
       await escena("inicio", haitianas());
     }
     if (first)
@@ -2449,6 +2762,8 @@
     <p>Defiende la ciudad del ejército haitiano. José María Imbert está al mando; tú das sus órdenes.</p>
     <ul><li>En cada turno, cada unidad puede actuar una vez: moverse, atacar o ambas cosas. No tienes que usarlas todas.</li><li>Resiste hasta las 5:00 p. m. (10 turnos).</li><li>Pierdes si el enemigo entra en Santiago o toma dos fuertes.</li><li>Los cañones hieren a varias unidades si vienen pegadas.</li><li>Arrastra el mapa para recorrerlo. Acércalo o aléjalo con dos dedos, la rueda del ratón o los botones. Si se juntan muchos soldados, toca «Desde arriba».</li></ul>
     <p class="src">Basado en trabajos de historiadores y en prensa; ningún historiador ha revisado aún el juego. Toño es un personaje inventado, y los diálogos son recreados. El mapa es esquemático, y los rostros y la ropa son una aproximación.</p>`, "A las armas");
+    son.campo(true);
+    musicaDeTurno();
     await mirar(...haitianas());
     await banner("12:00. Atacan por nuestra izquierda, junto al río", 1200);
     await linea();
@@ -2461,5 +2776,5 @@
     return s;
   }, get busy() {
     return ocupado();
-  }, sitio: campo.sitio };
+  }, sitio: campo.sitio, son };
 })();

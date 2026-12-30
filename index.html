@@ -6,14 +6,19 @@
 <title>Santiago, 30 de marzo de 1844</title>
 <link rel="preload" href="letras/charm-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="letras/charm-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=1og5vejd">
+<link rel="stylesheet" href="style.css?v=10d4prvg">
 </head>
 <body>
 <header>
   <h1>Santiago, 1844</h1>
   <p id="clock" aria-live="polite"></p>
   <button id="cards"><i class="ico fichas"></i><span>Fichas</span></button>
-  <button id="mute"><i class="ico sonido"></i><span>Sonido</span></button>
+  <button id="mute" aria-expanded="false" aria-controls="volumen"><i class="ico sonido"></i><span>Sonido</span></button>
+  <div id="volumen" role="group" aria-label="Volumen" hidden>
+    <label>Música <input type="range" id="volmus" min="0" max="100" step="5"></label>
+    <label>Efectos <input type="range" id="volefe" min="0" max="100" step="5"></label>
+    <button id="callar">Quitar el sonido</button>
+  </div>
 </header>
 <main>
   <div id="wrap"><div id="vista"><canvas id="board" aria-label="Mapa de la batalla. El oeste queda abajo a la derecha."></canvas></div><div id="zoom"><button id="mas" aria-label="Acercar" title="Acercar"><i class="ico mas"></i></button><button id="menos" aria-label="Alejar" title="Alejar"><i class="ico menos"></i></button><button id="todo" title="Ver todo el mapa"><i class="ico todo"></i><span>Ver todo</span></button><button id="vistas"><i class="ico arriba"></i><span>Desde arriba</span></button></div><div id="banner" role="status"></div><div id="globo" role="status" hidden></div></div>
@@ -43,6 +48,6 @@
   </section>
 </main>
 <dialog id="dlg" tabindex="-1"><div id="dlgbody"></div><div id="dlgbtns"></div></dialog>
-<script src="js/juego.js?v=2ffig9al"></script>
+<script src="js/juego.js?v=2kgwxska"></script>
 </body>
 </html>

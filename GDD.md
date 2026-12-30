@@ -140,14 +140,14 @@ without losing any. These numbers catch big changes; they do not show how people
 
 ## 7. Art and sound
 
-The battlefield and units are pixel art made with PixelLab and our own scripts, seen from a diagonal (`src/campo.ts`; steps in `docs/plan-arte-en-el-juego.md`). Portraits and the people of the scenes are in `docs/arte-gente.md`; sounds are synthesized. What we know and do not know about each uniform is in the `docs/arte-*.md` briefs.
+The battlefield and units are pixel art made with PixelLab and our own scripts, seen from a diagonal (`src/campo.ts`; steps in `docs/plan-arte-en-el-juego.md`). Portraits and the people of the scenes are in `docs/arte-gente.md`; sound and music are synthesized (`docs/sonido.md`). What we know and do not know about each uniform is in the `docs/arte-*.md` briefs.
 Art is one of the project's biggest challenges, so:
 
 1. After the friends' playtest, research uniforms and flags and add them to the fact file.
 2. Then make one finished unit and one finished tile in the target style, to learn the real cost.
 3. Only then choose who makes the rest.
 
-**Assets for Santiago:** 5 unit types (7 sprites across both sides), 8 terrain tiles, 3 kinds of sound.
+**Assets for Santiago:** 5 unit types (7 sprites across both sides), 8 terrain tiles, 8 sound effects, river and birds, one battle piece in 3 layers, a guitar piece for the scenes and two endings.
 
 **Accessibility:** touch or mouse only. The map does not work with a keyboard or screen reader; accepted for the prototype.
 

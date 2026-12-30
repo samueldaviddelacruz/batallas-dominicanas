@@ -5,6 +5,7 @@ import { ESCENAS, FICHAS, FRASES, REAL, TAGS, VOCES } from './datos';
 import type { EscenaInicial, Ficha, FichaId, FraseId, Linea, Movimiento, Ramal } from './datos';
 import { crearCampo } from './campo';
 import type { Actor, Efecto, Figura, Gesto, Habla, Marcas, Punto, Toma } from './campo';
+import { crearSonido, leeVolumen } from './sonido';
 import * as A from './animar';
 import type { Clip } from './animar';
 
@@ -16,6 +17,7 @@ const IDS = {
   todo: HTMLButtonElement, menos: HTMLButtonElement, mas: HTMLButtonElement, vistas: HTMLButtonElement, saltar: HTMLButtonElement,
   clock: HTMLElement, wrap: HTMLElement, vista: HTMLElement, banner: HTMLElement, globo: HTMLElement, panel: HTMLElement, info: HTMLElement,
   completa: HTMLElement, paso: HTMLElement, cual: HTMLElement, escena: HTMLElement, bocadillo: HTMLElement, pico: HTMLElement, voz: HTMLElement, nota: HTMLElement, texto: HTMLElement,
+  volumen: HTMLElement, volmus: HTMLInputElement, volefe: HTMLInputElement, callar: HTMLButtonElement,
   avanza: HTMLElement, dlgbody: HTMLElement, dlgbtns: HTMLElement,
 } as const;
 function $<K extends keyof typeof IDS>(id: K): InstanceType<(typeof IDS)[K]> {
@@ -55,7 +57,7 @@ const destino = (p: Plan): Pos | null => p.fase === 'unidad' ? null : p.to;
 const seMueve = (p: Plan): boolean => { const to = destino(p); return !!to && (to.x !== p.u.x || to.y !== p.u.y); };
 const pos = new Map<number, Punto>(), ghosts = new Map<number, Unit>(), rumbo = new Map<number, Pos>(), gestos = new Map<number, Gesto>();
 // ghosts: quienes caen o huyen, que ya no están en las reglas. rumbo: hacia dónde mira cada quien; sin él, hacia el enemigo.
-let fx: Efecto[] = [], shake = 0, muted = false, ac: AudioContext | null = null;
+let fx: Efecto[] = [], shake = 0;
 const seen = new Set<FichaId>(), unread = new Set<FichaId>();
 const wide = matchMedia('(min-width: 800px) and (min-height: 501px)');
 let cuenta = { metralla: 0, carga: 0 }; // para comparar con la batalla real
@@ -67,19 +69,14 @@ const claves = <K extends string>(o: Partial<Record<K, unknown>>) => Object.keys
 const casilla = (k: string): Pos => { const [x = 0, y = 0] = k.split(',').map(Number); return { x, y }; };
 
 /* ---------- Sonido ---------- */
-function sound(kind: 'art' | 'charge' | 'shot'): void {
-  if (muted) return;
-  try {
-    ac = ac || new AudioContext();
-    if (ac.state === 'suspended') void ac.resume();
-    const len = kind === 'art' ? 0.55 : kind === 'charge' ? 0.3 : 0.14;
-    const b = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
-    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
-    n.buffer = b; f.type = 'lowpass'; f.frequency.value = kind === 'art' ? 320 : kind === 'charge' ? 900 : 2200; v.gain.value = kind === 'art' ? 0.9 : 0.3;
-    n.connect(f).connect(v).connect(ac.destination); n.start();
-  } catch { /* sin audio */ }
-}
+const son = crearSonido(leeVolumen(guardado('volumen')));
+/** En tu turno la música descansa, salvo que quede poco o ya hayan tomado un fuerte. */
+const musicaDeTurno = (): void => son.musica(s.turn >= E.MAX_TURN - 1 || tomados().length ? 'marcha' : 'calma');
+/* Los botones suenan a botón; lo que se lee, a papel. */
+document.addEventListener('click', e => {
+  const o = e.target instanceof Element ? e.target : null, b = o?.closest('button');
+  if (o?.closest('#cards,#leer,#antes,#luego,.porque,#dlgbtns,#escena,summary')) son.suena('papel'); else if (b) son.suena('toque');
+}, true); // antes que nadie: los botones de las escenas detienen el toque
 
 /* ---------- Dibujo ---------- */
 const DETRAS = 9; // última fila de los fuertes
@@ -198,12 +195,16 @@ async function pasar(id: number, c: Clip, aviso: () => void = () => {}, sacude: 
 async function caminar(u: Unit, ruta: readonly Pos[], porCasilla: number, huye = false): Promise<void> {
   const mia = orden(u.id), n = ruta.length - 1, [desde] = ruta; if (!desde || n < 1) return;
   pos.set(u.id, { x: desde.x, y: desde.y });
+  // El caballo suena mientras galopa; a pie, cada vez que un pie llega al suelo.
+  const para = u.type === 'cav' ? son.suena('galope', { desde: 0.8 }) : null; let pie = 0;
   await anim(porCasilla * n, k => {
     if (!mia()) return;
     const d = k * n, i = Math.min(n - 1, Math.floor(d)), a = ruta[i] ?? desde, b = ruta[i + 1] ?? a, t = d - i, r = { x: Math.sign(b.x - a.x), y: Math.sign(b.y - a.y) };
     rumbo.set(u.id, r); pos.set(u.id, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
     gestos.set(u.id, { pose: A.paso(u, r, d, huye), sacude: 0, alfa: 1 });
+    if (!para && A.pisadas(d) > pie) { pie = A.pisadas(d); son.pisa(u.side === 'ht' ? 0.6 : 1); }
   });
+  para?.(0.5);
   if (mia()) gestos.delete(u.id);
 }
 async function caer(u: Unit): Promise<void> {
@@ -216,12 +217,14 @@ async function caer(u: Unit): Promise<void> {
   ghosts.delete(u.id); gestos.delete(u.id); pos.delete(u.id); repinta();
 }
 /** La unidad ataca. Se cumple cuando sale el tiro o llega el golpe; el resto del movimiento sigue solo. */
-function atacar(u: Unit, a: Pos): Promise<void> {
+function atacar(u: Unit, a: Pos, metralla = false): Promise<void> {
   const p = pos.get(u.id) ?? u, r = { x: a.x - p.x, y: a.y - p.y }; rumbo.set(u.id, r);
   const recto = Math.abs(r.y) >= Math.abs(r.x), corto = u.type === 'art' && !!E.unitAt(s, u.x + (recto ? 0 : Math.sign(r.x)), u.y + (recto ? Math.sign(r.y) : 0));
   return new Promise<void>(toca => {
-    void pasar(u.id, A.ataque(u, r, corto), () => {
-      sound(u.type === 'art' ? 'art' : u.type === 'and' || u.type === 'cav' ? 'charge' : 'shot');
+    const c = A.ataque(u, r, corto), filo = u.type === 'and' || u.type === 'cav';
+    if (filo) son.suena('choque', { en: calm ? 0 : c.ms.slice(0, c.toca).reduce((t, m) => t + m, 0) * ritmo / 1000 }); // empieza con el brazo y golpea con el filo
+    void pasar(u.id, c, () => {
+      if (!filo) son.suena(u.type !== 'art' ? 'fusil' : metralla ? 'metralla' : 'canon');
       if (u.type === 'art' && !calm) void anim(260, k => { shake = 6 * (1 - k); });
       toca();
     }).then(entero => { if (entero && corto && !calm) void pasar(u.id, A.finCorto(u, r)); });
@@ -258,7 +261,8 @@ async function perform(fn: () => GameEvent[] | null): Promise<void> {
       const u = quien(e.id);
       await mirar(e.from, e.to);
       if (e.charge) void banner('¡A la carga!', 500);
-      if (u) await atacar(u, e.to);
+      if (e.side === 'ht') son.musica('combate');
+      if (u) await atacar(u, e.to, e.grape);
       if (e.side === 'dr' && e.grape) cuenta.metralla++;
       if (e.side === 'dr' && e.charge) cuenta.carga++;
       if (e.side === 'dr' && e.grape && e.splash) { card('metralla'); if (!huyen.length) dice('metralla'); }
@@ -268,7 +272,7 @@ async function perform(fn: () => GameEvent[] | null): Promise<void> {
       if (ataque && e.id === ataque.id) { // le responden: primero se repone el golpeado, y luego se ve su ataque
         const d = [...before.values()].map(b => quien(b.id)).find(o => o?.x === ataque.to.x && o.y === ataque.to.y && o.side !== ataque.side);
         await sleep(calm ? 60 : 330 * ritmo);
-        if (d) await atacar(d, ataque.from);
+        if (d) await atacar(d, ataque.from, d.type === 'art' && E.dist(d, ataque.from) <= 2);
       } else if (golpes++ === 0 || !rumbo.has(e.id)) rumbo.set(e.id, alReves(ataque && rumbo.get(ataque.id)) ?? { x: 0, y: 0 });
       u.hp = Math.max(0, u.hp - e.n);
       const f: Efecto = { x: e.x, y: e.y, a: 0, text: '-' + e.n, col: e.side === 'dr' ? '#ffd0c8' : '#fff2a8' }; fx.push(f);
@@ -345,6 +349,7 @@ async function escena(k: EscenaInicial, tropas: HaitianUnit[]): Promise<Ramal | 
   const OESTE = { x: 0, y: -1 }, ESTE = { x: 0, y: 1 };
   const CALLE = 11; // el camino que une los fuertes por detrás
   const inicio = k === 'inicio', final = k === 'tregua';
+  son.musica(k === 'giro' ? 'marcha' : 'recuerdo');
   if (!final) dicho.add(k); // el final siempre se repite: tiene una decisión
   const libre = ([x, y]: Par) => !E.unitAt(s, x, y) && E.tile(x, y) !== '#', c = canon();
   type Par = readonly [number, number];
@@ -371,11 +376,12 @@ async function escena(k: EscenaInicial, tropas: HaitianUnit[]): Promise<Ramal | 
     return anim(ms, q => { if (viva && pasos.get(o) === yo) { o.x = a.x + (x - a.x) * q; o.y = a.y + (y - a.y) * q; da(r, q < 1 && largo ? q * largo : undefined); } });
   };
   const marcha = (u: Unit, p: Punto, x: number, y: number): void => void va(p, x, y, 1800, (r, d) => {
-    if (d === undefined) { gestos.delete(u.id); rumbo.delete(u.id); } else { rumbo.set(u.id, r); gestos.set(u.id, { pose: A.paso(u, r, d), sacude: 0, alfa: 1 }); }
+    if (d === undefined) { gestos.delete(u.id); rumbo.delete(u.id); } else { rumbo.set(u.id, r); gestos.set(u.id, { pose: A.paso(u, r, d), sacude: 0, alfa: 1 }); son.pisa(0.5); }
   });
   const anda = (o: Actor, x: number, y: number, porCasilla: number): Promise<void> => {
     const n = Math.hypot(x - o.x, y - o.y);
-    return n ? va(o, x, y, n * porCasilla, (r, d) => { o.rumbo = r; o.d = d; }) : Promise.resolve();
+    let pie = 0;
+    return n ? va(o, x, y, n * porCasilla, (r, d) => { o.rumbo = r; o.d = d; if (d !== undefined && A.pisadas(d) > pie) { pie = A.pisadas(d); son.pisa(); } }) : Promise.resolve();
   };
   /** Toño corre por la calle, entra al fuerte por detrás y ocupa su puesto junto al cañón. */
   const llegaTono = async (): Promise<void> => {
@@ -613,6 +619,7 @@ function tocar(figura: Unit | null, suelo: Pos | null, justo: boolean): void {
   if (!justo && p && suelo && p.reach.some(t => t.x === suelo.x && t.y === suelo.y)) figura = null;
   const c = figura ? (p && p.u === figura ? destino(p) ?? figura : figura) : suelo;
   if (!c) return;
+  son.suena('toque', { fuerza: 0.7 });
   const { x, y } = c, o = E.unitAt(s, x, y);
   if (p && o && o.side === 'ht') {
     if (p.fase === 'blanco' && p.foe === o) return void commit();
@@ -647,8 +654,24 @@ $('info').onclick = e => {
 $('cards').onclick = () => void archive(); $('leer').onclick = () => void read();
 $('antes').onclick = () => { shown--; fichas(); }; $('luego').onclick = () => { shown++; fichas(); };
 wide.addEventListener('change', fichas);
-$('mute').onclick = () => { muted = !muted; $('mute').innerHTML = muted ? '<i class="ico mudo"></i><span>Sin sonido</span>' : '<i class="ico sonido"></i><span>Sonido</span>'; };
+/* Volumen: se abre sin detener la batalla y se recuerda. */
+function volumen(): void {
+  const { musica, efectos, mudo } = son.vol;
+  $('mute').innerHTML = mudo ? '<i class="ico mudo"></i><span>Sin sonido</span>' : '<i class="ico sonido"></i><span>Sonido</span>';
+  $('volmus').value = String(musica); $('volefe').value = String(efectos); $('volmus').disabled = $('volefe').disabled = mudo;
+  $('callar').textContent = mudo ? 'Activar el sonido' : 'Quitar el sonido';
+}
+const cambia = (v: Parameters<typeof son.ajusta>[0]): void => { son.ajusta(v); guarda('volumen', JSON.stringify(son.vol)); volumen(); };
+const abreVolumen = (si: boolean): void => { $('volumen').hidden = !si; $('mute').setAttribute('aria-expanded', String(si)); };
+volumen();
+$('mute').onclick = () => abreVolumen($('volumen').hidden !== false);
+$('volmus').oninput = () => cambia({ musica: Number($('volmus').value) });
+$('volefe').oninput = () => cambia({ efectos: Number($('volefe').value) });
+$('volefe').onchange = () => { son.suena('fusil'); }; // para oír cómo queda
+$('callar').onclick = () => cambia({ mudo: !son.vol.mudo });
+document.addEventListener('pointerdown', e => { if (e.target instanceof Element && !e.target.closest('#volumen,#mute')) abreVolumen(false); });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('volumen').hidden) { abreVolumen(false); $('mute').focus(); return; }
   if (e.key === 'Escape' && plan()) cancelar();
   if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey) { e.preventDefault(); void deshacer(); }
 });
@@ -657,6 +680,7 @@ $('end').onclick = () => void terminar();
 async function terminar(): Promise<void> {
   if (ocupado()) return;
   estado = { fase: 'ocupado' }; panel();
+  son.musica('marcha');
   await banner('Turno haitiano', 600);
   E.startEnemy(s);
   while (!terminada() && s.units.some(u => u.side === 'ht' && !u.done)) {
@@ -675,6 +699,7 @@ async function terminar(): Promise<void> {
   draw();
   if (w) await mirar(...haitianas().filter(u => !ya.has(u.id)));
   await banner(w ? (w.join ? 'Se juntan y atacan por nuestra derecha' : w.side === 'izquierdo' ? 'Otro ataque por nuestra izquierda, junto al río' : 'Otro ataque por nuestra derecha') : E.clock(s.turn), w ? 1300 : 700);
+  musicaDeTurno();
   await linea();
   if (w && w.side === 'derecho') card('derecha');
   const porTurno: Readonly<Record<number, FichaId>> = { 3: 'ocupacion', 5: 'fuerza', 8: 'rio' };
@@ -709,6 +734,7 @@ async function finish(): Promise<void> {
   DESPUES.forEach(k => seen.add(k));
   estado = { fase: 'ocupado' }; panel('<p>La batalla terminó.</p>');
   if (!over.win) {
+    son.remate('derrota');
     await celebrar(haitianas());
     await ask(`<h2>Santiago ha caído</h2><p>${over.why === 'ciudad' ? 'Una unidad haitiana entró en la ciudad.' : 'El ejército haitiano tomó dos fuertes.'} No fue lo que pasó en 1844: la línea aguantó.</p><p><b>Consejo:</b> deja los cañones en los fuertes, espera a que las columnas se acerquen a 2 casillas y guarda la reserva para tapar huecos.</p>${comparar(over)}${despues()}${pendientes()}`, 'Volver a intentar');
     return start(false);
@@ -716,7 +742,7 @@ async function finish(): Promise<void> {
   if (over.why === 'tiempo') $('clock').textContent = '5:00 p. m.';
   const c = await escena('tregua', haitianas());
   s.units = s.units.filter(u => u.side === 'dr'); draw();
-  await linea(); await celebrar(s.units);
+  await linea(); son.remate('victoria'); await celebrar(s.units);
   const nota = c === 'hoja' ? '<p>Mostraste la hoja falsa. Es lo que se cuenta que hicieron en 1844.</p>' : c === 'sinhoja' ? '<p>No mostraste la hoja falsa. Se cuenta que en 1844 sí lo hicieron.</p>' : '';
   const rank = !s.lost ? 'Ni una sola unidad perdida, como en el parte de Imbert.' : s.lost <= 3 ? 'Una defensa firme.' : 'Ganaste, pero a un precio alto.';
   await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p>${nota}${comparar(over)}${despues()}${pendientes()}`, 'Jugar otra vez');
@@ -729,12 +755,14 @@ async function start(first: boolean): Promise<void> {
       await ask('<h2>No se pudo cargar el mapa</h2><p>Revisa tu conexión e inténtalo otra vez.</p>', 'Volver a cargar');
       return location.reload();
     }
+    son.prepara();
     await escena('inicio', haitianas());
   }
   if (first) await ask(`<h2>Santiago, 30 de marzo de 1844</h2>
     <p>Defiende la ciudad del ejército haitiano. José María Imbert está al mando; tú das sus órdenes.</p>
     <ul><li>En cada turno, cada unidad puede actuar una vez: moverse, atacar o ambas cosas. No tienes que usarlas todas.</li><li>Resiste hasta las 5:00 p. m. (10 turnos).</li><li>Pierdes si el enemigo entra en Santiago o toma dos fuertes.</li><li>Los cañones hieren a varias unidades si vienen pegadas.</li><li>Arrastra el mapa para recorrerlo. Acércalo o aléjalo con dos dedos, la rueda del ratón o los botones. Si se juntan muchos soldados, toca «Desde arriba».</li></ul>
     <p class="src">Basado en trabajos de historiadores y en prensa; ningún historiador ha revisado aún el juego. Toño es un personaje inventado, y los diálogos son recreados. El mapa es esquemático, y los rostros y la ropa son una aproximación.</p>`, 'A las armas');
+  son.campo(true); musicaDeTurno();
   await mirar(...haitianas());
   await banner('12:00. Atacan por nuestra izquierda, junto al río', 1200);
   await linea();
@@ -742,5 +770,5 @@ async function start(first: boolean): Promise<void> {
   espera(); panel();
 }
 void start(true);
-declare global { interface Window { __game: { readonly s: State; readonly busy: boolean; readonly sitio: typeof campo.sitio } } }
-window.__game = { get s() { return s; }, get busy() { return ocupado(); }, sitio: campo.sitio };
+declare global { interface Window { __game: { readonly s: State; readonly busy: boolean; readonly sitio: typeof campo.sitio; readonly son: typeof son } } }
+window.__game = { get s() { return s; }, get busy() { return ocupado(); }, sitio: campo.sitio, son };

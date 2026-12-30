@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba de sonido</title>
+<style>
+@font-face{font-family:Charm;src:url(../letras/charm-400.woff2)}@font-face{font-family:Charm;font-weight:700;src:url(../letras/charm-700.woff2)}
+*{box-sizing:border-box}body{margin:0;background:#26382f;color:#22303a;font:20px/1.3 Charm,Georgia,serif}
+main{max-width:720px;margin:0 auto;padding:12px}section{background:#f6edd6;border:2px solid #5b3d22;border-radius:4px;padding:14px 16px;margin:0 0 12px}
+h1{color:#ffe9a8;font-size:30px;margin:6px 4px 10px}h2{color:#7a1c26;font-size:25px;margin:0 0 4px}p{margin:0 0 10px}
+.fila{display:flex;flex-wrap:wrap;gap:8px}button{font:700 19px/1.2 Charm,Georgia,serif;min-height:46px;padding:8px 14px;background:#fff6e0;border:2px solid #5b3d22;border-radius:4px;color:#3a2717;cursor:pointer}
+button.si{background:#a11f2c;color:#fff}button:focus-visible{outline:3px solid #f0b429}
+label{display:grid;grid-template-columns:9em 1fr;gap:10px;align-items:center;min-height:40px}input{width:100%;accent-color:#a11f2c}#paso{min-height:27px;font-weight:700;margin:10px 0 0}
+</style></head><body><main>
+<h1>Prueba de sonido</h1>
+<section><h2>Un turno completo</h2><p>Unos 45 segundos, como sonaría en el juego: tu turno, avanza el enemigo, combate y vuelve la calma.</p><div class="fila"><button id="turno">Escuchar un turno</button><button id="para">Parar todo</button></div><p id="paso" role="status"></p></section>
+<section><h2>Música de la batalla</h2><p>Es una sola pieza en tres capas. Cambia de momento mientras suena: la melodía no se corta.</p><div class="fila" id="capas"><button data-n="1">Tu turno</button><button data-n="2">Viene el enemigo</button><button data-n="3">Combate</button></div></section>
+<section><h2>Otras músicas</h2><div class="fila" id="otras"><button data-m="recuerdo">Toño recuerda</button><button data-m="victoria">Santiago resiste</button><button data-m="derrota">Derrota</button></div></section>
+<section><h2>Efectos</h2><div class="fila" id="fx"></div></section>
+<section><h2>Como suena hoy</h2><div class="fila" id="hoy"><button data-h="art">Cañón</button><button data-h="charge">Carga</button><button data-h="shot">Fusil</button></div></section>
+<section><h2>Volumen</h2><label>Música <input type="range" id="vm" min="0" max="100" value="30"></label><label>Efectos <input type="range" id="ve" min="0" max="100" value="40"></label><label>Ambiente <input type="range" id="va" min="0" max="100" value="30"></label></section>
+</main><script>
+const $=i=>document.getElementById(i),EF={canon:'Cañón, bala',metralla:'Cañón, metralla',fusil:'Fusil',choque:'Machete',galope:'Caballería',paso:'Pasos',papel:'Papel',toque:'Botón',campo:'Río y pájaros'};
+const CAPAS=['batalla-1-calma','batalla-2-marcha','batalla-3-combate'],LARGO=64*4*60/88;
+let ac,gm,ge,ga,capas=null,nivel=0,suelto=null,amb=null,relojes=[];const buf=new Map();
+const vol=i=>($(i).value/100)**2;
+function abre(){if(!ac){ac=new AudioContext();const c=ac.createDynamicsCompressor();c.threshold.value=-10;c.connect(ac.destination);[gm,ge,ga]=['vm','ve','va'].map(i=>{const g=ac.createGain();g.gain.value=vol(i);g.connect(c);$(i).oninput=()=>g.gain.setTargetAtTime(vol(i),ac.currentTime,.05);return g})}return ac.resume()}
+const trae=n=>{if(!buf.has(n))buf.set(n,fetch('../sonido/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b)));return buf.get(n)};
+function lanza(b,sal,{bucle,t=0,g=1}={}){const s=ac.createBufferSource(),v=ac.createGain();v.gain.value=g;s.buffer=b;if(bucle){s.loop=true;const de=Math.max(0,b.duration-bucle)>.01?1105/b.sampleRate:0;s.loopStart=de;s.loopEnd=de+bucle;s.start(t,de)}else s.start(t);s.connect(v).connect(sal);return{s,v}}
+const baja=(x,seg=1)=>{if(!x)return;x.v.gain.setTargetAtTime(0,ac.currentTime,seg/3);x.s.stop(ac.currentTime+seg*2)};
+function marca(){document.querySelectorAll('#capas button').forEach(b=>b.classList.toggle('si',+b.dataset.n===nivel))}
+async function pon(n){await abre();if(!capas){baja(suelto);suelto=null;const b=await Promise.all(CAPAS.map(trae)),t=ac.currentTime+.08;capas=b.map(x=>lanza(x,gm,{bucle:LARGO,t,g:0}))}
+ nivel=n;capas.forEach((c,i)=>c.v.gain.setTargetAtTime(i<n?(i===0&&n===3?.75:1):0,ac.currentTime,n?.5:.4));marca()}
+function callaCapas(){if(capas)capas.forEach(c=>baja(c));capas=null;nivel=0;marca()}
+async function otra(n){await abre();callaCapas();baja(suelto,.5);const b=await trae(n);suelto=lanza(b,gm,{bucle:n==='recuerdo'?24*6*.27:0,t:ac.currentTime+.05,g:1.2})}
+async function ef(n){await abre();if(n==='paso'){const b=await trae(n);for(let i=0;i<5;i++)lanza(b,ge,{t:ac.currentTime+.05+i*.34}).s.playbackRate.value=.92+Math.random()*.16;return}if(n==='campo'){if(amb){baja(amb);amb=null}else amb=lanza(await trae(n),ga,{bucle:24,g:1.6});$('fx').querySelector('[data-e=campo]').classList.toggle('si',!!amb);return}
+ lanza(await trae(n),ge,{g:.94+Math.random()*.12}).s.playbackRate.value=.95+Math.random()*.1;
+ if(/canon|metralla/.test(n)){const g=gm.gain,t=ac.currentTime;g.cancelScheduledValues(t);g.setTargetAtTime(vol('vm')*.45,t,.03);g.setTargetAtTime(vol('vm'),t+.7,.4)}}
+function hoy(k){const len={art:.55,charge:.3,shot:.14}[k],b=ac.createBuffer(1,ac.sampleRate*len,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const n=ac.createBufferSource(),f=ac.createBiquadFilter(),v=ac.createGain();n.buffer=b;f.type='lowpass';f.frequency.value={art:320,charge:900,shot:2200}[k];v.gain.value=k==='art'?.9:.3;n.connect(f).connect(v).connect(ge);n.start()}
+function para(){relojes.forEach(clearTimeout);relojes=[];if(!ac)return;callaCapas();baja(suelto,.3);suelto=null;if(amb)ef('campo');$('paso').textContent='';$('turno').classList.remove('si')}
+const PASOS=[[0,'Tu turno: piensas con calma',()=>{pon(1);if(!amb)ef('campo')}],[9,0,()=>ef('toque')],[10,0,()=>ef('paso')],[13,0,()=>ef('fusil')],[16,'Terminas el turno: avanza la columna haitiana',()=>{ef('papel');pon(2)}],[18.5,0,()=>ef('paso')],[20.5,0,()=>ef('galope')],[23,'Combate',()=>pon(3)],[24,0,()=>ef('fusil')],[26.3,0,()=>ef('choque')],[28.5,0,()=>ef('canon')],[32,0,()=>ef('metralla')],[34.5,0,()=>ef('fusil')],[37,'Vuelve tu turno',()=>{ef('papel');pon(1)}],[46,'',para]];
+$('turno').onclick=async()=>{para();await abre();$('paso').textContent='Cargando…';await Promise.all([...CAPAS,...Object.keys(EF)].map(trae));$('turno').classList.add('si');for(const[t,x,f]of PASOS)relojes.push(setTimeout(()=>{if(x)$('paso').textContent=x;f()},t*1000))};
+$('para').onclick=para;
+$('capas').onclick=e=>e.target.dataset.n&&pon(+e.target.dataset.n);$('otras').onclick=e=>e.target.dataset.m&&otra(e.target.dataset.m);
+$('fx').innerHTML=Object.entries(EF).map(([k,v])=>`<button data-e="${k}">${v}</button>`).join('');$('fx').onclick=e=>e.target.dataset.e&&ef(e.target.dataset.e);
+$('hoy').onclick=async e=>{const h=e.target.dataset.h;if(h){await abre();hoy(h)}};
+</script></body></html>

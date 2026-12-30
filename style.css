@@ -16,6 +16,10 @@ html,body{height:100%;margin:0}
 *{scrollbar-color:var(--line) transparent;scrollbar-width:thin}
 body{background:#26382f;color:var(--ink);font:20px/1.25 var(--pluma);display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 header{display:flex;align-items:center;gap:8px;background:linear-gradient(#1c4a86,#143763);color:#fff;padding:6px 10px;border-bottom:3px double var(--oro)}
+#volumen{position:absolute;right:8px;top:54px;z-index:20;width:min(300px,calc(100vw - 16px));padding:4px 8px 8px;color:var(--ink);border:10px solid transparent;border-image:var(--hoja) 30 fill/30px/0 round;--liso:linear-gradient(#f6edd6,#f6edd6);background:var(--liso) center/calc(100% - 14px) calc(100% - 50px) no-repeat border-box,var(--liso) center/calc(100% - 50px) calc(100% - 14px) no-repeat border-box;filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
+#volumen label{display:grid;grid-template-columns:4.2em 1fr;align-items:center;gap:8px;min-height:44px}
+#volumen input{width:100%;height:32px;margin:0;accent-color:#a11f2c}
+#volumen button{width:100%;min-height:44px}
 h1{font:700 22px/1.1 var(--pluma);margin:0;white-space:nowrap}
 #clock{margin:0 auto 0 4px;white-space:nowrap;font-size:18px}
 button{font-family:inherit;font-size:19px;font-weight:700;line-height:1.2;white-space:nowrap;min-height:42px;padding:8px 12px;border:1px solid transparent;border-image:var(--tira) 9 fill/9px/0 round;--fondo:#f8eed6;--liso:linear-gradient(var(--fondo),var(--fondo));background:var(--liso) center/calc(100% - 6px) calc(100% - 18px) no-repeat border-box,var(--liso) center/calc(100% - 18px) calc(100% - 6px) no-repeat border-box;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35));color:#3a2717;cursor:pointer}
