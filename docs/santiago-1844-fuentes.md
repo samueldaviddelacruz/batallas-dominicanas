@@ -18,6 +18,7 @@ La etiqueta de una ficha es la de su afirmación más débil. `bun run test` com
 
 | Ficha | Etiqueta | Motivo |
 |---|---|---|
+| `bandera` | En debate | El cónsul Saint-Denys, citado por Orlando Inoa en [Diario Libre](https://www.diariolibre.com/especiales/la-bandera-dominicana-sueno-acariciado-por-juan-pablo-duarte-EY9111024); [Estrella Gómez, Clío 204 (2022)](https://catalogo.academiadominicanahistoria.org.do/opac-tmpl/files/clio/Clio-2022-204-131-160.pdf). La fecha del cambio se discute. Detalles en `bandera-1844.md` |
 | `ocupacion` | Documentado | Fechas, abolición, despojo y cierre de la universidad: [DO] y [WO] |
 | `izquierda` | Documentado | Parte de Imbert en [BE] p. 55; [WP] |
 | `metralla` | Documentado | Parte de Imbert en [BE] p. 56; juicio de Beras, p. 63; [EC] |

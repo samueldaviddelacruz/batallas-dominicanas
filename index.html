@@ -3,13 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Santiago, 30 de marzo de 1844</title>
+<title>Batallas Dominicanas</title>
 <link rel="preload" href="letras/charm-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="letras/charm-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=go7pomk5">
+<link rel="stylesheet" href="style.css?v=3rxfyb7z">
 </head>
 <body>
-<header>
+<section id="portada" aria-label="Portada">
+  <canvas id="cielo" aria-hidden="true"></canvas>
+  <div id="titulo" hidden>
+    <h2><span>Batallas</span> <span>Dominicanas</span></h2>
+    <p>La guerra por la Independencia</p>
+    <nav id="menu">
+      <button id="jugar" class="main">Jugar<small>Santiago, 1844</small></button>
+      <button disabled>Batallas<small>Muy pronto</small></button>
+      <button id="opciones">Opciones</button>
+    </nav>
+  </div>
+  <button id="banderin" aria-label="¿Por qué la bandera es distinta?" title="¿Por qué la bandera es distinta?" hidden><i>?</i></button>
+  <button id="toca"><span>Toca para comenzar</span></button>
+</section>
+<header inert>
   <h1>Santiago, 1844</h1>
   <p id="clock" aria-live="polite"></p>
   <button id="cards"><i class="ico fichas"></i><span>Fichas</span></button>
@@ -20,7 +34,7 @@
     <button id="callar">Quitar el sonido</button>
   </div>
 </header>
-<main>
+<main inert>
   <div id="wrap"><div id="vista"><canvas id="board" aria-label="Mapa de la batalla. El oeste queda abajo a la derecha."></canvas></div><div id="zoom"><button id="mas" aria-label="Acercar" title="Acercar"><i class="ico mas"></i></button><button id="menos" aria-label="Alejar" title="Alejar"><i class="ico menos"></i></button><button id="todo" title="Ver todo el mapa"><i class="ico todo"></i><span>Ver todo</span></button><button id="vistas"><i class="ico arriba"></i><span>Desde arriba</span></button></div><div id="banner" role="status"></div><div id="globo" role="status" hidden></div></div>
   <section id="panel">
     <div id="info" aria-live="polite"></div>
@@ -48,6 +62,6 @@
   </section>
 </main>
 <dialog id="dlg" tabindex="-1"><div id="dlgbody"></div><div id="dlgbtns"></div></dialog>
-<script src="js/juego.js?v=bs06pinr"></script>
+<script src="js/juego.js?v=1ag1v9wh"></script>
 </body>
 </html>

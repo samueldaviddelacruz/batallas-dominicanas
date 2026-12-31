@@ -1,6 +1,6 @@
 # Game Design Document
 
-Working title: **Batallas de la historia dominicana** · Status: playable prototype, one battle · Updated: 2026-12-26
+Working title: **Batallas Dominicanas** · Status: playable prototype, one battle · Updated: 2026-12-31
 
 This file records what the game is and why. Exact numbers live in `src/engine.ts`; if they disagree, the code is right
 and this file needs an update. Historical claims live in `docs/`.
@@ -188,9 +188,25 @@ Art is one of the project's biggest challenges, so:
 
 Each new battle needs a fact file before any map or card, and one mechanic of its own.
 
+### Screens around the battles (creator's plan, 2026-12-31; first tap, title and options built)
+
+First tap → game intro → title → missions → mission intro → battle → "Tu batalla y la real" → back to missions. Options open from the title.
+
+| Screen | Idea |
+|---|---|
+| First tap | Browsers block sound until the player touches the page |
+| Game intro | A few drawn slides with small movements, not video. Can be skipped and replayed |
+| Title | Built: name, moving landscape, music, play, options; tapping the flag explains why it differs from today's. Missing: continue, battles |
+| Options | Built: volume. Missing: text size, less movement, erase progress, credits and sources |
+| Missions | A map of the country, because the battles happened all over it. Grouped by campaign, with real dates even if Santiago is played first |
+| Mission intro | Who is coming and why the place matters, then the scene on the map (built for Santiago) |
+| Gallery (later) | The flag and the coat of arms, 1844 beside today, unlocked by winning battles. Later battles may need a different flag (`docs/bandera-1844.md`) |
+
+Next: game intro, El Memiso, then the missions map once there are two battles.
+
 ## 10. Open questions
 
-- Final title.
+- Final title. **Batallas Dominicanas** for now (creator, 2026-12-31).
 - Should the river be playable, or stay as a card?
 - Should players see the next wave in advance?
 - Should weakened Haitian units retreat? Today the truce usually comes with two to five units left.

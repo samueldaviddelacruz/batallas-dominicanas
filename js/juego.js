@@ -364,7 +364,10 @@
   var CA = ["Cassá, Historia de la República Dominicana (2009), p. 124"];
   var DO = ["Diario Libre (2017)", "https://www.diariolibre.com/especiales/la-dominacion-haitiana-sacudio-a-la-poblacion-de-la-epoca-DX6154713"];
   var WO = ["Wikipedia: Ocupación haitiana", "https://es.wikipedia.org/wiki/Ocupaci%C3%B3n_haitiana_de_Santo_Domingo"];
+  var BA = ["Diario Libre (2018)", "https://www.diariolibre.com/especiales/la-bandera-dominicana-sueno-acariciado-por-juan-pablo-duarte-EY9111024"];
+  var ES = ["Estrella Gómez, Clío 204 (2022), pp. 134-146", "https://catalogo.academiadominicanahistoria.org.do/opac-tmpl/files/clio/Clio-2022-204-131-160.pdf"];
   var FICHAS = {
+    bandera: { tag: "deb", title: "¿Por qué la bandera es distinta?", text: "En 1844, el cónsul francés describió la bandera dominicana con dos bandas horizontales, azul y roja, cortadas por una cruz blanca. Varios historiadores dicen que esa fue la primera versión, y que los colores se alternaron después. No hay acuerdo sobre la fecha: muchos la ponen en la Constitución de noviembre de 1844, y otros, años más tarde. No lleva escudo: en lo que leímos, las armas de la República se describen por primera vez en esa Constitución. No encontramos ningún documento que diga si había una bandera en los fuertes de Santiago.", src: [BA, ES] },
     ocupacion: { tag: "doc", title: "22 años de ocupación haitiana", text: "El presidente haitiano Jean-Pierre Boyer entró en Santo Domingo el 9 de febrero de 1822. Su gobierno abolió la esclavitud, y al principio tuvo apoyo entre la gente común. También despojó de tierras y bienes a propietarios y a la Iglesia, y la universidad cerró. La ocupación terminó con la independencia, el 27 de febrero de 1844.", src: [DO, WO] },
     izquierda: { tag: "doc", title: "El primer golpe, por la izquierda", text: "Según el parte de Imbert, el combate empezó a las doce. La primera columna haitiana, con la caballería delante, fue hacia la izquierda, el punto más débil de la defensa. El comandante Achille Michel corrió a reforzarla con la mitad de los hombres del centro.", src: [BE("p. 55"), WP] },
     metralla: { tag: "doc", title: "Metralla contra columnas cerradas", text: "Los artilleros dejaron avanzar de frente a la columna cerrada y dispararon metralla contra ella. El parte de Imbert dice que el cañón de la derecha abrió en el centro «un claro espantoso». Para el historiador Elpidio Beras, la metralla decidió la batalla.", src: [BE("pp. 56 y 63"), EC] },
@@ -1630,6 +1633,129 @@
     return { suena, pisa, musica, campo, remate, ajusta, prepara, vol, mira };
   }
 
+  // src/portada.ts
+  var RUTA = "pruebas/arte/portada-1/";
+  var VERSION2 = 1;
+  var VISTAS = {
+    ancha: { rio: [270, 205, 350, 95], asta: [436, 318, 168] },
+    alta: { rio: [130, 333, 230, 82], asta: [92, 474, 338] }
+  };
+  var W2 = 60;
+  var H2 = 40;
+  var CRUZ2 = 8;
+  function enPantalla(c, img, hueco) {
+    const k = Math.max(hueco.width / img.width, hueco.height / img.height);
+    return { x: (hueco.width - img.width * k) / 2 + c.x * k, y: hueco.height - (img.height - c.y) * k, w: c.w * k, h: c.h * k };
+  }
+  function crearPortada(lienzo, g, quieto, alPoner) {
+    const alta = matchMedia("(max-aspect-ratio:9/10)");
+    let img = null, brillos = [], t = 0, cual = "ancha";
+    const caja = (col, x, y, w, h) => {
+      g.fillStyle = col;
+      g.fillRect(x, y, w, h);
+    };
+    function bandera() {
+      const [x, pie, punta] = VISTAS[cual].asta;
+      caja("#2b1712", x - 2, punta - 3, 4, pie - punta + 3);
+      caja("#8a5a34", x - 1, punta - 2, 2, pie - punta + 2);
+      caja("#2b1712", x - 3, punta - 8, 6, 6);
+      caja("#d9a441", x - 2, punta - 7, 4, 4);
+      caja("#ffe08a", x - 1, punta - 7, 2, 1);
+      [[4, -5], [7, -4], [9, -3], [11, -2], [12, -1], [13, 0], [13, 1]].forEach(([a = 0, b = 0]) => {
+        caja("#3a1c17", x - a - 1, pie + b, a * 2 + 2, 1);
+        caja(b < -3 ? "#b4683c" : "#8a4a2e", x - a, pie + b, a * 2, 1);
+      });
+      for (const [a, b, w, h] of [[-12, -3, 8, 6], [4, -3, 9, 6], [-4, -1, 8, 5]]) {
+        caja("#16121a", x + a + 1, pie + b, w - 2, h);
+        caja("#16121a", x + a, pie + b + 1, w, h - 2);
+        caja("#5d5350", x + a + 1, pie + b + 1, w - 2, h - 2);
+        caja("#a08a6c", x + a + 1, pie + b + 1, w - 2, 1);
+      }
+      const onda = (i) => Math.sin(i / 8 - t / 3.2) * 3.2 * Math.min(1, i / 22);
+      for (let i = -1;i <= W2; i++) {
+        const y = punta + Math.round(onda(i)), px = x + 2 + i, luz = onda(i + 2) - onda(i - 2);
+        caja("#2b1712", px, y - 1, 1, H2 + 2);
+        if (i < 0 || i === W2)
+          continue;
+        const [azul, rojo, blanco] = luz > 0.9 ? ["#3f68b8", "#dd4a42", "#fffdf2"] : luz < -0.9 ? ["#1c3a78", "#8f2027", "#cfc0a8"] : ["#28509e", "#c22f30", "#f3ead4"];
+        caja(blanco, px, y, 1, H2);
+        if (i >= (W2 - CRUZ2) / 2 && i < (W2 + CRUZ2) / 2)
+          continue;
+        caja(azul, px, y, 1, (H2 - CRUZ2) / 2);
+        caja(rojo, px, y + (H2 + CRUZ2) / 2, 1, (H2 - CRUZ2) / 2);
+      }
+      for (const a of [2, H2 - 5]) {
+        caja("#2b1712", x - 3, punta + a - 1, 7, 4);
+        caja("#e6cf9a", x - 2, punta + a, 5, 2);
+      }
+    }
+    function pinta() {
+      if (!img)
+        return;
+      g.drawImage(img, 0, 0);
+      if (quieto)
+        return bandera();
+      for (const [x, y, f] of brillos) {
+        const n = (t + f) % 40;
+        if (n < 4)
+          caja("#fffbe6", x - 1, y, 3, 1);
+        else if (n > 20 && n < 30)
+          caja("#8fb9c4", x, y, 1, 1);
+      }
+      bandera();
+      [[0, 0], [11, 6], [-12, 7], [23, 13]].forEach(([a = 0, b = 0], i) => {
+        const x = (t * 0.8 + a + lienzo.width * 0.1) % (lienzo.width + 60) - 30 | 0, y = lienzo.height * 0.33 + b + Math.sin(t / 14 + i) * 2 | 0, alas = (t + i * 2) % 8 < 4 ? -1 : 1;
+        for (let u = -3;u <= 3; u++)
+          caja("#5a3148", x + u, y + (Math.abs(u) > 1 ? alas : 0), 1, 1);
+      });
+    }
+    function coloca() {
+      if (!img)
+        return;
+      const [x, , punta] = VISTAS[cual].asta;
+      alPoner(enPantalla({ x: x - 4, y: punta - 9, w: W2 + 10, h: H2 + 16 }, img, { width: lienzo.clientWidth, height: lienzo.clientHeight }));
+    }
+    async function carga() {
+      const k = alta.matches ? "alta" : "ancha", i = new Image;
+      i.src = `${RUTA}${k}.png?v=${VERSION2}`;
+      try {
+        await i.decode();
+      } catch {
+        return;
+      }
+      if (k !== (alta.matches ? "alta" : "ancha"))
+        return;
+      cual = k;
+      lienzo.width = i.width;
+      lienzo.height = i.height;
+      g.drawImage(i, 0, 0);
+      const [x, y, w, h] = VISTAS[k].rio, d = g.getImageData(x, y, w, h).data;
+      brillos = [];
+      for (let p = 0;p < w * h; p++)
+        if ((d[p * 4] ?? 0) > 215 && (d[p * 4 + 1] ?? 0) > 200 && (d[p * 4 + 2] ?? 0) > 150)
+          brillos.push([x + p % w, y + (p / w | 0), Math.random() * 40 | 0]);
+      img = i;
+      pinta();
+      coloca();
+    }
+    const reloj = quieto ? 0 : setInterval(() => {
+      if (!document.hidden) {
+        t++;
+        pinta();
+      }
+    }, 100);
+    const mide = new ResizeObserver(coloca);
+    mide.observe(lienzo);
+    alta.addEventListener("change", carga);
+    carga();
+    return { cierra() {
+      clearInterval(reloj);
+      mide.disconnect();
+      alta.removeEventListener("change", carga);
+      img = null;
+    } };
+  }
+
   // src/ui.ts
   var IDS = {
     board: HTMLCanvasElement,
@@ -1670,6 +1796,13 @@
     volmus: HTMLInputElement,
     volefe: HTMLInputElement,
     callar: HTMLButtonElement,
+    portada: HTMLElement,
+    cielo: HTMLCanvasElement,
+    titulo: HTMLElement,
+    toca: HTMLButtonElement,
+    jugar: HTMLButtonElement,
+    opciones: HTMLButtonElement,
+    banderin: HTMLButtonElement,
     avanza: HTMLElement,
     dlgbody: HTMLElement,
     dlgbtns: HTMLElement
@@ -1729,7 +1862,7 @@
   var musicaDeTurno = () => son.musica(s.turn >= MAX_TURN - 1 || tomados().length ? "marcha" : "calma");
   document.addEventListener("click", (e) => {
     const o = e.target instanceof Element ? e.target : null, b = o?.closest("button");
-    if (o?.closest("#cards,#leer,#antes,#luego,.porque,#dlgbtns,#escena,summary"))
+    if (o?.closest("#cards,#banderin,#leer,#antes,#luego,.porque,#dlgbtns,#escena,summary"))
       son.suena("papel");
     else if (b)
       son.suena("toque");
@@ -2697,10 +2830,12 @@
   };
   $("callar").onclick = () => cambia({ mudo: !son.vol.mudo });
   document.addEventListener("pointerdown", (e) => {
-    if (e.target instanceof Element && !e.target.closest("#volumen,#mute"))
+    if (e.target instanceof Element && !e.target.closest("#volumen,#mute,#dlg"))
       abreVolumen(false);
   });
   document.addEventListener("keydown", (e) => {
+    if ($("dlg").open || !$("portada").hidden)
+      return;
     if (e.key === "Escape" && !$("volumen").hidden) {
       abreVolumen(false);
       $("mute").focus();
@@ -2826,7 +2961,6 @@
         await ask("<h2>No se pudo cargar el mapa</h2><p>Revisa tu conexión e inténtalo otra vez.</p>", "Volver a cargar");
         return location.reload();
       }
-      son.prepara();
       await escena("inicio", haitianas());
     }
     if (first)
@@ -2843,7 +2977,37 @@
     espera();
     panel();
   }
-  start(true);
+  var pulsa = (b) => new Promise((r) => {
+    b.addEventListener("click", () => r(), { once: true });
+  });
+  async function opciones() {
+    const v = $("volumen"), casa = v.parentElement, cierre = ask("<h2>Opciones</h2>", "Cerrar");
+    $("dlgbody").append(v);
+    v.hidden = false;
+    await cierre;
+    v.hidden = true;
+    casa?.append(v);
+  }
+  async function portada() {
+    const deBatalla = document.querySelectorAll("header,main"), b = $("banderin");
+    const paisaje = crearPortada($("cielo"), lienzo($("cielo")), calm, (c) => {
+      b.style.cssText = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px`;
+    });
+    $("opciones").onclick = () => void opciones();
+    b.onclick = () => void ask(fichaHTML("bandera"), "Cerrar");
+    await pulsa($("toca"));
+    $("toca").hidden = true;
+    $("titulo").hidden = b.hidden = false;
+    $("jugar").focus({ preventScroll: true });
+    son.musica("recuerdo");
+    son.prepara();
+    await pulsa($("jugar"));
+    paisaje.cierra();
+    $("portada").hidden = true;
+    deBatalla.forEach((e) => e.removeAttribute("inert"));
+    return start(true);
+  }
+  portada();
   window.__game = { get s() {
     return s;
   }, get busy() {

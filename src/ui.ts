@@ -6,6 +6,7 @@ import type { EscenaInicial, Ficha, FichaId, FraseId, Linea, Movimiento, Ramal }
 import { crearCampo } from './campo';
 import type { Actor, Efecto, Figura, Gesto, Habla, Marcas, Punto, Toma } from './campo';
 import { crearSonido, leeVolumen } from './sonido';
+import { crearPortada } from './portada';
 import * as A from './animar';
 import type { Clip } from './animar';
 
@@ -18,6 +19,7 @@ const IDS = {
   clock: HTMLElement, wrap: HTMLElement, vista: HTMLElement, banner: HTMLElement, globo: HTMLElement, panel: HTMLElement, info: HTMLElement,
   completa: HTMLElement, paso: HTMLElement, cual: HTMLElement, escena: HTMLElement, bocadillo: HTMLElement, pico: HTMLElement, voz: HTMLElement, nota: HTMLElement, texto: HTMLElement,
   volumen: HTMLElement, volmus: HTMLInputElement, volefe: HTMLInputElement, callar: HTMLButtonElement,
+  portada: HTMLElement, cielo: HTMLCanvasElement, titulo: HTMLElement, toca: HTMLButtonElement, jugar: HTMLButtonElement, opciones: HTMLButtonElement, banderin: HTMLButtonElement,
   avanza: HTMLElement, dlgbody: HTMLElement, dlgbtns: HTMLElement,
 } as const;
 function $<K extends keyof typeof IDS>(id: K): InstanceType<(typeof IDS)[K]> {
@@ -81,7 +83,7 @@ const musicaDeTurno = (): void => son.musica(s.turn >= E.MAX_TURN - 1 || tomados
 /* Los botones suenan a botón; lo que se lee, a papel. */
 document.addEventListener('click', e => {
   const o = e.target instanceof Element ? e.target : null, b = o?.closest('button');
-  if (o?.closest('#cards,#leer,#antes,#luego,.porque,#dlgbtns,#escena,summary')) son.suena('papel'); else if (b) son.suena('toque');
+  if (o?.closest('#cards,#banderin,#leer,#antes,#luego,.porque,#dlgbtns,#escena,summary')) son.suena('papel'); else if (b) son.suena('toque');
 }, true); // antes que nadie: los botones de las escenas detienen el toque
 
 /* ---------- Dibujo ---------- */
@@ -692,8 +694,9 @@ $('volmus').oninput = () => cambia({ musica: Number($('volmus').value) });
 $('volefe').oninput = () => cambia({ efectos: Number($('volefe').value) });
 $('volefe').onchange = () => { son.suena('fusil'); }; // para oír cómo queda
 $('callar').onclick = () => cambia({ mudo: !son.vol.mudo });
-document.addEventListener('pointerdown', e => { if (e.target instanceof Element && !e.target.closest('#volumen,#mute')) abreVolumen(false); });
+document.addEventListener('pointerdown', e => { if (e.target instanceof Element && !e.target.closest('#volumen,#mute,#dlg')) abreVolumen(false); });
 document.addEventListener('keydown', e => {
+  if ($('dlg').open || !$('portada').hidden) return;
   if (e.key === 'Escape' && !$('volumen').hidden) { abreVolumen(false); $('mute').focus(); return; }
   if (e.key === 'Escape' && (plan() || mirado())) cancelar();
   if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey) { e.preventDefault(); void deshacer(); }
@@ -778,7 +781,6 @@ async function start(first: boolean): Promise<void> {
       await ask('<h2>No se pudo cargar el mapa</h2><p>Revisa tu conexión e inténtalo otra vez.</p>', 'Volver a cargar');
       return location.reload();
     }
-    son.prepara();
     await escena('inicio', haitianas());
   }
   if (first) await ask(`<h2>Santiago, 30 de marzo de 1844</h2>
@@ -792,6 +794,27 @@ async function start(first: boolean): Promise<void> {
   card('izquierda');
   espera(); panel();
 }
-void start(true);
+/* ---------- Portada ---------- */
+const pulsa = (b: HTMLButtonElement): Promise<void> => new Promise(r => { b.addEventListener('click', () => r(), { once: true }); });
+/** Los mismos controles de volumen de la batalla, prestados al diálogo mientras está abierto. */
+async function opciones(): Promise<void> {
+  const v = $('volumen'), casa = v.parentElement, cierre = ask('<h2>Opciones</h2>', 'Cerrar');
+  $('dlgbody').append(v); v.hidden = false;
+  await cierre;
+  v.hidden = true; casa?.append(v);
+}
+async function portada(): Promise<void> {
+  const deBatalla = document.querySelectorAll('header,main'), b = $('banderin');
+  const paisaje = crearPortada($('cielo'), lienzo($('cielo')), calm, c => { b.style.cssText = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px`; });
+  $('opciones').onclick = () => void opciones();
+  b.onclick = () => void ask(fichaHTML('bandera'), 'Cerrar');
+  await pulsa($('toca')); // los navegadores no dejan sonar nada antes del primer toque
+  $('toca').hidden = true; $('titulo').hidden = b.hidden = false; $('jugar').focus({ preventScroll: true });
+  son.musica('recuerdo'); son.prepara();
+  await pulsa($('jugar'));
+  paisaje.cierra(); $('portada').hidden = true; deBatalla.forEach(e => e.removeAttribute('inert'));
+  return start(true);
+}
+void portada();
 declare global { interface Window { __game: { readonly s: State; readonly busy: boolean; readonly sitio: typeof campo.sitio; readonly son: typeof son } } }
 window.__game = { get s() { return s; }, get busy() { return ocupado(); }, sitio: campo.sitio, son };
