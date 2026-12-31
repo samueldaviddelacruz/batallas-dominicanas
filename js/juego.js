@@ -1373,8 +1373,15 @@
   var EFECTOS = ["canon", "metralla", "fusil", "choque", "galope", "paso", "papel", "toque"];
   var NIVEL = { nada: 0, recuerdo: 0, calma: 1, marcha: 2, combate: 3 };
   var LARGO = 64 * 4 * 60 / 88;
-  var RECUERDO = 24 * 6 * 0.27;
   var CAMPO = 24;
+  var RECUERDO = 24 * 6 * 0.27;
+  function bucle(s, b, vuelta, desde) {
+    const extra = b.duration - vuelta > 0.04 ? 1105 / 24000 : 0;
+    s.loop = true;
+    s.loopStart = extra;
+    s.loopEnd = extra + vuelta;
+    return extra + desde % vuelta;
+  }
   var ANTES = { choque: 0.15, fusil: 0.05 };
   var LEJOS = { musica: 30, efectos: 40, mudo: false };
   function leeVolumen(txt) {
@@ -1390,7 +1397,7 @@
   }
   var curva = (n) => (n / 100) ** 2;
   function crearSonido(vol) {
-    let mesa = null, quiere = "nada", capas = null, suelta = null, ambiente = null, conCampo = false;
+    let mesa = null, quiere = "nada", cero = 0, capas = null, suelta = null, ambiente = null, conCampo = false;
     const bytes = new Map, listos = new Map;
     const baja = (n) => {
       let p = bytes.get(n);
@@ -1442,13 +1449,8 @@
       v.gain.value = o.g ?? 1;
       s.playbackRate.value = o.ritmo ?? 1;
       let de = o.desde ?? 0;
-      if (o.vuelta) {
-        const extra = b.duration - o.vuelta > 0.04 ? 1105 / 24000 : 0;
-        s.loop = true;
-        s.loopStart = extra;
-        s.loopEnd = extra + o.vuelta;
-        de = extra + de % o.vuelta;
-      }
+      if (o.vuelta)
+        de = bucle(s, b, o.vuelta, de);
       s.connect(v).connect(a);
       s.start(o.t ?? 0, de);
       return { s, v };
@@ -1510,7 +1512,7 @@
         if (quiere === "recuerdo" && !suelta)
           trae("recuerdo", ac).then((b) => {
             if (quiere === "recuerdo" && !suelta)
-              suelta = lanza(b, m.aparta, ac, { vuelta: RECUERDO, t: ac.currentTime + 0.05, g: 1.2 });
+              suelta = lanza(b, m.aparta, ac, { vuelta: RECUERDO, t: ac.currentTime + 0.05, desde: cero ? (performance.now() - cero) / 1000 + 0.05 : 0, g: 1.2 });
           }).catch(() => {});
         if (quiere === "nada") {
           apaga(suelta, 1);
@@ -1592,8 +1594,9 @@
       ultimo = t;
       suena("paso", { fuerza, ritmo: 0.9 + Math.random() * 0.2 });
     }
-    function musica(q) {
+    function musica(q, va = 0) {
       quiere = q;
+      cero = va ? performance.now() - va * 1000 : 0;
       ponte();
     }
     function campo(si) {
@@ -1649,7 +1652,7 @@
   }
   function crearPortada(lienzo, g, quieto, alPoner) {
     const alta = matchMedia("(max-aspect-ratio:9/10)");
-    let img = null, brillos = [], t = 0, cual = "ancha";
+    let img = null, brillos = [], t = 0, tapada = false, cual = "ancha";
     const caja = (col, x, y, w, h) => {
       g.fillStyle = col;
       g.fillRect(x, y, w, h);
@@ -1739,7 +1742,7 @@
       coloca();
     }
     const reloj = quieto ? 0 : setInterval(() => {
-      if (!document.hidden) {
+      if (!document.hidden && !tapada) {
         t++;
         pinta();
       }
@@ -1748,12 +1751,887 @@
     mide.observe(lienzo);
     alta.addEventListener("change", carga);
     carga();
-    return { cierra() {
-      clearInterval(reloj);
-      mide.disconnect();
-      alta.removeEventListener("change", carga);
-      img = null;
-    } };
+    return {
+      tapa(si) {
+        tapada = si;
+      },
+      cierra() {
+        clearInterval(reloj);
+        mide.disconnect();
+        alta.removeEventListener("change", carga);
+        img = null;
+      }
+    };
+  }
+
+  // src/intro-guion.ts
+  var DIA = 9.8;
+  var D = { ocaso: [15, 21.6], fin: 22.6 };
+  var JURA = DIA + 22.8;
+  var V = { prende: [0.6, 4.2], apaga: 13 };
+  var NOCHE = JURA + 13.4;
+  var T2 = { tiro: 1.6, prende: 2.3, caras: 9.2, barre: [10.2, 17.2], apaga: 22.2, fin: 24 };
+  var LOMA = NOCHE + 24.2;
+  var M2 = { crece: [2.4, 13.5], corte: 16.6 };
+  var CAMINO = LOMA + 18.2;
+  var C = { pasa: [5.6, 9.2], ancho: 1.25, claro: [14.4, 18], fin: 21 };
+  var FIRMA = CAMINO + 21.4;
+  var E = { baja: 4.4, callan: 13.4, sube: 14.9, fin: 22.8 };
+  var FINAL = FIRMA + 23.2;
+  var F = { valle: 8, sube: [9.4, 15.6], abre: [10.5, 19], pixel: [20.6, 23.4], portada: [22.6, 24.2], fin: 24.4 };
+  var DURA = FINAL + F.fin;
+  var ESCENAS2 = [
+    { en: 0, pinturas: ["valle-solo.webp", "valle-mapa.png"] },
+    { en: DIA, pinturas: ["1822.webp", "1822-mapa.png"] },
+    { en: JURA, pinturas: ["juramento.webp", "juramento-mapa.png"] },
+    { en: NOCHE, pinturas: ["puerta.webp", "puerta-mapa.png", "caras.webp", "caras-mapa.png"] },
+    { en: LOMA, pinturas: ["loma.webp", "loma-mapa.png", "loma-polvo.webp"] },
+    { en: CAMINO, pinturas: ["camino-1.webp", "camino-2.webp", "camino-3.webp"] },
+    { en: FIRMA, pinturas: ["firma.webp", "firma-mapa.png", "banderas-1861.webp"] },
+    { en: FINAL, pinturas: ["manos.webp", "manos-mapa.png", "valle.webp", "valle-mapa.png", "bandera.webp"] }
+  ];
+  var escenaEn = (t) => Math.max(0, ESCENAS2.findLastIndex((e) => t >= e.en));
+  var GUION = [
+    [2, "Nos dijeron que éramos pocos. Que éramos pobres.", [0, 4.4]],
+    [6.3, "Y era verdad.", [5.35, 6.55]],
+    [DIA + 0.8, "En 1822 entró el ejército de Haití.", [7.05, 11.25]],
+    [DIA + 4.7, "Rompió las cadenas de los esclavos,", [11.85, 14.52]],
+    [DIA + 7.8, "y muchos lo recibimos con esperanza.", [14.97, 18.1]],
+    [DIA + 11.8, "Pero se quedó.", [19.12, 20.15]],
+    [DIA + 14.2, "Tomó tierras, cerró la universidad,", [20.88, 23.98]],
+    [DIA + 17.7, "y mandó en nuestra casa veintidós años.", [24.24, 27.42]],
+    [JURA + 2.2, "Entonces unos muchachos se juntaron en secreto", [28.04, 31.43]],
+    [JURA + 5.9, "y juraron darle un nombre a esta tierra:", [31.62, 34.58]],
+    [JURA + 9.3, "República Dominicana.", [35.27, 37.3]],
+    [NOCHE + 16.2, "Y una noche de febrero dejamos de pedir permiso.", [37.89, 41.4]],
+    [LOMA + 1.8, "Sabíamos que iban a volver.", [41.93, 43.72]],
+    [LOMA + 6.4, "Salimos a esperarlos con lanzas,", [44.28, 46.83]],
+    [LOMA + 9.5, "con machetes", [46.85, 47.86]],
+    [LOMA + 12, "y con los cañones que había.", [47.87, 49.78]],
+    [CAMINO + 2.4, "Volvieron una vez,", [50.39, 51.8]],
+    [CAMINO + 6.2, "y otra,", [52.08, 52.86]],
+    [CAMINO + 9.8, "y otra.", [52.87, 53.86]],
+    [CAMINO + 12.6, "Doce años.", [54.55, 56.05]],
+    [CAMINO + 16, "Y aquí seguíamos.", [56.88, 58.4]],
+    [FIRMA + 1.8, "Después, uno de los nuestros", [58.93, 61.38]],
+    [FIRMA + 5.8, "nos entregó a España.", [61.39, 62.9]],
+    [FIRMA + 17.2, "Y tuvimos que empezar de nuevo.", [65.06, 67.25]],
+    [FINAL + 2, "Esta patria no nos la regaló nadie.", [68.2, 71.3]],
+    [FINAL + 9.2, "La ganamos.", [72.09, 73.28]],
+    [FINAL + 12.6, "Y la volvimos a ganar.", [73.65, 75.35]],
+    [FINAL + 17.2, "Estas son las batallas.", [76.41, 78.5]]
+  ];
+  var ANTES2 = 0.25;
+  var DESPUES = 0.4;
+  var LINEAS = (() => {
+    let libre = 0;
+    return GUION.map(([en, texto, voz]) => {
+      const desde = Math.max(en, libre), habla = desde + ANTES2, hasta = habla + voz[1] - voz[0] + DESPUES;
+      libre = hasta;
+      return { texto, desde, hasta, voz, habla };
+    });
+  })();
+  var lineaEn = (t) => LINEAS.find((l) => t >= l.desde && t < l.hasta);
+  var MUSICA = [
+    [1, 0],
+    [5, 0.14],
+    [DIA, 0.16],
+    [DIA + 7.5, 0.3],
+    [DIA + 10.8, 0.34],
+    [DIA + 14, 0.18],
+    [JURA + 4, 0.17],
+    [JURA + 9, 0.24],
+    [JURA + V.apaga - 0.1, 0.24],
+    [JURA + V.apaga + 0.4, 0.1],
+    [NOCHE + T2.caras, 0.14],
+    [NOCHE + T2.caras + 3, 0.32],
+    [NOCHE + T2.apaga, 0.32],
+    [LOMA, 0.18],
+    [LOMA + 6, 0.18],
+    [LOMA + 9, 0],
+    [LOMA + M2.corte - 0.06, 0],
+    [LOMA + M2.corte, 0.07],
+    [CAMINO + 3, 0.12],
+    [CAMINO + 14.6, 0.12],
+    [CAMINO + 17.5, 0.22],
+    [CAMINO + C.fin, 0.18],
+    [FIRMA + 3.4, 0.18],
+    [FIRMA + 6.5, 0.26],
+    [FIRMA + E.callan - 0.1, 0.26],
+    [FIRMA + E.callan, 0.06],
+    [FIRMA + E.sube, 0.06],
+    [FIRMA + E.fin, 0.18],
+    [FINAL + 2.5, 0.34],
+    [FINAL + F.sube[0], 0.42],
+    [FINAL + 15, 0.62],
+    [FINAL + F.portada[0], 0.55],
+    [FINAL + F.fin, 0]
+  ];
+  var MARCHA = [[LOMA + 6, 0], [LOMA + 9, 0.38], [LOMA + 15, 0.62], [LOMA + M2.corte - 0.06, 0.62], [LOMA + M2.corte, 0]];
+  var entre = (t, [a, b]) => {
+    const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
+    return k * k * (3 - 2 * k);
+  };
+  var mezcla = (a, b, k) => a + (b - a) * k;
+
+  // src/intro-pintor.ts
+  var ANCHO = 1456;
+  var ALTO = 816;
+  var VS = "attribute vec2 a;varying vec2 p;void main(){p=vec2(a.x+1.,1.-a.y)*.5;gl_Position=vec4(a,0.,1.);}";
+  var FS = `precision highp float;varying vec2 p;
+uniform sampler2D foto,mapa,tela;uniform vec2 centro,ve,desl,ant;uniform float t,alfa,cara,prende,destello,todos,sol,niebla,sube,bloque;
+float az(vec2 q){return fract(sin(dot(q,vec2(41.3,289.1)))*43758.5);}
+float ru(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(az(i),az(i+vec2(1,0)),f.x),mix(az(i+vec2(0,1)),az(i+1.),f.x),f.y);}
+float cerca(vec2 u,vec2 c,float r){vec2 d=(u-c)*vec2(1456./816.,1.);return exp(-dot(d,d)/(r*r));}
+float tit(float k){return .82+.36*ru(vec2(t*5.+k*17.,k))-.18*ru(vec2(t*13.,k*9.));}
+// Bandera de marzo de 1844 (docs/bandera-1844.md): tela movida en Blender (bandera.py), 197 cuadros en una rejilla de 14 x 15, a 12 por segundo.
+vec4 trozo(vec2 l,float n){return texture2D(tela,(vec2(mod(n,14.),floor(n/14.))+clamp(l,.004,.996))/vec2(14.,15.));}
+vec4 bandera(vec2 q){
+  float y0=mix(575.,372.,sube),px=q.y<520.?mix(379.,376.,(q.y-365.)/155.):mix(376.,365.,(q.y-520.)/94.);
+  vec2 l=vec2((q.x-px)/50.+1.85,(q.y-y0)/50.+.2)/2.;
+  if(l.x<0.||l.x>1.||l.y<0.||l.y>1.)return vec4(0.);
+  float n=clamp((t-8.)*12.,0.,195.9);return mix(trozo(l,floor(n)),trozo(l,floor(n)+1.),fract(n)); // color ya multiplicado por alfa
+}
+void main(){
+  vec2 pp=p;if(bloque>0.){vec2 n=vec2(bloque*ve.x/ve.y*1456./816.,bloque);pp=(floor(p*n)+.5)/n;} // el cuadro se vuelve píxeles
+  vec2 u0=centro+(pp-.5)*ve,u=u0;
+  for(int i=0;i<3;i++)u=u0-(texture2D(mapa,u).r-.35)*desl;
+  u=clamp(u,.002,.998);
+  if(cara<.5){ // las llamas se retuercen
+    float f=cerca(u,vec2(.529,.53),.045)+cerca(u,vec2(.254,.585),.03);
+    u.x+=f*(ru(vec2(u.y*38.+t*5.,t*1.5))-.5)*.014;u.y+=f*(ru(vec2(u.x*50.,t*6.))-.5)*.010;
+  }
+  vec2 quieto=u;
+  if(cara>5.5&&cara<6.5){ // la gente respira y las lanzas se mecen
+    u.x+=.0022*sin(t*.95+u.x*8.)*smoothstep(.80,.25,u.y);u.y+=.0012*sin(t*1.3+u.x*11.)*smoothstep(.5,.8,texture2D(mapa,u).r);
+  }else if(cara>7.5){ // la mano escribe
+    float m=texture2D(mapa,u).b,s8=smoothstep(-.4,.3,sin(t*1.7))*todos;
+    u-=m*vec2(.0024*sin(t*13.)*s8+.0012*sin(t*21.+1.)*s8+mix(-.003,.004,niebla),.0026*sin(t*17.+.6)*s8);
+  }else if(cara>4.5&&cara<5.5){ // la columna marcha: cada fila sube y baja con el tambor, y todas vienen hacia acá
+    float m=texture2D(mapa,u).b,lejos=smoothstep(.30,.78,u.y),paso=t*5.236; // 100 pasos por minuto
+    u=mix(u,vec2(.512,.33)+(u-vec2(.512,.33))/(1.+.10*sube),m);
+    float fila=floor(u.y*9.)*.5;
+    u.y+=m*lejos*.0085*abs(sin(paso+fila));u.x+=m*lejos*.0030*sin(paso+fila);
+  }else if(cara>3.5){ // la llama tiembla, y con ella las sombras de la pared
+    float f=cerca(u,vec2(.514,.662),.03);u.x+=f*(ru(vec2(u.y*30.+t*4.,t*1.3))-.5)*.010;
+    float pared=smoothstep(.24,.16,texture2D(mapa,u).r)*smoothstep(.52,.30,u.y);
+    u+=pared*(u-vec2(.514,.662))*((ru(vec2(t*2.2,1.))-.5)*.030+(ru(vec2(t*6.,5.))-.5)*.010);
+  }
+  vec3 c=texture2D(foto,u).rgb;float zona=texture2D(mapa,u).g;
+  if(cara<.5){
+    float l=cerca(u,vec2(.529,.56),.30)*tit(1.)+cerca(u,vec2(.355,.57),.20)*tit(2.)+cerca(u,vec2(.25,.60),.16)*tit(3.)+cerca(u,vec2(.675,.60),.16)*tit(4.)+cerca(u,vec2(.80,.60),.17)*tit(5.);
+    float fuerte=dot(c,vec3(.3,.6,.1));c*=mix(.10,.42+l*mix(1.05,.45,smoothstep(.25,.75,fuerte)),prende);
+    float h=ru(u*vec2(5.,7.)+vec2(t*.16,t*.32))*ru(u*vec2(11.,13.)+vec2(-t*.2,t*.5));
+    c+=vec3(.34,.16,.05)*h*l*prende*.42*smoothstep(.78,.45,u.y);
+    c+=texture2D(foto,u).rgb*vec3(1.5,1.65,2.)*destello+vec3(.05,.06,.09)*destello*(1.-u.y);
+  }else if(cara>7.5){ // la firma, 1861: baja la nuestra y sube la de España. destello = segundos de la bandera; prende = cuál (-1, ninguna)
+    vec2 q=u*vec2(1456.,816.);float ventana=step(478.,q.x)*step(q.x,786.)*step(76.,q.y)*step(q.y,566.);
+    if(prende>-.5&&ventana>.5){
+      float viaje=prende<.5?smoothstep(.4,8.,destello):1.-smoothstep(.3,5.7,destello),y0=mix(90.,412.,viaje);
+      vec2 l=vec2((q.x-568.)/62.+.15,(q.y-y0)/62.+.2)/2.;
+      if(l.x>0.&&l.x<1.&&l.y>0.&&l.y<1.){
+        float n=clamp(destello*12.,0.,96.9),b8=prende*98.;vec4 b=mix(trozo(l,b8+floor(n)),trozo(l,b8+floor(n)+1.),fract(n));
+        vec3 pb=mix(b.rgb,vec3(dot(b.rgb,vec3(.3,.6,.1))),.20)*vec3(.98,.88,.78)+vec3(.022,.021,.024)*b.a; // el aire de la plaza
+        c=c*(1.-b.a)+pb;
+      }
+    }
+    float polvo8=ru(u*vec2(34.,26.)+vec2(t*.22,-t*.13))*ru(u*vec2(71.,52.)-vec2(t*.15,t*.21));
+    float rayo=smoothstep(.10,0.,abs(u.y-.34-(u.x-.30)*.95)-.06)*smoothstep(.30,.42,u.x)*smoothstep(.90,.55,u.x)*(1.-ventana);
+    c+=vec3(.34,.22,.11)*rayo*(.10+.55*pow(polvo8,2.))*sol;
+    c*=mix(mix(vec3(.34,.36,.44),vec3(1.12),sol),mix(vec3(.72,.70,.72),vec3(1.08),sol),ventana);
+  }else if(cara>6.5){ // el camino: la misma vista con más cruces cada vez; sube = la tormenta que pasa
+    c=mix(c,texture2D(tela,u).rgb,prende);
+    vec2 v=(u-vec2(.598,.18))*vec2(1.784,1.);float lum=dot(c,vec3(.3,.6,.1));
+    float an7=atan(v.x,max(v.y,.001)),haz=ru(vec2(an7*7.+3.,t*.10))*ru(vec2(an7*15.-t*.07,4.));
+    c+=vec3(.95,.68,.36)*haz*exp(-length(v)*2.6)*smoothstep(.02,.16,v.y)*(.10+.42*sol);
+    float charco=smoothstep(.60,.70,u.y)*smoothstep(.40,.62,lum)*smoothstep(.36,.46,u.x)*smoothstep(.84,.74,u.x);
+    c*=1.+charco*(ru(u*vec2(150.,60.)+vec2(0.,t*2.4))-.5)*1.1;
+    vec3 gris=vec3(dot(c,vec3(.3,.6,.1)))*vec3(.80,.92,1.10);
+    c=mix(c,gris,.22*(1.-sol)+.45*sube)*mix(mix(.80,1.10,sol),.13,sube);
+    float ll=0.;
+    for(int i=0;i<3;i++){float k=float(i),n7=mix(95.,230.,k*.5);vec2 g7=vec2((u.x*1.784+u.y*.10)*n7,0.);float col=floor(g7.x),az7=az(vec2(col,k*7.+1.)),fy=fract(u.y*(1.6+k*.7)-t*(2.6-k*.45)+az7*9.);
+      ll+=smoothstep(.5,.15,abs(fract(g7.x)-.5))*smoothstep(0.,.10,fy)*smoothstep(.20,.10,fy)*step(.45,az(vec2(col,k+20.)))*(1.-k*.25);}
+    c+=vec3(.42,.46,.50)*ll*(.11*(1.-sol*.75)+.20*sube)*mix(1.25,.65,smoothstep(.2,.8,u.x));
+  }else if(cara>5.5){ // la loma: el polvo crece por detrás y se come el sol
+    vec2 m=texture2D(mapa,u).rg;
+    // La nube del cuadro avanza hacia la izquierda y sube; el cielo de atrás se queda quieto
+    float an=.56+.24*sube,al=1.+.42*sube;
+    vec2 s=vec2(1.-(1.-u.x)*.56/an,.497-max(0.,.497-u.y)/al);
+    float rev=smoothstep(.36,.60,s.x)*smoothstep(.497,.42,s.y);
+    s+=rev*.013*vec2(ru(s*vec2(9.,11.)+vec2(t*.16,t*.10))-.5,ru(s*vec2(10.,9.)+vec2(5.-t*.12,t*.20))-.5);
+    float bor=ru(vec2(s.x*9.+t*.10,s.y*13.+t*.16))*.6+ru(vec2(s.x*24.,s.y*30.+t*.2))*.4;
+    float hay=smoothstep(.41,.50,s.x+(bor-.5)*.13)*smoothstep(0.,.10,sube)*smoothstep(.503,.494,u.y);
+    vec3 polvo=texture2D(tela,s).rgb*mix(1.,1.18,sube)+vec3(.07,.032,.010)*sube*rev*ru(s*vec2(7.,8.)+t*.08);
+    vec3 cielo=mix(c*mix(1.,.80,sube),polvo,hay);
+    float luzloma=mix(1.05,.86,sube*sube);vec3 frente=c*mix(vec3(1.),vec3(1.,.90,.80),sube)*luzloma;
+    float llano=smoothstep(.49,.53,u.y)*smoothstep(.74,.52,u.y)*(1.-smoothstep(.16,.34,m.r)); // el polvo baja al llano
+    float h6=ru(vec2(u.x*6.+t*.12,u.y*16.))*.6+ru(vec2(u.x*15.+t*.2,u.y*30.-t*.1))*.4;
+    frente=mix(frente,vec3(.30,.18,.10),clamp(llano*h6*sube*.95,0.,.65));
+    c=mix(cielo,frente,m.g);
+    vec2 k6=(u-vec2(.8716,.773))*vec2(1456./816.,1.);float viva=.75+.5*ru(vec2(t*3.,2.)); // la mecha y su humo
+    c+=vec3(1.,.42,.10)*exp(-dot(k6,k6)/.000022)*viva*(.7+1.3*prende)+vec3(.50,.20,.05)*exp(-dot(k6,k6)/.0022)*viva*(.12+.55*prende);
+    float sy=-k6.y,sx=k6.x-.018*sin(sy*26.-t*1.7)*smoothstep(0.,.12,sy);
+    c+=vec3(.34,.33,.32)*smoothstep(0.,.02,sy)*smoothstep(.20,.04,sy)*exp(-sx*sx/(.00003+sy*sy*.030))*ru(vec2(sx*60.,sy*24.-t*1.9))*.55*luzloma;
+  }else if(cara>4.5){ // 1822
+    vec3 m=texture2D(mapa,u).rgb;float gente=smoothstep(.45,.75,m.r);
+    float brillo=dot(c,vec3(.3,.6,.1));
+    vec3 L=vec3(.3,.6,.1);float fino=brillo-.5*(dot(texture2D(foto,u+vec2(.0028,0.)).rgb,L)+dot(texture2D(foto,u-vec2(.0028,0.)).rgb,L));
+    c+=vec3(1.,.86,.62)*m.b*smoothstep(.54,.44,u.y)*smoothstep(.015,.07,fino)*smoothstep(.62,.88,ru(vec2(u.x*60.-t*1.3,u.y*3.+t*.4)))*smoothstep(.505,.470,u.x)*.34*sol; // el sol en el filo de las bayonetas
+    float polvo=(ru(vec2(u.x*5.-t*.10,u.y*6.+t*.05))*.6+ru(vec2(u.x*13.+t*.16,u.y*15.+t*.09))*.4)*smoothstep(.22,.45,u.y)*smoothstep(.88,.60,u.y)*(1.-smoothstep(.12,.36,m.r));
+    c+=vec3(.42,.31,.18)*polvo*.36*mix(.25,1.,sol);
+    float w=(u.x+u.y*.22)*7.5-t*1.15,n=floor(w),q=fract(w)-.5+(az(vec2(n,3.))-.5)*.5; // sombras de bayonetas sobre las caras
+    float raya=smoothstep(.115,.055,abs(q))*step(.22,az(vec2(n,8.)));c*=1.-raya*gente*destello*.62;
+    float luzdia=smoothstep(-.22,.22,sol*1.45-.24-u.y+.10*(u.x-.5)); // la sombra sube desde la calle
+    c=mix(c*vec3(.16,.17,.22),c*(1.04+.05*ru(vec2(t*.6,2.))),luzdia);
+  }else if(cara>3.5){ // el juramento: una sola vela
+    vec2 vela=vec2(.514,.662);float tv=.90+.20*ru(vec2(t*2.2,1.))-.12*ru(vec2(t*9.,4.)),d=length((u-vela)*vec2(1456./816.,1.));
+    float l=smoothstep(prende*1.55,prende*.25,d)*smoothstep(0.,.12,prende);
+    c=c*l*tv*mix(1.18,1.08,smoothstep(.0,.6,d))+c*c*vec3(.28,.14,.04)*l;
+    c+=vec3(.26,.13,.04)*exp(-d*d/.012)*l*tv;
+    c+=vec3(1.,.30,.05)*exp(-d*d/.000012)*destello; // la mecha, un momento después de apagarse
+  }else if(cara>2.5){ // las manos
+    float g0=cerca(u,vec2(.41,.26),.42)*(.92+.10*ru(vec2(t*.5,3.)));
+    c*=.62+.75*mix(.35,1.,sol)*g0+.30*sol;c+=vec3(.30,.17,.05)*g0*.22*sol;
+  }else if(cara>1.5){ // el valle
+    vec2 q=u*vec2(1456.,816.);
+    float cielo=smoothstep(.36,.20,u.y);c=mix(c,texture2D(foto,u+vec2(t*.0009,0.)).rgb,cielo*.999);
+    float astro=cerca(u,vec2(.598,.33),.30),l0=dot(c,vec3(.3,.6,.1));
+    float agua=smoothstep(.62,.66,u.y)*smoothstep(.42,.46,u.x)*smoothstep(.69,.66,u.x)*smoothstep(.30,.60,l0);
+    vec3 noche=pow(vec3(l0)*.55+c*.45,vec3(1.25))*vec3(.30,.41,.68)*(1.-.72*astro)*mix(1.,.55,cielo);
+    vec3 dia=c*(.72+.42*sol)+vec3(.42,.22,.07)*astro*.30*sol*(.94+.10*ru(vec2(t*.7,1.)));
+    float rayo=clamp(sol*1.7-length((u-vec2(.598,.32))*vec2(1.4,1.))*.75,0.,1.);c=mix(noche,dia,rayo); // la luz sale del sol y avanza por el valle
+    c+=vec3(1.,.72,.36)*agua*pow(ru(vec2(u.x*150.,u.y*330.-t*1.6)+t*.8),5.)*rayo*.9;
+    float h=ru(vec2(u.x*3.5-t*.05,u.y*9.+t*.02))*.65+ru(vec2(u.x*8.+t*.07,u.y*20.))*.35,b0=smoothstep(.44,.60,u.y)*smoothstep(1.02,.74,u.y);
+    c=mix(c,mix(vec3(.09,.12,.19),vec3(.62,.46,.30),rayo),clamp(b0*h*niebla,0.,.8));
+    if(sube<0.){float w=cerca(u,vec2(.383,.845),.008),w2=cerca(u,vec2(.383,.845),.055);c+=(vec3(1.,.62,.22)*w*1.5+vec3(.55,.26,.06)*w2*.55)*tit(6.);} // una casa despierta
+    else{vec4 b=bandera(q);vec3 k=b.rgb*(.90+.20*ru(q*vec2(.9,2.2)));k=mix(vec3(dot(k,vec3(.3,.6,.1))),k,mix(.62,.86,rayo)); // en la sombra, menos color
+      k=k*mix(vec3(.40,.45,.60),vec3(1.10,1.,.86),smoothstep(.1,.9,rayo))+vec3(.075,.055,.036)*b.a*rayo;c=c*(1.-b.a)+k;}
+  }else{
+    float d=cerca(u,ant,.36),ya=smoothstep(.05,-.30,u.x-ant.x)*.62; // la luz que ya pasó no se pierde del todo
+    float l=max(d,ya)*tit(1.);l=mix(l,max(l,.86*tit(1.)),todos);
+    float falta=1.-smoothstep(.06,.30,zona); // a las zonas oscuras, más luz: que todas las caras se vean
+    vec3 alza=pow(c,vec3(.88))*mix(1.,1.85,falta);
+    c=c*vec3(.13,.15,.20)+alza*vec3(1.08,.98,.86)*l;
+    c+=vec3(.10,.045,.012)*d*.35;
+  }
+  vec2 o=p-.5;c*=1.-dot(o,o)*.75;
+  gl_FragColor=vec4(c*alfa,alfa);
+}`;
+  var NUMEROS = ["t", "alfa", "cara", "prende", "destello", "todos", "sol", "niebla", "sube", "bloque"];
+  function crearPintor(lienzo) {
+    const gl = lienzo.getContext("webgl", { alpha: false, antialias: false, depth: false });
+    if (!gl)
+      return null;
+    const prog = gl.createProgram();
+    for (const [tipo, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
+      const s = gl.createShader(tipo);
+      if (!s)
+        return null;
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        console.warn("intro:", gl.getShaderInfoLog(s));
+        return null;
+      }
+      gl.attachShader(prog, s);
+    }
+    gl.bindAttribLocation(prog, 0, "a");
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const sitio = (n) => gl.getUniformLocation(prog, n);
+    const numeros = NUMEROS.map((n) => [n, sitio(n)]), [centro, ve, desl, ant] = [sitio("centro"), sitio("ve"), sitio("desl"), sitio("ant")];
+    ["foto", "mapa", "tela"].forEach((n, i) => gl.uniform1i(sitio(n), i));
+    const telas = new Map;
+    const sube = (que) => {
+      const x = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, x);
+      if (que)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, que);
+      else
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]])
+        gl.texParameteri(gl.TEXTURE_2D, k, v);
+      return x;
+    };
+    const nada = sube(null);
+    return {
+      tiene: (n) => telas.has(n),
+      cuelga(n, img) {
+        if (!telas.has(n))
+          telas.set(n, sube(img));
+      },
+      deja(estas) {
+        for (const [n, x] of telas)
+          if (!estas.has(n)) {
+            gl.deleteTexture(x);
+            telas.delete(n);
+          }
+      },
+      limpia(w, h) {
+        gl.viewport(0, 0, w, h);
+        gl.clearColor(0, 0, 0, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      },
+      pinta(foto, mapa, v, o) {
+        [foto, mapa, o.tela].forEach((n, i) => {
+          gl.activeTexture(gl.TEXTURE0 + i);
+          gl.bindTexture(gl.TEXTURE_2D, (n && telas.get(n)) ?? nada);
+        });
+        gl.uniform2f(centro, v.x, v.y);
+        gl.uniform2f(ve, v.w, v.h);
+        gl.uniform2f(desl, ...o.desl);
+        gl.uniform2f(ant, ...o.ant ?? [0, 0]);
+        for (const [n, s] of numeros)
+          gl.uniform1f(s, o[n] ?? 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      },
+      cierra() {
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+      }
+    };
+  }
+
+  // src/intro-sonido.ts
+  var ARCHIVOS = { voz: "pruebas/arte/intro-1/voz/narrador", campo: "sonido/campo", recuerdo: "sonido/recuerdo", fusil: "sonido/fusil", marcha: "sonido/batalla-2-marcha" };
+  function bajaSonidos() {
+    const baja = async (n) => {
+      for (let i = 0;; i++)
+        try {
+          const r = await fetch(`${n}.mp3`);
+          if (!r.ok)
+            throw new Error(`${n}: ${r.status}`);
+          return await r.arrayBuffer();
+        } catch (e) {
+          if (i > 2)
+            throw e;
+          await new Promise((s) => setTimeout(s, 400 * (i + 1)));
+        }
+    };
+    const de = (n) => {
+      const p = baja(ARCHIVOS[n]);
+      p.catch(() => {});
+      return p;
+    };
+    return { voz: de("voz"), campo: de("campo"), recuerdo: de("recuerdo"), fusil: de("fusil"), marcha: de("marcha") };
+  }
+  function nivel2(v) {
+    const k = (n, normal) => Math.min(1.5, (n / normal) ** 2), musica = v.mudo ? 0 : k(v.musica, 30), efectos = v.mudo ? 0 : k(v.efectos, 40);
+    return { musica, efectos, voz: Math.min(1.2, Math.max(musica, efectos)) };
+  }
+  async function suenaIntro(ac, vol, bytes, desde) {
+    const g = (v, a) => {
+      const o = ac.createGain();
+      o.gain.value = v;
+      o.connect(a);
+      return o;
+    };
+    const tope = ac.createDynamicsCompressor();
+    tope.threshold.value = -4;
+    tope.ratio.value = 12;
+    tope.knee.value = 2;
+    tope.connect(ac.destination);
+    const aparta = g(1, tope), A = { musica: g(vol.musica, aparta), efectos: g(vol.efectos, aparta) }, sale = g(vol.voz, tope);
+    const abre = async (b, larga) => {
+      let lector = ac;
+      if (larga)
+        try {
+          lector = new OfflineAudioContext(1, 1, 24000);
+        } catch {}
+      return lector.decodeAudioData(await b);
+    };
+    const tiro = abre(bytes.fusil, false), musica = abre(bytes.recuerdo, true), campo = abre(bytes.campo, true), marcha = abre(bytes.marcha, true), voz = await abre(bytes.voz, false);
+    const cola = [];
+    let ya = 0;
+    const con = (b, f) => {
+      cola.push(() => {
+        const va = (x) => {
+          if (ac.state !== "closed")
+            f(x, Math.max(desde, ac.currentTime - ya));
+        };
+        if (b instanceof Promise)
+          b.then(va).catch(() => {});
+        else
+          va(b);
+      });
+    };
+    const pon = (b, a, v, ritmo = 1) => con(b, (x, ahora) => {
+      if (a < ahora - 0.3)
+        return;
+      const s = ac.createBufferSource();
+      s.buffer = x;
+      s.playbackRate.value = ritmo;
+      s.connect(g(v, A.efectos));
+      s.start(Math.max(ac.currentTime, ya + a));
+    });
+    const pista = (b, sale, ...pts) => con(b, (x, ahora) => {
+      const ini = pts[0]?.[0] ?? 0, fin = pts.at(-1)?.[0] ?? 0;
+      if (fin <= ahora)
+        return;
+      const s = ac.createBufferSource(), k = g(0, sale);
+      s.buffer = x;
+      s.loop = true;
+      s.connect(k);
+      const de = b === musica ? bucle(s, x, RECUERDO, Math.max(0, ahora - ini)) : 0;
+      k.gain.setValueAtTime(0, ac.currentTime);
+      for (const [a, v] of pts)
+        if (a > ahora)
+          k.gain.linearRampToValueAtTime(v, ya + a);
+        else
+          k.gain.setValueAtTime(v, ac.currentTime);
+      s.start(Math.max(ac.currentTime, ya + ini), de);
+      s.stop(ya + fin + 0.1);
+    });
+    LINEAS.forEach(({ voz: [x, y], habla }, i) => con(voz, (b) => {
+      if (habla < desde)
+        return;
+      const dura = y - x, s = ac.createBufferSource(), k = g(0, sale), sig = LINEAS[i + 1], en = ya + habla;
+      s.buffer = b;
+      s.connect(k);
+      k.gain.setValueAtTime(0, en);
+      k.gain.linearRampToValueAtTime(1.15, en + 0.025);
+      k.gain.setValueAtTime(1.15, en + dura - 0.04);
+      k.gain.linearRampToValueAtTime(0, en + dura);
+      s.start(en, x, dura);
+      aparta.gain.setTargetAtTime(0.5, Math.max(ac.currentTime, en - 0.35), 0.13);
+      if (!sig || sig.habla - habla - dura > 1.3)
+        aparta.gain.setTargetAtTime(1, en + dura + 0.1, 0.35);
+    }));
+    pista(musica, A.musica, ...MUSICA);
+    pista(marcha, A.musica, ...MARCHA);
+    if (desde < NOCHE + T2.tiro)
+      for (const [e, v, r] of [[-0.07, 1, 0.72], [0.34, 0.3, 0.6], [0.71, 0.14, 0.6], [1.15, 0.06, 0.6]])
+        pon(tiro, NOCHE + T2.tiro + e, v, r);
+    const compas = 60 / 100, tam = ac.createBuffer(1, ac.sampleRate * compas * 4 | 0, ac.sampleRate), z = tam.getChannelData(0);
+    const golpe = (a, f, cuero, bordon) => {
+      let lp = 0, fase = 0;
+      for (let i = 0, j = a * compas * ac.sampleRate | 0;i < ac.sampleRate * 0.34 && j + i < z.length; i++) {
+        const s = i / ac.sampleRate, u = Math.random() * 2 - 1;
+        lp += (u - lp) * 0.07;
+        fase += 2 * Math.PI * (62 + 70 * Math.exp(-s * 34)) / ac.sampleRate;
+        z[j + i] = (z[j + i] ?? 0) + f * (cuero * (Math.sin(fase) * 0.55 + lp * 1.6) * Math.exp(-s * 13) + bordon * (u - lp) * 0.22 * Math.exp(-s * 26));
+      }
+    };
+    for (const [a, f, c, b] of [[0, 1, 1, 0.5], [1, 0.62, 0.8, 0.5], [2, 0.85, 1, 0.5], [2.5, 0.3, 0.2, 1], [2.75, 0.36, 0.2, 1], [3, 0.7, 0.8, 0.9], [3.5, 0.3, 0.2, 1]])
+      golpe(a, f, c, b);
+    pista(tam, A.efectos, [DIA + 0.3, 0], [DIA + 4, 0.35], [DIA + 11, 0.62], [DIA + 14, 0.8], [DIA + 19, 0.5], [DIA + D.fin, 0]);
+    const nv = ac.sampleRate * 8, viento = ac.createBuffer(1, nv, ac.sampleRate), v = viento.getChannelData(0);
+    let va = 0, vb = 0;
+    for (let i = 0;i < nv; i++) {
+      const s = i / nv * 2 * Math.PI, k = 0.02 + 0.018 * (Math.sin(s * 2) * 0.6 + Math.sin(s * 5 + 1) * 0.4);
+      va += (Math.random() * 2 - 1 - va) * k;
+      vb += (va - vb) * 0.25;
+      v[i] = vb * (1.5 + Math.sin(s * 3)) * 1.6;
+    }
+    const antes = LOMA + M2.corte - 0.06, corte = [LOMA + M2.corte, 0];
+    pista(viento, A.efectos, [LOMA, 0], [LOMA + 2, 0.7], [LOMA + 9, 0.5], [antes, 0.5], corte);
+    pista(tam, A.efectos, [LOMA + 2.4, 0], [LOMA + 6, 0.4], [LOMA + 7.6, 0.1], [LOMA + 8.4, 0]);
+    const nl = ac.sampleRate * 5, lluvia = ac.createBuffer(1, nl, ac.sampleRate), ag = lluvia.getChannelData(0);
+    let l1 = 0, l2 = 0;
+    for (let i = 0;i < nl; i++) {
+      const u = Math.random() * 2 - 1;
+      l1 += (u - l1) * 0.35;
+      l2 += (l1 - l2) * 0.06;
+      ag[i] = (l1 - l2) * 0.16;
+    }
+    for (let q = 0;q < 420; q++) {
+      const a = Math.random() * (nl - 400) | 0, f = 0.03 + Math.random() ** 4 * 0.22;
+      let lp = 0;
+      for (let i = 0;i < 300; i++) {
+        lp += (Math.random() * 2 - 1 - lp) * 0.3;
+        ag[a + i] = (ag[a + i] ?? 0) + lp * f * Math.exp(-i / 45);
+      }
+    }
+    const paso6 = C.pasa.flatMap((m) => [[CAMINO + m - C.ancho, 0.32], [CAMINO + m, 0.95], [CAMINO + m + C.ancho, 0.32]]);
+    pista(lluvia, A.efectos, [CAMINO, 0], [CAMINO + 2, 0.32], ...paso6, [CAMINO + 14, 0.26], [CAMINO + 18, 0.08], [CAMINO + C.fin, 0]);
+    pista(viento, A.efectos, [CAMINO, 0], [CAMINO + 2.5, 0.45], ...paso6.map(([a, k]) => [a, k > 0.9 ? 1 : 0.45]), [CAMINO + 14, 0.4], [CAMINO + C.fin, 0]);
+    const pluma = ac.createBuffer(1, ac.sampleRate * E.callan | 0, ac.sampleRate), pl = pluma.getChannelData(0);
+    let p1 = 0, p2 = 0;
+    for (let i = 0;i < pl.length; i++) {
+      const s = i / ac.sampleRate, u = Math.random() * 2 - 1, trazo = Math.max(0, Math.sin(s * 1.7) + 0.4) * Math.abs(Math.sin(s * 13)) ** 1.5 * (0.6 + 0.4 * Math.sin(s * 4.1));
+      p1 += (u - p1) * 0.45;
+      p2 += (p1 - p2) * 0.18;
+      pl[i] = (p1 - p2) * trazo * 0.32 * Math.min(1, s) * Math.min(1, (E.callan - s) * 8);
+    }
+    if (desde < FIRMA)
+      pon(pluma, FIRMA, 0.7);
+    pista(viento, A.efectos, [FIRMA + 4, 0], [FIRMA + 6.5, 0.25], [FIRMA + 11, 0.1], [FIRMA + 16, 0.3], [FIRMA + E.fin, 0]);
+    pista(tam, A.efectos, [FIRMA + E.sube, 0], [FIRMA + E.sube + 2.5, 0.42], [FIRMA + E.fin - 1.2, 0.42], [FIRMA + E.fin, 0]);
+    const soplo = ac.createBuffer(1, ac.sampleRate * 0.5 | 0, ac.sampleRate), y = soplo.getChannelData(0);
+    let aire = 0;
+    for (let i = 0;i < y.length; i++) {
+      const k = i / y.length;
+      aire += (Math.random() * 2 - 1 - aire) * 0.22;
+      y[i] = aire * Math.sin(Math.PI * Math.min(1, k * 2.4 + 0.02)) ** 2 * (k < 0.4 ? 1 : 0) * 0.8;
+    }
+    if (desde < JURA + V.apaga)
+      pon(soplo, JURA + V.apaga - 0.12, 0.5);
+    const n = ac.sampleRate * 6, fuego = ac.createBuffer(1, n, ac.sampleRate), x = fuego.getChannelData(0);
+    let bajo = 0;
+    for (let i = 0;i < n; i++) {
+      bajo += (Math.random() * 2 - 1 - bajo) * 0.03;
+      x[i] = bajo * 0.35;
+    }
+    for (let c = 0;c < 46; c++) {
+      const a = Math.random() * (n - 900) | 0, f = 0.08 + Math.random() ** 3 * 0.5;
+      for (let i = 0;i < 700; i++)
+        x[a + i] = (x[a + i] ?? 0) + (Math.random() * 2 - 1) * f * Math.exp(-i / 70);
+    }
+    pista(campo, A.efectos, [0, 0], [2.5, 0.45], [8.4, 0.4], [9.8, 0]);
+    pista(fuego, A.efectos, [NOCHE + T2.prende, 0], [NOCHE + T2.prende + 2, 0.55], [NOCHE + T2.apaga, 0.55], [NOCHE + T2.fin, 0]);
+    pista(campo, A.efectos, [FINAL + F.valle, 0], [FINAL + 13, 0.4], [FINAL + F.portada[0], 0.3], [FINAL + F.fin, 0]);
+    ya = ac.currentTime + 0.2 - desde;
+    cola.forEach((f) => f());
+    return ya;
+  }
+
+  // src/intro.ts
+  var RUTA2 = "pruebas/arte/intro-1/";
+  var VERSION3 = 1;
+  var fotos = new Map;
+  function foto(n) {
+    let p = fotos.get(n);
+    if (!p) {
+      p = (async () => {
+        for (let i = 0;i < 4; i++) {
+          const img = new Image;
+          img.src = `${RUTA2}${n}?v=${VERSION3}${i ? `&otra=${i}` : ""}`;
+          try {
+            await img.decode();
+            return img;
+          } catch {
+            await new Promise((r) => setTimeout(r, 400 * (i + 1)));
+          }
+        }
+        return null;
+      })();
+      fotos.set(n, p);
+    }
+    return p;
+  }
+  var sonidos = null;
+  function preparaIntro(vol) {
+    ESCENAS2[0].pinturas.forEach((n) => void foto(n));
+    if (!vol.mudo)
+      sonidos ??= bajaSonidos();
+  }
+  function crearCuadros(p, lienzo, { casa, chispas, letra }, g, calmo) {
+    const { pinta } = p;
+    function camara(cx, cy, zoom) {
+      const s = lienzo.width / lienzo.height, i = ANCHO / ALTO, w = Math.min(1, s / i) / zoom, h = Math.min(1, i / s) / zoom, m = 0.008;
+      const c = (v, l) => l >= 1 - 2 * m ? 0.5 : Math.min(1 - l / 2 - m, Math.max(l / 2 + m, v));
+      return { x: c(cx, w), y: c(cy, h), w, h };
+    }
+    const azar = (n) => {
+      const x = Math.sin(n * 127.1) * 43758.5453;
+      return x - Math.floor(x);
+    };
+    function saltan(t, cam, alfa, n, de) {
+      for (let i = 0;i < n; i++) {
+        const vida = 1.6 + azar(i) * 2.4, k = (t + azar(i + 50) * vida) % vida / vida, ronda = Math.floor((t + azar(i + 50) * vida) / vida), a = azar(i * 7 + ronda * 13);
+        const [ox, oy, ancho, sube] = de[i % de.length] ?? [0, 0, 0, 0], x = ox + (a - 0.5) * ancho + Math.sin(k * 5 + i) * 0.012 + k * 0.02, y = oy - k * sube * (0.6 + azar(i + 9) * 0.7);
+        const px = ((x - cam.x) / cam.w + 0.5) * chispas.width, py = ((y - cam.y) / cam.h + 0.5) * chispas.height, r = (0.001 + azar(i + 3) * 0.0013) * chispas.height / Math.min(cam.h, 1);
+        const luz = alfa * Math.sin(Math.PI * Math.min(1, k * 1.15)) * (0.55 + 0.45 * Math.sin(t * 19 + i * 5));
+        if (luz < 0.02)
+          continue;
+        const v = Math.cos(k * 5 + i) * 0.5 + 0.35, l = r * (2.2 + azar(i + 21) * 3);
+        g.globalAlpha = Math.min(1, luz);
+        g.strokeStyle = a > 0.6 ? "#ffc26a" : "#f4702c";
+        g.lineCap = "round";
+        g.lineWidth = r * 0.75;
+        g.beginPath();
+        g.moveTo(px, py);
+        g.lineTo(px - l * v, py + l);
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+    }
+    function escena1(t) {
+      const k = calmo ? 0.5 : t / 10, alto = lienzo.width < lienzo.height;
+      pinta("valle-solo.webp", "valle-mapa.png", camara(alto ? 0.44 : 0.47, 0.56, mezcla(1.1, 1.24, k)), { desl: [0, mezcla(-0.01, 0.012, k)], t: calmo ? 0 : t, alfa: entre(t, [0.3, 3]) * (1 - entre(t, [8.7, 9.9])), cara: 2, sol: 0, sube: -1, niebla: mezcla(1.5, 0.95, k) });
+    }
+    function recorre(t, ...pts) {
+      const i = Math.max(0, Math.min(pts.length - 2, pts.findLastIndex((p) => t > p[0]))), a = pts[i], b = pts[i + 1];
+      if (!a || !b)
+        return camara(0.5, 0.5, 1);
+      const k = entre(t, [a[0], b[0]]);
+      return camara(mezcla(a[1], b[1], k), mezcla(a[2], b[2], k), mezcla(a[3], b[3], k));
+    }
+    function escena2(t) {
+      if (t > D.fin)
+        return;
+      const alto = lienzo.width < lienzo.height, q = calmo ? 0.5 : t / D.fin;
+      const cam = calmo ? camara(alto ? 0.4 : 0.5, 0.52, 1.06) : alto ? recorre(t, [0, 0.45, 0.45, 1.1], [3.4, 0.43, 0.48, 1.14], [6.6, 0.262, 0.55, 1.2], [10.6, 0.262, 0.55, 1.28], [13.6, 0.7, 0.5, 1.16], [D.fin, 0.7, 0.47, 1.28]) : recorre(t, [0, 0.5, 0.48, 1.06], [4.2, 0.48, 0.5, 1.1], [8.2, 0.36, 0.56, 1.42], [10.8, 0.36, 0.55, 1.46], [14, 0.63, 0.46, 1.34], [D.fin, 0.655, 0.44, 1.46]);
+      pinta("1822.webp", "1822-mapa.png", cam, { desl: [mezcla(-0.014, 0.014, q), mezcla(0.004, -0.004, q)], t: calmo ? 0 : t, alfa: entre(t, [0.2, 2]) * (1 - entre(t, [D.fin - 1.3, D.fin - 0.1])), cara: 5, sol: calmo ? 0.8 : 1 - entre(t, D.ocaso), sube: q, destello: entre(t, [10.4, 12.2]) * (1 - entre(t, [18, 21])) });
+    }
+    function escena5(t) {
+      if (t > M2.corte)
+        return;
+      const alto = lienzo.width < lienzo.height, sube = calmo ? 0.4 : entre(t, M2.crece), q = t / M2.corte;
+      const cam = calmo ? camara(alto ? 0.62 : 0.5, 0.52, 1.05) : alto ? recorre(t, [0, 0.6, 0.72, 1.45], [4.4, 0.5, 0.5, 1.04], [7.6, 0.44, 0.49, 1.05], [10, 0.23, 0.66, 1.3], [11.4, 0.24, 0.67, 1.32], [14.4, 0.835, 0.66, 1.4], [M2.corte, 0.84, 0.68, 1.55]) : recorre(t, [0, 0.55, 0.74, 1.7], [4.4, 0.5, 0.5, 1.05], [7.6, 0.49, 0.49, 1.08], [10, 0.3, 0.68, 1.5], [11.4, 0.3, 0.69, 1.52], [14.6, 0.76, 0.68, 1.6], [M2.corte, 0.79, 0.7, 1.78]);
+      pinta("loma.webp", "loma-mapa.png", cam, { desl: [mezcla(-0.007, 0.006, q), mezcla(0.008, -0.003, entre(t, [0, 6]))], t: calmo ? 0 : t, alfa: entre(t, [0.2, 2.2]), cara: 6, tela: "loma-polvo.webp", sube, prende: entre(t, [12, M2.corte]) });
+    }
+    function escena6(t) {
+      if (t > C.fin)
+        return;
+      const alto = lienzo.width < lienzo.height, [a, b] = C.pasa, sube = Math.max(...C.pasa.map((m) => 1 - entre(Math.abs(t - m), [0.12, C.ancho]))), dos = t < b;
+      const cam = alto ? calmo ? camara(0.22, 0.5, 1) : recorre(t, [0, 0.17, 0.5, 1], [b - 0.2, 0.17, 0.5, 1], [b + 0.2, 0.36, 0.5, 1], [11.8, 0.37, 0.5, 1], [16.4, 0.86, 0.5, 1], [C.fin, 0.86, 0.5, 1]) : camara(0.5, 0.52, 1.02);
+      pinta(dos ? "camino-1.webp" : "camino-2.webp", null, cam, { desl: [0, 0], t: calmo ? 0 : t, alfa: entre(t, [0, 2.2]) * (1 - entre(t, [C.fin - 1.6, C.fin - 0.1])), cara: 7, tela: dos ? "camino-2.webp" : "camino-3.webp", prende: entre(t, [(dos ? a : b) - 0.12, (dos ? a : b) + 0.12]), sube, sol: entre(t, C.claro) });
+    }
+    function escena7(t) {
+      if (t > E.fin)
+        return;
+      const alto = lienzo.width < lienzo.height, z = alto ? [1.75, 1.12, 1.2] : [2.2, 1.55, 1.75], y = alto ? 0.8 : 0.82, mano = alto ? 0.75 : 0.745;
+      const cam = calmo ? camara(0.45, 0.45, 1.05) : recorre(t, [0, mano, y, z[0] * 1.08], [3.4, mano, y, z[0]], [6.4, 0.44, 0.38, z[1]], [10.6, 0.44, 0.44, z[2]], [12.3, mano, y, z[0]], [14, mano, y, z[0] * 1.03], [15.8, 0.44, 0.46, z[1]], [E.fin, 0.44, 0.34, z[2]]);
+      const cual = t < 12.4 ? 0 : t >= E.sube ? 1 : -1;
+      pinta("firma.webp", "firma-mapa.png", cam, {
+        desl: calmo ? [0, 0] : [mezcla(-0.008, 0.008, t / E.fin), 0.003],
+        t: calmo ? 0 : t,
+        alfa: entre(t, [0.1, 1.6]) * (1 - entre(t, [E.fin - 1.3, E.fin - 0.1])),
+        cara: 8,
+        tela: "banderas-1861.webp",
+        prende: cual,
+        destello: cual ? t - E.sube : Math.max(0, t - E.baja),
+        todos: t < E.callan ? entre(t, [0.4, 1]) * (1 - entre(t, [E.callan - 0.25, E.callan])) : 0,
+        niebla: Math.min(1, t / E.callan),
+        sol: 1 - 0.8 * entre(t, [10, 20])
+      });
+    }
+    function escena3(t) {
+      if (t > 14.6)
+        return;
+      const k = calmo ? 0.6 : entre(t, [0, V.apaga]), alto = lienzo.width < lienzo.height, viva = t < V.apaga ? entre(t, V.prende) : Math.max(0, 1 - (t - V.apaga) / 0.22);
+      const x = !alto ? mezcla(0.5, 0.49, k) : calmo ? 0.49 : mezcla(mezcla(0.27, 0.68, entre(t, [1.5, 7.2])), 0.485, entre(t, [7.2, 10.5]));
+      pinta("juramento.webp", "juramento-mapa.png", camara(x, mezcla(0.52, 0.535, k), alto ? mezcla(1.08, 1.32, k) : mezcla(1.02, 1.36, k)), { desl: [mezcla(-0.012, 0.012, k), mezcla(0.008, -0.01, k)], t: calmo ? 0 : t, alfa: 1, cara: 4, prende: viva, destello: t > V.apaga ? Math.exp(-(t - V.apaga) * 2.6) : 0 });
+    }
+    function escena8(t) {
+      const r = calmo ? 0 : t, alto = lienzo.width < lienzo.height;
+      if (t < F.valle + 1.6) {
+        const k = calmo ? 0.5 : t / (F.valle + 1.6);
+        pinta("manos.webp", "manos-mapa.png", camara(alto ? 0.665 : 0.54, mezcla(0.56, 0.44, k), mezcla(1.2, 1.08, k)), { desl: [mezcla(-0.01, 0.01, k), mezcla(0.016, -0.012, k)], t: r, alfa: entre(t, [0.2, 2.2]), cara: 3, sol: entre(t, [0.5, 7]) });
+      }
+      if (t > F.valle) {
+        const a = calmo ? 1 : entre(t, F.abre), sube = calmo ? 1 : entre(t, F.sube), px = entre(t, F.pixel);
+        const cam = camara(mezcla(alto ? 0.25 : 0.29, alto ? 0.355 : 0.5, a), mezcla(0.66, 0.5, a), mezcla(alto ? 1.75 : 2.2, 1.02, a));
+        pinta("valle.webp", "valle-mapa.png", cam, { tela: "bandera.webp", desl: [mezcla(-0.006, 0.008, a), 0], t: r, alfa: entre(t, [F.valle, F.valle + 1.6]), cara: 2, sol: mezcla(0.42, 1, entre(t, [F.valle, 17])), sube, niebla: mezcla(0.75, 0.28, a), bloque: px > 0 ? mezcla(420, 110, px) : 0 });
+      }
+      casa.style.opacity = String(1 - entre(t, F.portada));
+    }
+    function escena4(t) {
+      if (t > T2.fin)
+        return;
+      const { width: W, height: H } = lienzo, reloj = calmo ? 0 : t, final = 1 - entre(t, [T2.apaga, T2.fin - 0.3]), alto = W / H < 1;
+      if (t > T2.tiro && t < T2.caras + 1.3) {
+        const k = calmo ? 0.5 : (t - T2.tiro) / (T2.caras + 1.3 - T2.tiro), cam = camara(mezcla(alto ? 0.44 : 0.48, 0.53, k), mezcla(0.5, 0.58, k), mezcla(1.02, 1.36, k)), prende = entre(t, [T2.prende, T2.prende + 2.4]);
+        pinta("puerta.webp", "puerta-mapa.png", cam, { desl: [mezcla(-0.014, 0.014, k), mezcla(0.004, -0.01, k)], t: reloj, alfa: 1, prende, destello: calmo ? 0 : 0.75 * Math.exp(-(t - T2.tiro) * 5) });
+        saltan(reloj, cam, prende * (1 - entre(t, [T2.caras, T2.caras + 1])), 70, [[0.529, 0.52, 0.03, 0.3], [0.36, 0.56, 0.1, 0.26], [0.25, 0.58, 0.04, 0.22], [0.67, 0.58, 0.05, 0.22]]);
+      }
+      if (t > T2.caras) {
+        const k = (t - T2.caras) / (T2.fin - T2.caras), b = entre(t, T2.barre), ax = mezcla(-0.12, 0.86, b), todos = entre(t, [T2.barre[1] - 1, T2.barre[1] + 1.6]);
+        const cx = alto ? mezcla(Math.max(0.16, ax + 0.03), 0.7, entre(t, [T2.barre[1], T2.apaga])) : mezcla(0.49, 0.47, k), cam = camara(cx, 0.46, mezcla(1.03, 1.07, calmo ? 0 : k));
+        const alfa = entre(t, [T2.caras, T2.caras + 1.3]);
+        pinta("caras.webp", "caras-mapa.png", cam, { desl: calmo ? [0, 0] : [mezcla(-0.013, 0.013, k), 0.003 * Math.sin(k * 5)], t: reloj, alfa, cara: 1, ant: [ax, 0.5 + 0.03 * Math.sin(t * 1.3)], todos });
+        saltan(reloj + 40, cam, alfa * 0.9 * final, 34, [[Math.min(0.9, Math.max(0.05, ax)), 1.02, 0.5, 0.7], [0.5, 1.04, 1.1, 0.7]]);
+        if (final < 1) {
+          g.globalCompositeOperation = "source-over";
+          g.fillStyle = `rgba(0,0,0,${1 - final})`;
+          g.fillRect(0, 0, W, H);
+        }
+      }
+    }
+    const escenas = [escena1, escena2, escena3, escena4, escena5, escena6, escena7, escena8];
+    return (t) => {
+      const s = innerWidth / innerHeight, hueco = s >= 1 && s < 1.7 ? innerWidth / 1.75 : innerHeight, d = Math.min(devicePixelRatio, 2, Math.max(1, ANCHO / innerWidth), 1.6 * ALTO / hueco);
+      const W = Math.round(innerWidth * d), H = Math.round(hueco * d);
+      if (lienzo.width !== W || lienzo.height !== H)
+        for (const c of [lienzo, chispas]) {
+          c.width = W;
+          c.height = H;
+          c.style.height = `${hueco}px`;
+          c.style.top = `${(innerHeight - hueco) / 2}px`;
+        }
+      p.limpia(W, H);
+      g.clearRect(0, 0, W, H);
+      g.globalCompositeOperation = "lighter";
+      const n = escenaEn(t);
+      escenas[n]?.(t - (ESCENAS2[n]?.en ?? 0));
+      const l = lineaEn(t);
+      if (l && letra.textContent !== l.texto)
+        letra.textContent = l.texto;
+      letra.style.opacity = String(l ? entre(t, [l.desde, l.desde + 0.8]) * (1 - entre(t, [l.hasta - 0.6, l.hasta])) : 0);
+    };
+  }
+  function monta(partes, calmo) {
+    const lienzo = document.createElement("canvas"), g = partes.chispas.getContext("2d"), p = g && crearPintor(lienzo);
+    if (!g || !p)
+      return null;
+    lienzo.setAttribute("aria-hidden", "true");
+    partes.casa.prepend(lienzo);
+    const cuadro = crearCuadros(p, lienzo, partes, g, calmo), sinEllas = new Set, pedidas = new Set;
+    let cerrado = false, perdido = false;
+    lienzo.addEventListener("webglcontextlost", () => {
+      perdido = true;
+    });
+    const de = (n) => ESCENAS2[n]?.pinturas ?? [];
+    return {
+      cuadro,
+      perdido: () => perdido,
+      puesta: (n) => de(n).every((x) => p.tiene(x) || sinEllas.has(x)),
+      pon(n) {
+        if (pedidas.has(n))
+          return;
+        pedidas.add(n);
+        p.deja(new Set([...de(n - 1), ...de(n)]));
+        de(n).forEach((x) => void foto(x));
+        (async () => {
+          for (const x of de(n)) {
+            const img = await foto(x);
+            if (cerrado)
+              return;
+            if (img)
+              p.cuelga(x, img);
+            else
+              sinEllas.add(x);
+            await new Promise((r) => setTimeout(r, 120));
+          }
+        })();
+      },
+      cierra() {
+        cerrado = true;
+        lienzo.remove();
+        p.cierra();
+      }
+    };
+  }
+  async function verIntro(partes, vol, calmo, alAbrir, desde = 0) {
+    const { casa, letra, saltar } = partes, pase = monta(partes, calmo);
+    if (!pase)
+      return alAbrir(0);
+    let ac = null, ya = 0, acaba = false, abierta = false;
+    if (!vol.mudo)
+      try {
+        ac = new AudioContext;
+        ac.resume().catch(() => {});
+      } catch {
+        ac = null;
+      }
+    const callar = () => {
+      const a = ac;
+      ac = null;
+      if (a)
+        a.close().catch(() => {});
+    };
+    const deja = () => {
+      acaba = true;
+    }, tecla = (e) => {
+      if (e.key === "Escape")
+        deja();
+    };
+    const oculta = () => {
+      if (ac)
+        (document.hidden || espera ? ac.suspend() : ac.resume()).catch(() => {});
+    };
+    let espera = false;
+    letra.textContent = "";
+    letra.style.opacity = "0";
+    casa.style.opacity = "1";
+    casa.classList.remove("sale");
+    casa.hidden = false;
+    saltar.onclick = deja;
+    document.addEventListener("keydown", tecla);
+    document.addEventListener("visibilitychange", oculta);
+    saltar.focus({ preventScroll: true });
+    const primera = escenaEn(desde);
+    pase.pon(primera);
+    let sonando = !ac;
+    if (ac) {
+      const a = ac;
+      sonidos ??= bajaSonidos();
+      suenaIntro(a, nivel2(vol), sonidos, desde).then((x) => {
+        ya = x;
+      }).catch(callar).finally(() => {
+        sonando = true;
+      });
+    }
+    try {
+      await new Promise((listo) => {
+        let t = desde, antes = performance.now(), parado = 0, cargando = 0, empezo = false;
+        const paso = (ms) => {
+          if (acaba || pase.perdido())
+            return listo();
+          requestAnimationFrame(paso);
+          const dt = Math.min(0.1, Math.max(0, (ms - antes) / 1000));
+          antes = ms;
+          if (!empezo)
+            empezo = sonando && pase.puesta(primera);
+          if (empezo && !espera) {
+            if (ac) {
+              const a = Math.max(desde, ac.currentTime - ya);
+              parado = a > t ? 0 : parado + dt;
+              t = Math.max(t, a);
+              if (parado > 2)
+                callar();
+            } else
+              t += dt;
+          }
+          const n = escenaEn(t), falta = !empezo || !pase.puesta(n);
+          pase.pon(n);
+          if (empezo && falta !== espera) {
+            espera = falta;
+            oculta();
+          }
+          cargando = falta ? cargando + dt : 0;
+          if (falta) {
+            pase.cuadro(-1);
+            if (cargando > 0.7) {
+              letra.textContent = "Cargando…";
+              letra.style.opacity = "0.8";
+            }
+            return;
+          }
+          if (t - (ESCENAS2[n]?.en ?? 0) > 1) {
+            pase.pon(n + 1);
+            ESCENAS2[n + 2]?.pinturas.forEach((x) => void foto(x));
+          }
+          if (!abierta && t > FINAL + F.portada[0]) {
+            abierta = true;
+            casa.classList.add("sale");
+            alAbrir(ac ? t - (MUSICA[0]?.[0] ?? 0) : 0);
+          }
+          if (t >= DURA)
+            return deja();
+          pase.cuadro(t);
+        };
+        requestAnimationFrame(paso);
+      });
+    } finally {
+      document.removeEventListener("keydown", tecla);
+      document.removeEventListener("visibilitychange", oculta);
+      callar();
+      casa.hidden = true;
+      pase.cierra();
+      fotos.clear();
+      sonidos = null;
+      if (!abierta)
+        alAbrir(0);
+    }
+  }
+  async function paraIntro(partes, t, calmo = false) {
+    const pase = monta(partes, calmo);
+    if (!pase)
+      return;
+    partes.casa.hidden = false;
+    const n = escenaEn(t);
+    pase.pon(n);
+    while (!pase.puesta(n))
+      await new Promise((r) => setTimeout(r, 50));
+    pase.cuadro(t);
   }
 
   // src/ui.ts
@@ -1803,6 +2681,11 @@
     jugar: HTMLButtonElement,
     opciones: HTMLButtonElement,
     banderin: HTMLButtonElement,
+    intro: HTMLElement,
+    lumbre: HTMLCanvasElement,
+    subtitulo: HTMLElement,
+    saltaintro: HTMLButtonElement,
+    verintro: HTMLButtonElement,
     avanza: HTMLElement,
     dlgbody: HTMLElement,
     dlgbtns: HTMLElement
@@ -2896,7 +3779,7 @@
     espera();
     panel();
   }
-  var despues = () => `<h2 class="ficha">Lo que pasó en 1844</h2><p class="src">Toca un título para leer más.</p>${titulos(DESPUES)}`;
+  var despues = () => `<h2 class="ficha">Lo que pasó en 1844</h2><p class="src">Toca un título para leer más.</p>${titulos(DESPUES2)}`;
   var pendientes = () => {
     const ks = [...unread];
     unread.clear();
@@ -2916,12 +3799,12 @@
       return `<div class="real"><h3>${r.title}</h3><p><b>Tú</b>${tuya[k]}</p><p><b>1844</b><span>${r.text} <i class="tag ${t}">${TAGS[t]}</i></span></p></div>`;
     }).join("")}<p class="src">Una unidad del juego no equivale a una cantidad exacta de hombres. Las fuentes están en las fichas.</p>`;
   }
-  var DESPUES = ["tregua", "hoja", "bajas", "herard", "juana"];
+  var DESPUES2 = ["tregua", "hoja", "bajas", "herard", "juana"];
   async function finish() {
     const over = s.over;
     if (!over)
       return;
-    DESPUES.forEach((k) => seen.add(k));
+    DESPUES2.forEach((k) => seen.add(k));
     estado = { fase: "ocupado" };
     panel("<p>La batalla terminó.</p>");
     if (!over.win) {
@@ -2988,6 +3871,7 @@
     v.hidden = true;
     casa?.append(v);
   }
+  var PARTES = { casa: $("intro"), chispas: $("lumbre"), letra: $("subtitulo"), saltar: $("saltaintro") };
   async function portada() {
     const deBatalla = document.querySelectorAll("header,main"), b = $("banderin");
     const paisaje = crearPortada($("cielo"), lienzo($("cielo")), calm, (c) => {
@@ -2995,12 +3879,33 @@
     });
     $("opciones").onclick = () => void opciones();
     b.onclick = () => void ask(fichaHTML("bandera"), "Cerrar");
+    const titulo = (si, va = 0) => {
+      $("titulo").hidden = b.hidden = !si;
+      son.musica(si ? "recuerdo" : "nada", va);
+    };
+    const intro = async (desde = 0) => {
+      titulo(false);
+      paisaje.tapa(true);
+      await verIntro(PARTES, son.vol, calm, (va) => {
+        paisaje.tapa(false);
+        titulo(true, va);
+      }, desde);
+      guarda("intro", "vista");
+    };
+    const pide = new URLSearchParams(location.search).get("intro"), toca = pide !== null || !guardado("intro");
+    if (toca) {
+      preparaIntro(son.vol);
+      $("toca").classList.add("negro");
+    }
     await pulsa($("toca"));
     $("toca").hidden = true;
-    $("titulo").hidden = b.hidden = false;
+    if (toca)
+      await intro(Number(pide) || 0);
+    else
+      titulo(true);
     $("jugar").focus({ preventScroll: true });
-    son.musica("recuerdo");
     son.prepara();
+    $("verintro").onclick = () => void intro().then(() => $("verintro").focus({ preventScroll: true }));
     await pulsa($("jugar"));
     paisaje.cierra();
     $("portada").hidden = true;
@@ -3012,5 +3917,5 @@
     return s;
   }, get busy() {
     return ocupado();
-  }, sitio: campo.sitio, son };
+  }, sitio: campo.sitio, son, intro: (t) => paraIntro(PARTES, t) };
 })();

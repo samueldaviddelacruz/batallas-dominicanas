@@ -7,7 +7,13 @@ type Archivo = (typeof CAPAS)[number] | NombreEfecto | (typeof OTRAS)[number];
 /** `calma`, `marcha` y `combate` son la misma pieza, con una, dos o tres capas. */
 export type Musica = 'nada' | 'recuerdo' | 'calma' | 'marcha' | 'combate';
 const NIVEL: Readonly<Record<Musica, number>> = { nada: 0, recuerdo: 0, calma: 1, marcha: 2, combate: 3 };
-const LARGO = 64 * 4 * 60 / 88, RECUERDO = 24 * 6 * 0.27, CAMPO = 24; // segundos exactos de cada vuelta
+const LARGO = 64 * 4 * 60 / 88, CAMPO = 24; // segundos exactos de cada vuelta
+export const RECUERDO = 24 * 6 * 0.27;
+/** Hace que `s` dé vueltas exactas y devuelve por dónde empezar. Algunos navegadores dejan el silencio que el mp3 añade al principio. */
+export function bucle(s: AudioBufferSourceNode, b: AudioBuffer, vuelta: number, desde: number): number {
+  const extra = b.duration - vuelta > 0.04 ? 1105 / 24000 : 0;
+  s.loop = true; s.loopStart = extra; s.loopEnd = extra + vuelta; return extra + desde % vuelta;
+}
 /** Lo que tarda cada efecto en llegar a su golpe: el machete primero corta el aire. */
 const ANTES: Partial<Record<NombreEfecto, number>> = { choque: 0.15, fusil: 0.05 };
 
@@ -26,7 +32,7 @@ interface Voz { readonly s: AudioBufferSourceNode; readonly v: GainNode }
 interface Mesa { readonly ac: AudioContext; readonly musica: GainNode; readonly aparta: GainNode; readonly efectos: GainNode; readonly campo: GainNode }
 
 export function crearSonido(vol: Volumen) {
-  let mesa: Mesa | null = null, quiere: Musica = 'nada', capas: { t0: number; voces: (Voz | null)[] } | null = null, suelta: Voz | null = null, ambiente: Voz | null = null, conCampo = false;
+  let mesa: Mesa | null = null, quiere: Musica = 'nada', cero = 0, capas: { t0: number; voces: (Voz | null)[] } | null = null, suelta: Voz | null = null, ambiente: Voz | null = null, conCampo = false;
   const bytes = new Map<Archivo, Promise<ArrayBuffer>>(), listos = new Map<Archivo, Promise<AudioBuffer>>();
   const baja = (n: Archivo): Promise<ArrayBuffer> => {
     let p = bytes.get(n);
@@ -61,10 +67,7 @@ export function crearSonido(vol: Volumen) {
   const lanza = (b: AudioBuffer, a: AudioNode, ac: AudioContext, o: { vuelta?: number; t?: number; desde?: number; g?: number; ritmo?: number } = {}): Voz => {
     const s = ac.createBufferSource(), v = ac.createGain(); s.buffer = b; v.gain.value = o.g ?? 1; s.playbackRate.value = o.ritmo ?? 1;
     let de = o.desde ?? 0;
-    if (o.vuelta) { // algunos navegadores dejan el silencio que el mp3 añade al principio
-      const extra = b.duration - o.vuelta > 0.04 ? 1105 / 24000 : 0;
-      s.loop = true; s.loopStart = extra; s.loopEnd = extra + o.vuelta; de = extra + de % o.vuelta;
-    }
+    if (o.vuelta) de = bucle(s, b, o.vuelta, de);
     s.connect(v).connect(a); s.start(o.t ?? 0, de);
     return { s, v };
   };
@@ -95,7 +98,7 @@ export function crearSonido(vol: Volumen) {
       void entra(0).then(() => entra(1)).then(() => entra(2)).catch(() => { if (capas === c && c.t0 < 0) capas = null; });
     } else if (!NIVEL[quiere]) {
       sinCapas();
-      if (quiere === 'recuerdo' && !suelta) void trae('recuerdo', ac).then(b => { if (quiere === 'recuerdo' && !suelta) suelta = lanza(b, m.aparta, ac, { vuelta: RECUERDO, t: ac.currentTime + 0.05, g: 1.2 }); }).catch(() => {});
+      if (quiere === 'recuerdo' && !suelta) void trae('recuerdo', ac).then(b => { if (quiere === 'recuerdo' && !suelta) suelta = lanza(b, m.aparta, ac, { vuelta: RECUERDO, t: ac.currentTime + 0.05, desde: cero ? (performance.now() - cero) / 1000 + 0.05 : 0, g: 1.2 }); }).catch(() => {});
       if (quiere === 'nada') { apaga(suelta, 1); suelta = null; }
     }
     mezcla();
@@ -142,7 +145,8 @@ export function crearSonido(vol: Volumen) {
     const t = performance.now(); if (t - ultimo < 85) return;
     ultimo = t; suena('paso', { fuerza, ritmo: 0.9 + Math.random() * 0.2 });
   }
-  function musica(q: Musica): void { quiere = q; ponte(); }
+  /** `va`: segundos de la pieza que ya sonaron en la intro, para seguirla sin que se note el cambio. */
+  function musica(q: Musica, va = 0): void { quiere = q; cero = va ? performance.now() - va * 1000 : 0; ponte(); }
   /** El campo: brisa, río y pájaros. */
   function campo(si: boolean): void { conCampo = si; if (!si) { apaga(ambiente, 1); ambiente = null; } ponte(); }
   /** Victoria o derrota: suena una vez y calla lo demás. */

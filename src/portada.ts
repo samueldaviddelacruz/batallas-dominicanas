@@ -17,7 +17,7 @@ export function enPantalla(c: Caja, img: { width: number; height: number }, huec
 /** `alPoner` avisa dónde quedó la bandera, para poner encima su botón. */
 export function crearPortada(lienzo: HTMLCanvasElement, g: CanvasRenderingContext2D, quieto: boolean, alPoner: (bandera: Caja) => void) {
   const alta = matchMedia('(max-aspect-ratio:9/10)');
-  let img: HTMLImageElement | null = null, brillos: [x: number, y: number, fase: number][] = [], t = 0, cual: keyof typeof VISTAS = 'ancha';
+  let img: HTMLImageElement | null = null, brillos: [x: number, y: number, fase: number][] = [], t = 0, tapada = false, cual: keyof typeof VISTAS = 'ancha';
   const caja = (col: string, x: number, y: number, w: number, h: number): void => { g.fillStyle = col; g.fillRect(x, y, w, h); };
 
   /** Bandera de marzo de 1844: azul arriba, rojo abajo y cruz blanca (docs/bandera-1844.md). */
@@ -74,9 +74,13 @@ export function crearPortada(lienzo: HTMLCanvasElement, g: CanvasRenderingContex
     for (let p = 0; p < w * h; p++) if ((d[p * 4] ?? 0) > 215 && (d[p * 4 + 1] ?? 0) > 200 && (d[p * 4 + 2] ?? 0) > 150) brillos.push([x + p % w, y + (p / w | 0), Math.random() * 40 | 0]);
     img = i; pinta(); coloca();
   }
-  const reloj = quieto ? 0 : setInterval(() => { if (!document.hidden) { t++; pinta(); } }, 100);
+  const reloj = quieto ? 0 : setInterval(() => { if (!document.hidden && !tapada) { t++; pinta(); } }, 100);
   const mide = new ResizeObserver(coloca); mide.observe(lienzo);
   alta.addEventListener('change', carga); void carga();
-  /** Al empezar a jugar ya no hace falta: se para todo. */
-  return { cierra(): void { clearInterval(reloj); mide.disconnect(); alta.removeEventListener('change', carga); img = null; } };
+  return {
+    /** Mientras la tapa la intro no se mueve. */
+    tapa(si: boolean): void { tapada = si; },
+    /** Al empezar a jugar ya no hace falta: se para todo. */
+    cierra(): void { clearInterval(reloj); mide.disconnect(); alta.removeEventListener('change', carga); img = null; },
+  };
 }

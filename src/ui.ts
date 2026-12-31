@@ -7,6 +7,7 @@ import { crearCampo } from './campo';
 import type { Actor, Efecto, Figura, Gesto, Habla, Marcas, Punto, Toma } from './campo';
 import { crearSonido, leeVolumen } from './sonido';
 import { crearPortada } from './portada';
+import { paraIntro, preparaIntro, verIntro } from './intro';
 import * as A from './animar';
 import type { Clip } from './animar';
 
@@ -20,6 +21,7 @@ const IDS = {
   completa: HTMLElement, paso: HTMLElement, cual: HTMLElement, escena: HTMLElement, bocadillo: HTMLElement, pico: HTMLElement, voz: HTMLElement, nota: HTMLElement, texto: HTMLElement,
   volumen: HTMLElement, volmus: HTMLInputElement, volefe: HTMLInputElement, callar: HTMLButtonElement,
   portada: HTMLElement, cielo: HTMLCanvasElement, titulo: HTMLElement, toca: HTMLButtonElement, jugar: HTMLButtonElement, opciones: HTMLButtonElement, banderin: HTMLButtonElement,
+  intro: HTMLElement, lumbre: HTMLCanvasElement, subtitulo: HTMLElement, saltaintro: HTMLButtonElement, verintro: HTMLButtonElement,
   avanza: HTMLElement, dlgbody: HTMLElement, dlgbtns: HTMLElement,
 } as const;
 function $<K extends keyof typeof IDS>(id: K): InstanceType<(typeof IDS)[K]> {
@@ -803,18 +805,30 @@ async function opciones(): Promise<void> {
   await cierre;
   v.hidden = true; casa?.append(v);
 }
+const PARTES = { casa: $('intro'), chispas: $('lumbre'), letra: $('subtitulo'), saltar: $('saltaintro') };
 async function portada(): Promise<void> {
   const deBatalla = document.querySelectorAll('header,main'), b = $('banderin');
   const paisaje = crearPortada($('cielo'), lienzo($('cielo')), calm, c => { b.style.cssText = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px`; });
   $('opciones').onclick = () => void opciones();
   b.onclick = () => void ask(fichaHTML('bandera'), 'Cerrar');
+  const titulo = (si: boolean, va = 0): void => { $('titulo').hidden = b.hidden = !si; son.musica(si ? 'recuerdo' : 'nada', va); };
+  const intro = async (desde = 0): Promise<void> => {
+    titulo(false); paisaje.tapa(true);
+    await verIntro(PARTES, son.vol, calm, va => { paisaje.tapa(false); titulo(true, va); }, desde);
+    guarda('intro', 'vista');
+  };
+  // La primera vez se ve la intro. Con ?intro=32 en la dirección se ve siempre, desde ese segundo: sirve para revisarla.
+  const pide = new URLSearchParams(location.search).get('intro'), toca = pide !== null || !guardado('intro');
+  if (toca) { preparaIntro(son.vol); $('toca').classList.add('negro'); } // la intro sale de lo negro; los píxeles se ven al final
   await pulsa($('toca')); // los navegadores no dejan sonar nada antes del primer toque
-  $('toca').hidden = true; $('titulo').hidden = b.hidden = false; $('jugar').focus({ preventScroll: true });
-  son.musica('recuerdo'); son.prepara();
+  $('toca').hidden = true;
+  if (toca) await intro(Number(pide) || 0); else titulo(true);
+  $('jugar').focus({ preventScroll: true }); son.prepara();
+  $('verintro').onclick = () => void intro().then(() => $('verintro').focus({ preventScroll: true }));
   await pulsa($('jugar'));
   paisaje.cierra(); $('portada').hidden = true; deBatalla.forEach(e => e.removeAttribute('inert'));
   return start(true);
 }
 void portada();
-declare global { interface Window { __game: { readonly s: State; readonly busy: boolean; readonly sitio: typeof campo.sitio; readonly son: typeof son } } }
-window.__game = { get s() { return s; }, get busy() { return ocupado(); }, sitio: campo.sitio, son };
+declare global { interface Window { __game: { readonly s: State; readonly busy: boolean; readonly sitio: typeof campo.sitio; readonly son: typeof son; readonly intro: (t: number) => Promise<void> } } }
+window.__game = { get s() { return s; }, get busy() { return ocupado(); }, sitio: campo.sitio, son, intro: t => paraIntro(PARTES, t) };

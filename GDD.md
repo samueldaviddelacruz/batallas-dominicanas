@@ -195,14 +195,14 @@ First tap → game intro → title → missions → mission intro → battle →
 | Screen | Idea |
 |---|---|
 | First tap | Browsers block sound until the player touches the page |
-| Game intro | A few drawn slides with small movements, not video. Can be skipped and replayed |
+| Game intro | Built: plays after the first tap of a new player, about 2.5 minutes. Eight period-style oil paintings moved in layers, narrated by an unnamed "nosotros" voice (`docs/intro-guion.md`). Can be skipped at any moment and replayed from the title. Each battle then has its own witness |
 | Title | Built: name, moving landscape, music, play, options; tapping the flag explains why it differs from today's. Missing: continue, battles |
 | Options | Built: volume. Missing: text size, less movement, erase progress, credits and sources |
 | Missions | A map of the country, because the battles happened all over it. Grouped by campaign, with real dates even if Santiago is played first |
 | Mission intro | Who is coming and why the place matters, then the scene on the map (built for Santiago) |
 | Gallery (later) | The flag and the coat of arms, 1844 beside today, unlocked by winning battles. Later battles may need a different flag (`docs/bandera-1844.md`) |
 
-Next: game intro, El Memiso, then the missions map once there are two battles.
+Next: El Memiso, then the missions map once there are two battles.
 
 ## 10. Open questions
 

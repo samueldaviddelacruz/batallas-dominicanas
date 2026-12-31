@@ -6,7 +6,7 @@
 <title>Batallas Dominicanas</title>
 <link rel="preload" href="letras/charm-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="letras/charm-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=3rxfyb7z">
+<link rel="stylesheet" href="style.css?v=924fqcsm">
 </head>
 <body>
 <section id="portada" aria-label="Portada">
@@ -17,11 +17,17 @@
     <nav id="menu">
       <button id="jugar" class="main">Jugar<small>Santiago, 1844</small></button>
       <button disabled>Batallas<small>Muy pronto</small></button>
+      <button id="verintro">Ver la intro</button>
       <button id="opciones">Opciones</button>
     </nav>
   </div>
   <button id="banderin" aria-label="¿Por qué la bandera es distinta?" title="¿Por qué la bandera es distinta?" hidden><i>?</i></button>
   <button id="toca"><span>Toca para comenzar</span></button>
+  <div id="intro" role="group" aria-label="Intro" hidden>
+    <canvas id="lumbre" aria-hidden="true"></canvas>
+    <p id="subtitulo" aria-live="polite"></p>
+    <button id="saltaintro">Saltar</button>
+  </div>
 </section>
 <header inert>
   <h1>Santiago, 1844</h1>
@@ -62,6 +68,6 @@
   </section>
 </main>
 <dialog id="dlg" tabindex="-1"><div id="dlgbody"></div><div id="dlgbtns"></div></dialog>
-<script src="js/juego.js?v=1ag1v9wh"></script>
+<script src="js/juego.js?v=1vsuuhj3"></script>
 </body>
 </html>
