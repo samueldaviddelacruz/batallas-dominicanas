@@ -38,6 +38,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 interface Elegida { readonly u: Unit; readonly reach: readonly Step[] }
 type Turno =
   | { readonly fase: 'espera' }
+  | { readonly fase: 'enemigo'; readonly foe: Unit; readonly mia: Unit | null } // mirando a un enemigo; `mia` es la unidad que estaba elegida
   | { readonly fase: 'unidad' } & Elegida
   | { readonly fase: 'destino'; readonly to: Pos } & Elegida
   | { readonly fase: 'blanco'; readonly to: Pos; readonly foe: Unit } & Elegida;
@@ -48,9 +49,14 @@ type Estado =
 let s = E.create(), estado: Estado = { fase: 'ocupado' };
 const ocupado = (): boolean => estado.fase === 'ocupado' || estado.fase === 'leyendo';
 /** La unidad elegida y su plan, si hay. Se conserva mientras se lee. */
-function plan(): Exclude<Turno, { fase: 'espera' }> | null {
+function plan(): Exclude<Turno, { fase: 'espera' | 'enemigo' }> | null {
   const e = estado.fase === 'leyendo' ? estado.vuelve : estado;
-  return e.fase === 'espera' || e.fase === 'ocupado' ? null : e;
+  return e.fase === 'espera' || e.fase === 'enemigo' || e.fase === 'ocupado' ? null : e;
+}
+/** El enemigo que se está mirando, si hay. */
+function mirado(): Extract<Turno, { fase: 'enemigo' }> | null {
+  const e = estado.fase === 'leyendo' ? estado.vuelve : estado;
+  return e.fase === 'enemigo' ? e : null;
 }
 type Plan = NonNullable<ReturnType<typeof plan>>;
 const destino = (p: Plan): Pos | null => p.fase === 'unidad' ? null : p.to;
@@ -121,8 +127,16 @@ function marcas(p: Plan): Marcas {
     ],
   };
 }
+/** Hasta dónde llega un enemigo. Sin miras: esas son para atacar. */
+function marcasDe(u: Unit): Marcas {
+  const { pasos, fuego, blancos } = E.amenaza(s, u), pisa = new Set(pasos.map(t => t.x + ',' + t.y));
+  return {
+    fuego: new Set([...fuego].filter(k => !pisa.has(k))), metralla: new Set(), pequenas: false, blancos: [], pasos,
+    marcos: [{ p: u, col: '#fff', ancho: 3 }, ...blancos.map(d => ({ p: d, col: '#e0202e', ancho: 3 }))],
+  };
+}
 function draw(): void {
-  const p = plan(), lost = tomados(), alcanza = p && hittable(p);
+  const m = mirado(), p = plan(), lost = tomados(), alcanza = p && hittable(p);
   campo.pinta({
     piezas: [...s.units, ...ghosts.values()].map(u => ({
       u, fuerza: u.hp, rumbo: rumbo.get(u.id), gesto: gestos.get(u.id), caida: ghosts.has(u.id) && u.hp <= 0,
@@ -130,7 +144,7 @@ function draw(): void {
       // Con una unidad elegida, se apagan los enemigos que no puede atacar.
       tenue: !ocupado() && !gestos.has(u.id) && (u.side === 'dr' ? u.done : !!alcanza && !alcanza.includes(u)), lista: u.side === 'dr' && !u.done && !ocupado(),
     })),
-    marcas: p && marcas(p), actores, solo, cine: !$('escena').hidden, efectos: fx, temblor: shake,
+    marcas: p ? marcas(p) : m && marcasDe(m.foe), actores, solo, cine: !$('escena').hidden, efectos: fx, temblor: shake,
     fuertes: Object.keys(E.FORTS).map(k => ({ p: casilla(k), nombre: fuerte(k), tomado: lost.includes(k) })),
   });
   colocar(); bocadillo();
@@ -519,7 +533,7 @@ function pregunta(u: Unit): readonly [FichaId, string] | null {
 }
 async function porque(k: FichaId): Promise<void> {
   if (ocupado()) return;
-  const info = plan() ? undefined : $('info').innerHTML;
+  const info = plan() || mirado() ? undefined : $('info').innerHTML;
   seen.add(k); unread.delete(k); shown = [...seen].indexOf(k);
   if (wide.matches) { fichas(); $('completa').scrollTop = 0; return; }
   await leyendo(fichaHTML(k), 'Volver a la batalla', info);
@@ -550,6 +564,12 @@ function bestTile({ u, reach }: Plan, d: Unit): Step | null {
 }
 const espera = (): void => { estado = { fase: 'espera' }; };
 const select = (u: Unit): void => { estado = { fase: 'unidad', u, reach: E.reachable(s, u) }; };
+const mirarEnemigo = (foe: Unit, mia: Unit | null): void => {
+  estado = { fase: 'enemigo', foe, mia }; panel();
+  // Que se vean él, hasta dónde baja y a quién amenaza.
+  const { pasos, blancos } = E.amenaza(s, foe);
+  void mirar(...blancos, { x: foe.x, y: Math.max(...pasos.map(t => t.y)) }, foe);
+};
 const TIPS: Readonly<Record<UnitType, string>> = {
   inf: 'Dispara a la casilla de al lado. Resiste mejor en fosos y fuertes.',
   gren: 'Infantería de choque. Pega más fuerte.',
@@ -573,12 +593,13 @@ function describe(u: Unit, mio?: Plan): string {
   const key = !mio ? '' : `<p class="clave"><i class="mv"></i>Mover ${gone ? 'Si se mueve, no dispara.' : `<i class="at"></i>${gun ? 'Bala' : 'Atacar'}${gun ? ' <i class="gr"></i>Metralla' : ''}`}</p>`;
   const t = E.terr(u.x, u.y);
   const q = pregunta(u);
-  return `<div class="carta">${cara(u)}<div><p class="quien"><b>${nombre}</b>${q ? `<button class="porque" data-k="${q[0]}">${q[1]}</button>` : ''}</p><p class="tipo">${!clase ? E.TYPES[u.type].name : gun ? 'C' + clase.slice(1) : `${E.TYPES[u.type].name} · ${clase}`}, fuerza ${u.hp}/10</p>${rayas(u)}</div></div>${key}<p>${t.name}${t.def > 0 ? `: defensa +${t.def}` : t.def < 0 ? ': recibe más daño' : ''}.${u.side === 'dr' && cura(u.x, u.y) ? ' Aquí recupera 1 de fuerza por turno.' : ''}</p><p>${TIPS[u.type]}</p>`;
+  const amenaza = u.side !== 'ht' ? '' : `<p class="clave"><i class="mv"></i>Puede moverse${E.cruza(u) ? '' : ' <i class="at"></i>Puede atacar'}</p><p>${E.cruza(u) ? 'Va a juntarse con la otra columna: en su próximo turno no ataca.' : 'En su próximo turno puede atacar a quien esté en cualquier casilla marcada.'}</p>`;
+  return `<div class="carta">${cara(u)}<div><p class="quien"><b>${nombre}</b>${q ? `<button class="porque" data-k="${q[0]}">${q[1]}</button>` : ''}</p><p class="tipo">${!clase ? E.TYPES[u.type].name : gun ? 'C' + clase.slice(1) : `${E.TYPES[u.type].name} · ${clase}`}, fuerza ${u.hp}/10</p>${rayas(u)}</div></div>${key}${amenaza}<p>${t.name}${t.def > 0 ? `: defensa +${t.def}` : t.def < 0 ? ': recibe más daño' : ''}.${u.side === 'dr' && cura(u.x, u.y) ? ' Aquí recupera 1 de fuerza por turno.' : ''}</p><p>${TIPS[u.type]}</p>`;
 }
 function panel(html?: string): void {
-  const p = plan(), left = s.units.filter(o => o.side === 'dr' && !o.done).length;
+  const p = plan(), m = mirado(), left = s.units.filter(o => o.side === 'dr' && !o.done).length;
   $('clock').textContent = `${E.clock(s.turn)} · ${s.turn}/${E.MAX_TURN}`;
-  $('attack').hidden = p?.fase !== 'blanco'; $('wait').hidden = p?.fase !== 'destino'; $('wait').textContent = p && seMueve(p) ? 'Mover aquí' : 'Esperar'; $('cancel').hidden = !p; $('end').hidden = !!p;
+  $('attack').hidden = p?.fase !== 'blanco'; $('wait').hidden = p?.fase !== 'destino'; $('wait').textContent = p && seMueve(p) ? 'Mover aquí' : 'Esperar'; $('cancel').hidden = !p && !m; $('cancel').textContent = !m ? 'Cancelar' : m.mia ? 'Volver a tu unidad' : 'Cerrar'; $('end').hidden = !!p || !!m;
   $('undo').hidden = !s.moves.length || (estado.fase !== 'espera' && estado.fase !== 'unidad');
   $('end').disabled = $('cards').disabled = ocupado(); $('end').className = left ? '' : 'main'; $('end').textContent = left && !ocupado() ? `Terminar turno (${left} sin actuar)` : 'Terminar turno';
   if (html) $('info').innerHTML = html;
@@ -587,6 +608,7 @@ function panel(html?: string): void {
     $('info').innerHTML = duelo(u, d, f.dmg, f.counter) + `<p>Haces ${f.dmg} de daño${f.dmg >= d.hp ? ' y rompes la unidad' : ''}. ${f.counter ? `Recibes ${f.counter}.` : 'No hay respuesta.'}</p>` +
       (f.charge ? '<p>Carga de los andulleros.</p>' : '') + (f.grape ? `<p>Metralla${f.splash.length ? `: también hiere a ${f.splash.length} más` : ''}.</p>` : '');
   } else if (p) $('info').innerHTML = describe(p.u, p);
+  else if (m) $('info').innerHTML = (m.mia ? '<p>Fuera del alcance de tu unidad.</p>' : '') + describe(m.foe);
   else if (ocupado()) $('info').innerHTML = '<p>Turno haitiano…</p>';
   else $('info').innerHTML = `<p><b>Tu turno.</b> Resiste hasta las 5:00 p. m.</p><p>${left ? `Toca una unidad con flecha amarilla (${left} por actuar).` : 'Todas tus unidades actuaron. Termina el turno.'}</p><p>Pierdes si entran en Santiago o toman dos fuertes.</p><p class="${tomados().length ? 'peligro' : ''}">Fuertes tomados: ${tomados().length} de 2</p>`;
   $('info').querySelectorAll<HTMLCanvasElement>('canvas[data-u]').forEach(c => { const u = E.byId(s, Number(c.dataset.u)); if (u) campo.busto(lienzo(c), u); });
@@ -625,8 +647,7 @@ function tocar(figura: Unit | null, suelo: Pos | null, justo: boolean): void {
     if (p.fase === 'blanco' && p.foe === o) return void commit();
     const { u, reach } = p, to = destino(p), t = to && E.targets(s, u, to).includes(o) ? to : bestTile(p, o);
     if (t) { estado = { fase: 'blanco', u, reach, to: { x: t.x, y: t.y }, foe: o }; return panel(); }
-    estado = { fase: 'unidad', u, reach };
-    return panel(describe(o) + '<p>Fuera de alcance.</p>');
+    return mirarEnemigo(o, u);
   }
   if (o && o.side === 'dr' && o !== p?.u) {
     if (o.done) { espera(); return panel(describe(o) + '<p>Ya actuó en este turno.</p>'); }
@@ -639,12 +660,13 @@ function tocar(figura: Unit | null, suelo: Pos | null, justo: boolean): void {
     if (p.fase === 'destino' && p.to.x === x && p.to.y === y) return void commit();
     estado = { fase: 'destino', u: p.u, reach: p.reach, to: { x, y } }; return panel();
   }
+  if (o?.side === 'ht') return mirado()?.foe === o ? cancelar() : mirarEnemigo(o, mirado()?.mia ?? null);
   espera();
   const t = E.terr(x, y), ch: Tile = E.tile(x, y);
   panel(o ? describe(o) : `<p><b>${t.name}</b></p><p>${ch === '#' ? 'Nadie puede pasar por aquí. A los fuertes se entra por delante o por detrás.' : `Cuesta ${t.cost} de movimiento.`} ${t.def > 0 ? `Defensa +${t.def}.` : t.def < 0 ? 'Quien lo cruza recibe más daño.' : ch === '#' ? '' : 'Sin protección.'}${cura(x, y) ? ' Tus unidades recuperan 1 de fuerza por turno.' : ''}</p>${ch === 'C' ? '<p>Si entra una unidad haitiana, pierdes.</p>' : ch === 'F' ? '<p>Si los haitianos toman dos fuertes, pierdes.</p>' : ''}`);
 }
 $('attack').onclick = $('wait').onclick = () => void commit();
-const cancelar = () => { if (!ocupado()) { espera(); panel(); } };
+const cancelar = () => { if (ocupado()) return; const mia = mirado()?.mia; if (mia) select(mia); else espera(); panel(); };
 $('cancel').onclick = cancelar;
 $('undo').onclick = () => void deshacer();
 $('info').onclick = e => {
@@ -672,7 +694,7 @@ $('callar').onclick = () => cambia({ mudo: !son.vol.mudo });
 document.addEventListener('pointerdown', e => { if (e.target instanceof Element && !e.target.closest('#volumen,#mute')) abreVolumen(false); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('volumen').hidden) { abreVolumen(false); $('mute').focus(); return; }
-  if (e.key === 'Escape' && plan()) cancelar();
+  if (e.key === 'Escape' && (plan() || mirado())) cancelar();
   if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey) { e.preventDefault(); void deshacer(); }
 });
 

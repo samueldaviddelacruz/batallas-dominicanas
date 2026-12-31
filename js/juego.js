@@ -124,7 +124,7 @@
     const m = 12 * 60 + (turn - 1) * 30, h = Math.floor(m / 60);
     return (h > 12 ? h - 12 : h) + ":" + String(m % 60).padStart(2, "0") + " p. m.";
   }
-  function reachable(s, u) {
+  function recorre(s, u) {
     const start = { x: u.x, y: u.y, cost: 0, prev: null };
     const best = new Map([[key(u.x, u.y), start]]);
     const q = [start];
@@ -144,10 +144,26 @@
         q.push(step);
       }
     }
-    return [...best.values()].filter((t) => {
-      const o = unitAt(s, t.x, t.y);
-      return !o || o.id === u.id;
-    });
+    return [...best.values()];
+  }
+  var reachable = (s, u) => recorre(s, u).filter((t) => {
+    const o = unitAt(s, t.x, t.y);
+    return !o || o.id === u.id;
+  });
+  var cruza = (u) => u.side === "ht" && !!u.joining && u.x < 8;
+  function amenaza(s, u) {
+    const pasos = recorre(s, u), fuego = new Set, blancos = new Set;
+    if (!cruza(u))
+      for (const t of pasos) {
+        targets(s, u, t).forEach((d) => blancos.add(d));
+        if (canHit(u, t, t)) {
+          for (let y = 0;y < H; y++)
+            for (let x = 0;x < W; x++)
+              if (tile(x, y) !== "#" && dist(t, { x, y }) <= TYPES[u.type].range)
+                fuego.add(key(x, y));
+        }
+      }
+    return { pasos, fuego, blancos: [...blancos] };
   }
   function canHit(u, from, d) {
     if (u.type === "art" && (from.x !== u.x || from.y !== u.y))
@@ -290,7 +306,7 @@
       return null;
     const tiles = reachable(s, u);
     if (u.joining) {
-      if (u.x >= 8)
+      if (!cruza(u))
         u.joining = false;
       else {
         const d = (t) => Math.abs(t.x - 10) + Math.max(0, t.y - 4);
@@ -1651,7 +1667,11 @@
   var ocupado = () => estado.fase === "ocupado" || estado.fase === "leyendo";
   function plan() {
     const e = estado.fase === "leyendo" ? estado.vuelve : estado;
-    return e.fase === "espera" || e.fase === "ocupado" ? null : e;
+    return e.fase === "espera" || e.fase === "enemigo" || e.fase === "ocupado" ? null : e;
+  }
+  function mirado() {
+    const e = estado.fase === "leyendo" ? estado.vuelve : estado;
+    return e.fase === "enemigo" ? e : null;
   }
   var destino = (p) => p.fase === "unidad" ? null : p.to;
   var seMueve = (p) => {
@@ -1755,8 +1775,19 @@
       ]
     };
   }
+  function marcasDe(u) {
+    const { pasos, fuego, blancos } = amenaza(s, u), pisa = new Set(pasos.map((t) => t.x + "," + t.y));
+    return {
+      fuego: new Set([...fuego].filter((k) => !pisa.has(k))),
+      metralla: new Set,
+      pequenas: false,
+      blancos: [],
+      pasos,
+      marcos: [{ p: u, col: "#fff", ancho: 3 }, ...blancos.map((d) => ({ p: d, col: "#e0202e", ancho: 3 }))]
+    };
+  }
   function draw() {
-    const p = plan(), lost = tomados(), alcanza = p && hittable(p);
+    const m = mirado(), p = plan(), lost = tomados(), alcanza = p && hittable(p);
     campo.pinta({
       piezas: [...s.units, ...ghosts.values()].map((u) => ({
         u,
@@ -1768,7 +1799,7 @@
         tenue: !ocupado() && !gestos.has(u.id) && (u.side === "dr" ? u.done : !!alcanza && !alcanza.includes(u)),
         lista: u.side === "dr" && !u.done && !ocupado()
       })),
-      marcas: p && marcas(p),
+      marcas: p ? marcas(p) : m && marcasDe(m.foe),
       actores,
       solo,
       cine: !$("escena").hidden,
@@ -2405,7 +2436,7 @@
   async function porque(k) {
     if (ocupado())
       return;
-    const info = plan() ? undefined : $("info").innerHTML;
+    const info = plan() || mirado() ? undefined : $("info").innerHTML;
     seen.add(k);
     unread.delete(k);
     shown = [...seen].indexOf(k);
@@ -2449,6 +2480,12 @@
   var select = (u) => {
     estado = { fase: "unidad", u, reach: reachable(s, u) };
   };
+  var mirarEnemigo = (foe, mia) => {
+    estado = { fase: "enemigo", foe, mia };
+    panel();
+    const { pasos, blancos } = amenaza(s, foe);
+    mirar(...blancos, { x: foe.x, y: Math.max(...pasos.map((t) => t.y)) }, foe);
+  };
   var TIPS = {
     inf: "Dispara a la casilla de al lado. Resiste mejor en fosos y fuertes.",
     gren: "Infantería de choque. Pega más fuerte.",
@@ -2469,16 +2506,18 @@
     const key = !mio ? "" : `<p class="clave"><i class="mv"></i>Mover ${gone ? "Si se mueve, no dispara." : `<i class="at"></i>${gun ? "Bala" : "Atacar"}${gun ? ' <i class="gr"></i>Metralla' : ""}`}</p>`;
     const t = terr(u.x, u.y);
     const q = pregunta(u);
-    return `<div class="carta">${cara(u)}<div><p class="quien"><b>${nombre}</b>${q ? `<button class="porque" data-k="${q[0]}">${q[1]}</button>` : ""}</p><p class="tipo">${!clase ? TYPES[u.type].name : gun ? "C" + clase.slice(1) : `${TYPES[u.type].name} · ${clase}`}, fuerza ${u.hp}/10</p>${rayas(u)}</div></div>${key}<p>${t.name}${t.def > 0 ? `: defensa +${t.def}` : t.def < 0 ? ": recibe más daño" : ""}.${u.side === "dr" && cura(u.x, u.y) ? " Aquí recupera 1 de fuerza por turno." : ""}</p><p>${TIPS[u.type]}</p>`;
+    const amenaza = u.side !== "ht" ? "" : `<p class="clave"><i class="mv"></i>Puede moverse${cruza(u) ? "" : ' <i class="at"></i>Puede atacar'}</p><p>${cruza(u) ? "Va a juntarse con la otra columna: en su próximo turno no ataca." : "En su próximo turno puede atacar a quien esté en cualquier casilla marcada."}</p>`;
+    return `<div class="carta">${cara(u)}<div><p class="quien"><b>${nombre}</b>${q ? `<button class="porque" data-k="${q[0]}">${q[1]}</button>` : ""}</p><p class="tipo">${!clase ? TYPES[u.type].name : gun ? "C" + clase.slice(1) : `${TYPES[u.type].name} · ${clase}`}, fuerza ${u.hp}/10</p>${rayas(u)}</div></div>${key}${amenaza}<p>${t.name}${t.def > 0 ? `: defensa +${t.def}` : t.def < 0 ? ": recibe más daño" : ""}.${u.side === "dr" && cura(u.x, u.y) ? " Aquí recupera 1 de fuerza por turno." : ""}</p><p>${TIPS[u.type]}</p>`;
   }
   function panel(html) {
-    const p = plan(), left = s.units.filter((o) => o.side === "dr" && !o.done).length;
+    const p = plan(), m = mirado(), left = s.units.filter((o) => o.side === "dr" && !o.done).length;
     $("clock").textContent = `${clock(s.turn)} · ${s.turn}/${MAX_TURN}`;
     $("attack").hidden = p?.fase !== "blanco";
     $("wait").hidden = p?.fase !== "destino";
     $("wait").textContent = p && seMueve(p) ? "Mover aquí" : "Esperar";
-    $("cancel").hidden = !p;
-    $("end").hidden = !!p;
+    $("cancel").hidden = !p && !m;
+    $("cancel").textContent = !m ? "Cancelar" : m.mia ? "Volver a tu unidad" : "Cerrar";
+    $("end").hidden = !!p || !!m;
     $("undo").hidden = !s.moves.length || estado.fase !== "espera" && estado.fase !== "unidad";
     $("end").disabled = $("cards").disabled = ocupado();
     $("end").className = left ? "" : "main";
@@ -2490,6 +2529,8 @@
       $("info").innerHTML = duelo(u, d, f.dmg, f.counter) + `<p>Haces ${f.dmg} de daño${f.dmg >= d.hp ? " y rompes la unidad" : ""}. ${f.counter ? `Recibes ${f.counter}.` : "No hay respuesta."}</p>` + (f.charge ? "<p>Carga de los andulleros.</p>" : "") + (f.grape ? `<p>Metralla${f.splash.length ? `: también hiere a ${f.splash.length} más` : ""}.</p>` : "");
     } else if (p)
       $("info").innerHTML = describe(p.u, p);
+    else if (m)
+      $("info").innerHTML = (m.mia ? "<p>Fuera del alcance de tu unidad.</p>" : "") + describe(m.foe);
     else if (ocupado())
       $("info").innerHTML = "<p>Turno haitiano…</p>";
     else
@@ -2549,8 +2590,7 @@
         estado = { fase: "blanco", u, reach, to: { x: t.x, y: t.y }, foe: o };
         return panel();
       }
-      estado = { fase: "unidad", u, reach };
-      return panel(describe(o) + "<p>Fuera de alcance.</p>");
+      return mirarEnemigo(o, u);
     }
     if (o && o.side === "dr" && o !== p?.u) {
       if (o.done) {
@@ -2570,16 +2610,22 @@
       estado = { fase: "destino", u: p.u, reach: p.reach, to: { x, y } };
       return panel();
     }
+    if (o?.side === "ht")
+      return mirado()?.foe === o ? cancelar() : mirarEnemigo(o, mirado()?.mia ?? null);
     espera();
     const t = terr(x, y), ch = tile(x, y);
     panel(o ? describe(o) : `<p><b>${t.name}</b></p><p>${ch === "#" ? "Nadie puede pasar por aquí. A los fuertes se entra por delante o por detrás." : `Cuesta ${t.cost} de movimiento.`} ${t.def > 0 ? `Defensa +${t.def}.` : t.def < 0 ? "Quien lo cruza recibe más daño." : ch === "#" ? "" : "Sin protección."}${cura(x, y) ? " Tus unidades recuperan 1 de fuerza por turno." : ""}</p>${ch === "C" ? "<p>Si entra una unidad haitiana, pierdes.</p>" : ch === "F" ? "<p>Si los haitianos toman dos fuertes, pierdes.</p>" : ""}`);
   }
   $("attack").onclick = $("wait").onclick = () => void commit();
   var cancelar = () => {
-    if (!ocupado()) {
+    if (ocupado())
+      return;
+    const mia = mirado()?.mia;
+    if (mia)
+      select(mia);
+    else
       espera();
-      panel();
-    }
+    panel();
   };
   $("cancel").onclick = cancelar;
   $("undo").onclick = () => void deshacer();
@@ -2634,7 +2680,7 @@
       $("mute").focus();
       return;
     }
-    if (e.key === "Escape" && plan())
+    if (e.key === "Escape" && (plan() || mirado()))
       cancelar();
     if (e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
       e.preventDefault();

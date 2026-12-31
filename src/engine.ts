@@ -183,7 +183,8 @@ export function clock(turn: number): string {
   const m = 12 * 60 + (turn - 1) * 30, h = Math.floor(m / 60);
   return (h > 12 ? h - 12 : h) + ':' + String(m % 60).padStart(2, '0') + ' p. m.';
 }
-export function reachable(s: State, u: Unit): Step[] {
+/** Todo lo que alcanza a recorrer, también las casillas de los suyos, donde puede pasar pero no quedarse. */
+function recorre(s: State, u: Unit): Step[] {
   const start: Step = { x: u.x, y: u.y, cost: 0, prev: null };
   const best = new Map<string, Step>([[key(u.x, u.y), start]]);
   const q = [start];
@@ -200,9 +201,22 @@ export function reachable(s: State, u: Unit): Step[] {
       q.push(step);
     }
   }
-  return [...best.values()].filter(t => { const o = unitAt(s, t.x, t.y); return !o || o.id === u.id; });
+  return [...best.values()];
 }
-function canHit(u: Unit, from: Pos, d: Unit): boolean {
+export const reachable = (s: State, u: Unit): Step[] => recorre(s, u).filter(t => { const o = unitAt(s, t.x, t.y); return !o || o.id === u.id; });
+/** Va camino de la otra columna: se mueve, pero no ataca. */
+export const cruza = (u: Unit): boolean => u.side === 'ht' && !!u.joining && u.x < 8;
+/** Lo que un enemigo puede hacer en su próximo turno. Cuenta las casillas de los suyos, que quizá se muevan antes que él. */
+export function amenaza(s: State, u: Unit): { readonly pasos: readonly Step[]; readonly fuego: ReadonlySet<string>; readonly blancos: readonly Unit[] } {
+  const pasos = recorre(s, u), fuego = new Set<string>(), blancos = new Set<Unit>();
+  if (!cruza(u)) for (const t of pasos) {
+    targets(s, u, t).forEach(d => blancos.add(d));
+    if (canHit(u, t, t)) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
+      if (tile(x, y) !== '#' && dist(t, { x, y }) <= TYPES[u.type].range) fuego.add(key(x, y));
+  }
+  return { pasos, fuego, blancos: [...blancos] };
+}
+function canHit(u: Unit, from: Pos, d: Pos): boolean {
   if (u.type === 'art' && (from.x !== u.x || from.y !== u.y)) return false;
   return dist(from, d) <= TYPES[u.type].range;
 }
@@ -311,7 +325,7 @@ export function enemyStep(s: State): GameEvent[] | null {
   if (!u) return null;
   const tiles = reachable(s, u);
   if (u.joining) {
-    if (u.x >= 8) u.joining = false;
+    if (!cruza(u)) u.joining = false;
     else {
       const d = (t: Pos) => Math.abs(t.x - 10) + Math.max(0, t.y - 4);
       return act(s, u.id, first(tiles.slice().sort((a, b) => d(a) - d(b) || a.cost - b.cost)));

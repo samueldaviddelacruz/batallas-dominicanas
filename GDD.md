@@ -40,7 +40,8 @@ A turn-based tactics game about Dominican historical battles, where players lear
 | History answers a question the player already has: a button on some units ("¿Por qué metralla?"), and "Tu batalla y la real" on the final screen | Curiosity at the moment of play should teach better than text nobody asked for (idea to test) | More text to source and maintain; a longer final screen, so its cards start closed |
 | The turn panel always shows how to lose and how many forts have fallen | After several games, the creator still had to ask what makes you lose | Less room in the panel on small phones |
 | The story is told on the battle map, through Toño, an invented gunner's helper: short scenes at natural breaks, and one-line bubbles that never stop play. Modeled on Final Fantasy Tactics | Players may care more about a person than about facts; replaces most of the intro text (idea to test) | A second voice next to the cards; lines to write for every battle |
-| Upcoming waves and enemy range are hidden | Not a deliberate choice yet; see open questions | Players can be surprised |
+| Tapping a Haitian unit shows where it can move and attack next turn, without controlling it | A playtester asked for it: it feeds the strategy | Fewer surprises; the player still has to guess what the unit will choose |
+| Upcoming waves are hidden | Not a deliberate choice yet; see open questions | Players can be surprised |
 
 **What would reopen the genre choice:** if most playtesters quit before turn 5, or would not play a second battle.
 
@@ -190,7 +191,7 @@ Each new battle needs a fact file before any map or card, and one mechanic of it
 
 - Final title.
 - Should the river be playable, or stay as a card?
-- Should players see enemy range and the next wave in advance?
+- Should players see the next wave in advance?
 - Should weakened Haitian units retreat? Today the truce usually comes with two to five units left.
 - Should the truce include a real decision, clearly labeled as a "what if"?
 - Should Toño carry the story from one battle to the next?
