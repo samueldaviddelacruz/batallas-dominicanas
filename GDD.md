@@ -41,6 +41,7 @@ A turn-based tactics game about Dominican historical battles, where players lear
 | The turn panel always shows how to lose and how many forts have fallen | After several games, the creator still had to ask what makes you lose | Less room in the panel on small phones |
 | The story is told on the battle map, through Toño, an invented gunner's helper: short scenes at natural breaks, and one-line bubbles that never stop play. Modeled on Final Fantasy Tactics | Players may care more about a person than about facts; replaces most of the intro text (idea to test) | A second voice next to the cards; lines to write for every battle |
 | Tapping a Haitian unit shows where it can move and attack next turn, without controlling it | A playtester asked for it: it feeds the strategy | Fewer surprises; the player still has to guess what the unit will choose |
+| A strength bar shows only on units that are hurt, selected or in reach, and sits above the head | Full bars said nothing and hid the figures when zoomed out; at the feet, a bar covered the face of the soldier in front and looked like his; inspired by Final Fantasy Tactics Advance | Uniforms tell the sides apart first; the bars match the panel (green for Dominicans, red for Haitians) |
 | Upcoming waves are hidden | Not a deliberate choice yet; see open questions | Players can be surprised |
 
 **What would reopen the genre choice:** if most playtesters quit before turn 5, or would not play a second battle.

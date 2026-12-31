@@ -578,6 +578,10 @@
   var T = 96;
   var M = T / 2;
   var Q = T / 4;
+  var TINTA = "#2e1c10";
+  var FUERZA = { dr: ["#6fbf72", "#2f8a4b", "#1f6037"], ht: ["#e2705a", "#b8342e", "#7d1f20"] };
+  var FLECHA = [".##########.", "#hhhhhhhhho#", "#hooooooood#", "#hooooooood#", ".#hooooood#.", "..#hooood#..", "...#hood#...", "....#hd#....", ".....##....."];
+  var ORO = { "#": TINTA, h: "#ffe680", o: "#f7c52e", d: "#b97a1e" };
   var HOMBRE = { w: 84, h: 84, sobra: 12, medio: 15, alto: 60, baja: 0 };
   var CANON = { w: 176, h: 136, sobra: 38, medio: 28, alto: 76, baja: 20 };
   var JINETE = { w: 85, h: 85, sobra: 5, medio: 20, alto: 80, baja: 5 };
@@ -745,7 +749,7 @@
     };
     const lados = ([n, e, s, o]) => [[0, -1, n, e], [1, 0, e, s], [0, 1, s, o], [-1, 0, o, n]];
     function texto(t, x, y, n, col = "#fff", donde = "center") {
-      g.font = /[a-z]{2}/i.test(String(t)) ? `700 ${n * 1.3}px Charm,Georgia,serif` : `700 ${n}px "Avenir Next","Segoe UI",sans-serif`;
+      g.font = `700 ${n * 1.3}px Charm,Georgia,serif`;
       g.textAlign = donde;
       g.textBaseline = "middle";
       g.lineWidth = 3;
@@ -993,26 +997,44 @@
       const m = molde(o.u), s = escala(), [X, Y] = pie(gira(o.p), o.u);
       g.drawImage(hoja, e.col * m.w, e.fila * m.h, m.w, m.h, Math.round(X - m.w * s / 2), Math.round(Y - (m.h - m.sobra) * s), m.w * s, m.h * s);
     }
-    function rotulo({ u, p, fuerza, lista, caida }) {
+    const pixel = () => {
+      const r = dpr();
+      return Math.max(Math.round(r), Math.round(escala() * r * 1.4)) / r;
+    };
+    function rotulo({ u, p, fuerza, lista, caida, barra }) {
       const q = gira(p), v = visible(q);
       if (!v || caida)
         return;
-      const [X, Y] = pie(q, u), s = escala(), w = Math.max(22, 30 * s), y = Math.round(Y + (u.type === "art" ? 13 : 5) * s), x = Math.round(X - w / 2);
+      const [X, Y] = pie(q, u), s = escala(), n = pixel(), x = px(X - 11 * n), con = barra || fuerza < 10;
+      const y = px(Y - (molde(u).alto + 1) * s - 7 * n);
       g.globalAlpha = v;
-      g.fillStyle = "#1b211e";
-      g.fillRect(x - 1, y - 1, w + 2, 6);
-      g.fillStyle = u.side === "dr" ? "#f5d547" : "#ff6b5e";
-      g.fillRect(x, y, w * Math.max(0, fuerza) / 10, 4);
+      if (con) {
+        const raya = (col, a, b, w, h) => {
+          g.fillStyle = col;
+          g.fillRect(x + a * n, y + b * n, w * n, h * n);
+        };
+        raya(TINTA, 1, 0, 20, 7);
+        raya(TINTA, 0, 1, 22, 5);
+        raya("#efe0b8", 1, 1, 20, 5);
+        raya("#cdb98a", 1, 5, 20, 1);
+        const [claro, medio, oscuro] = FUERZA[u.side], va = 2 * Math.max(0, Math.ceil(fuerza));
+        raya(medio, 1, 1, va, 5);
+        raya(claro, 1, 1, va, 1);
+        raya(oscuro, 1, 5, va, 1);
+        if (va && va < 20)
+          raya(TINTA, 1 + va, 1, 1, 5);
+      }
       if (fuerza < 10)
-        texto(fuerza, x + w + 3, y + 1, Math.max(12, 13 * s), "#fff", "left");
+        texto(fuerza, x + 23 * n, y + 3.5 * n, Math.max(12, 13 * s), "#fff3d6", "left");
       if (lista) {
-        const a = Math.max(5, 6 * s), arriba = Y - (molde(u).alto + 5) * s;
-        traza([[X - a, arriba - a], [X + a, arriba - a], [X, arriba]]);
-        g.lineWidth = 3;
-        g.strokeStyle = "#1b211e";
-        g.stroke();
-        g.fillStyle = "#f5d547";
-        g.fill();
+        const sube = op.quieto ? 0 : Math.floor(vida / 500) % 2, izq = px(X - 6 * n), arriba = px((con ? y : Y - (molde(u).alto + 3) * s) - (10 + sube) * n);
+        FLECHA.forEach((fila, j) => [...fila].forEach((c, i) => {
+          const col = ORO[c];
+          if (col) {
+            g.fillStyle = col;
+            g.fillRect(izq + i * n, arriba + j * n, n, n);
+          }
+        }));
       }
       g.globalAlpha = 1;
     }
@@ -1797,7 +1819,8 @@
         caida: ghosts.has(u.id) && u.hp <= 0,
         p: pos.get(u.id) ?? (p && p.u === u && !ocupado() ? destino(p) : null) ?? u,
         tenue: !ocupado() && !gestos.has(u.id) && (u.side === "dr" ? u.done : !!alcanza && !alcanza.includes(u)),
-        lista: u.side === "dr" && !u.done && !ocupado()
+        lista: u.side === "dr" && !u.done && !ocupado(),
+        barra: u === p?.u || u === m?.foe || !!alcanza && alcanza.includes(u)
       })),
       marcas: p ? marcas(p) : m && marcasDe(m.foe),
       actores,

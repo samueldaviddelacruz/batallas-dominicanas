@@ -143,6 +143,7 @@ function draw(): void {
       p: pos.get(u.id) ?? (p && p.u === u && !ocupado() ? destino(p) : null) ?? u,
       // Con una unidad elegida, se apagan los enemigos que no puede atacar.
       tenue: !ocupado() && !gestos.has(u.id) && (u.side === 'dr' ? u.done : !!alcanza && !alcanza.includes(u)), lista: u.side === 'dr' && !u.done && !ocupado(),
+      barra: u === p?.u || u === m?.foe || !!alcanza && alcanza.includes(u),
     })),
     marcas: p ? marcas(p) : m && marcasDe(m.foe), actores, solo, cine: !$('escena').hidden, efectos: fx, temblor: shake,
     fuertes: Object.keys(E.FORTS).map(k => ({ p: casilla(k), nombre: fuerte(k), tomado: lost.includes(k) })),

@@ -118,7 +118,7 @@ dialog ul{padding-left:20px}
 .busto.ht{background:linear-gradient(#e3c9b0 60%,#b49a5a 60%)}
 .fuerza{display:flex;gap:2px;height:9px}
 .fuerza i{flex:1;max-width:14px;border:1px solid #6b4a2b;background:#d8c8a2}
-.fuerza .va{background:#2f7a4b}.ht .fuerza .va{background:#a3322d}
+.fuerza .va{background:#2f7a4b}.ht .fuerza .va,.busto.ht+div .va{background:#a3322d}
 .fuerza .cae{background:repeating-linear-gradient(45deg,#ffcf4d 0 3px,#8a2a1c 3px 5px);animation:cae .9s steps(2) infinite}
 @keyframes cae{50%{opacity:.35}}
 .duelo{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;margin-bottom:4px}
