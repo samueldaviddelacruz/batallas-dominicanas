@@ -572,16 +572,21 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
     };
     c.piezas.forEach(o => { const q = gira(o.p); pon(hondura(q) - (o.caida ? 0.4 : 0), q.x, () => pieza(o)); });
     c.actores.forEach(a => { const q = gira(a); pon(hondura(q) + (a.puesto ? -0.1 : 0.1), q.x, () => actor(a)); }); // su puesto queda detrás del cañón
-    cosas.sort((a, b) => a.d - b.d || a.x - b.x).forEach(o => o.f());
-    c.piezas.forEach(humo);
-    // 4. Letreros.
+    // Los nombres van como pintados en el suelo: delante de su fuerte y detrás de quien esté de pie.
     const s = tw / (plano ? 64 : T), letra = Math.max(11, Math.min(18, 13 * tw / 64));
     c.fuertes.forEach(({ p, nombre, tomado }) => {
       const q = gira(p), [X, Y] = plano ? punto(q.x + 0.5, q.y + 1.42) : punto(q.x + 2, q.y + 2);
-      if (tomado) { traza(cara(q.x - 1, q.y - 1, 0).map((_, i) => punto(q.x + (i === 1 || i === 2 ? 2 : -1), q.y + (i >= 2 ? 2 : -1)))); g.strokeStyle = '#e0202e'; g.lineWidth = 4; g.stroke(); }
-      texto((tomado ? '✕ ' : '') + nombre, X, Y - 9 * s, letra, tomado ? '#ff9a90' : '#ffe9a8');
+      pon(plano ? -0.5 : q.x + q.y + 1.9, q.x, () => texto((tomado ? '✕ ' : '') + nombre, X, Y - 9 * s, letra, tomado ? '#ff9a90' : '#ffe9a8'));
     });
-    const [sx, sy] = plano ? punto(PUEBLO + 1, E.CENTRO + 0.5) : punto(PUEBLO, E.CENTRO - 0.9); texto('SANTIAGO', sx, sy, letra * 1.15, '#ffe9a8');
+    const [sx, sy] = plano ? punto(PUEBLO + 1.4, E.CENTRO + 0.5) : punto(PUEBLO, E.CENTRO - 0.9);
+    pon(-0.5, 0, () => texto('SANTIAGO', sx, sy, letra * 1.15, '#ffe9a8'));
+    cosas.sort((a, b) => a.d - b.d || a.x - b.x).forEach(o => o.f());
+    c.piezas.forEach(humo);
+    // 4. Letreros.
+    c.fuertes.forEach(({ p, tomado }) => {
+      const q = gira(p);
+      if (tomado) { traza(cara(q.x - 1, q.y - 1, 0).map((_, i) => punto(q.x + (i === 1 || i === 2 ? 2 : -1), q.y + (i >= 2 ? 2 : -1)))); g.strokeStyle = '#e0202e'; g.lineWidth = 4; g.stroke(); }
+    });
     const [wx, wy] = plano ? punto(VW - 0.75, VH - 0.25) : punto(VW + 0.7, VH / 2 + 0.5); texto(plano ? 'Oeste →' : 'Oeste ↘', wx, wy, letra);
     if (!c.cine) c.piezas.forEach(rotulo);
     if (!plano) c.marcas?.blancos.forEach(b => mira(b.u, b.elegido));
