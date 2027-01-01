@@ -37,6 +37,7 @@ A turn-based tactics game about Dominican historical battles, where players lear
 | Hosted on GitHub Pages, published by `.github/workflows/publicar.yml` | Free, updates on push to `main` if types and tests pass: https://samueldaviddelacruz.github.io/batallas-dominicanas/ | Repo must be public; a push that fails the checks leaves the last good version live |
 | History cards never interrupt the battle | The creator found popups broke the flow | Cards are easier to ignore; the playtest must check whether people read them |
 | A selected unit shows its move and attack range; cannons also show grapeshot range | Players could not tell how far a cannon fires | Busier map while a unit is selected |
+| The grapeshot rule is on the start card, and Toño calls it out, with the cannon marked, the first time enemies start the player's turn within its reach (once per battle, not if already used) | A player lost because they noticed the rule too late; a rule that decides the battle must be taught before it matters | One interruption per battle, also for players who know it |
 | History answers a question the player already has: a button on some units ("¿Por qué metralla?"), and "Tu batalla y la real" on the final screen | Curiosity at the moment of play should teach better than text nobody asked for (idea to test) | More text to source and maintain; a longer final screen, so its cards start closed |
 | The turn panel always shows how to lose and how many forts have fallen | After several games, the creator still had to ask what makes you lose | Less room in the panel on small phones |
 | The story is told on the battle map, through Toño, an invented gunner's helper: short scenes at natural breaks, and one-line bubbles that never stop play. Modeled on Final Fantasy Tactics | Players may care more about a person than about facts; replaces most of the intro text (idea to test) | A second voice next to the cards; lines to write for every battle |
@@ -119,7 +120,7 @@ The damage formula is `hit()` in `src/engine.ts`.
 - **Lose:** a Haitian unit enters the city, or they hold two forts at once. The turn panel shows both rules and the count; a captured fort gets a red outline, an ✕ and a warning.
 - **Waves (following Imbert's report):** turns 1, 3 and 4 on the left. On turn 6 the survivors there break off to join a new attack on the right; the main assault on the right comes on turn 7.
 - **What it teaches:** why closed columns failed against grapeshot, and how the defense held first the left, then the right.
-- **Scenes:** opening (Toño, Imbert, López), the shift to the right on turn 6, and the truce. Toño also comments on six moments of the battle.
+- **Scenes:** opening (Toño, Imbert, López), the shift to the right on turn 6, and the truce. Toño also comments on seven moments of the battle.
 - **Ending:** the envoys meet in the middle of the savanna, and the player chooses whether to show the forged leaflet. The final screen says which choice matches the tradition. The choice is flavor: both options lead to the same retreat.
 - **Facts, conflicts and invented parts:** `docs/santiago-1844-fuentes.md`
 

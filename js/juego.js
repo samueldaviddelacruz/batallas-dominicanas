@@ -185,6 +185,11 @@
       return { charge: false, grape: true };
     return { charge: false, grape: false };
   }
+  function aTiroDeMetralla(s) {
+    const [mejor] = s.units.filter((u) => u.side === "dr" && u.type === "art" && !u.done).map((canon) => ({ canon, cerca: targets(s, canon, canon).filter((d) => style(canon, canon, d).grape).sort((a, b) => dist(a, canon) - dist(b, canon)) })).sort((a, b) => b.cerca.length - a.cerca.length);
+    const blanco = mejor?.cerca[0];
+    return mejor && blanco ? { canon: mejor.canon, blanco } : null;
+  }
   function forecast(s, a, from, d) {
     const r = dist(from, d), st = style(a, from, d);
     const dmg = Math.min(d.hp, hit(a, a.hp, d, d, (st.charge ? 4 : 0) + (st.grape ? METRALLA.golpe : 0)));
@@ -426,6 +431,7 @@
   };
   var FRASES = {
     huida: "¡Los caballos se van! ¡Miren cómo corren!",
+    cerca: "¡Ya están cerca! ¡Ahora sí, metralla!",
     metralla: "Se abrió un hueco en la columna… y siguen avanzando.",
     carga: "¡Ahí va la gente de Sabana Iglesia, a machete limpio!",
     fuerte: "¡Nos tomaron un fuerte! ¡Hay que sacarlos de ahí!",
@@ -2729,6 +2735,7 @@ void main(){
   var unread = new Set;
   var wide = matchMedia("(min-width: 800px) and (min-height: 501px)");
   var cuenta = { metralla: 0, carga: 0 };
+  var senal = null;
   var shown = -1;
   var dicho = new Set;
   var actores = [];
@@ -2827,6 +2834,12 @@ void main(){
       marcos: [{ p: u, col: "#fff", ancho: 3 }, ...blancos.map((d) => ({ p: d, col: "#e0202e", ancho: 3 }))]
     };
   }
+  function marcasDeSenal() {
+    const u = senal && senal.turno === s.turn && !cuenta.metralla && !ocupado() ? byId(s, senal.id) : undefined;
+    if (!u || u.done)
+      return null;
+    return { fuego: new Set, metralla: zones({ fase: "unidad", u, reach: [] }).grape, pequenas: true, blancos: [], pasos: [], marcos: [{ p: u, col: "#f5d547", ancho: 4 }] };
+  }
   function draw() {
     const m = mirado(), p = plan(), lost = tomados(), alcanza = p && hittable(p);
     campo.pinta({
@@ -2841,7 +2854,7 @@ void main(){
         lista: u.side === "dr" && !u.done && !ocupado(),
         barra: u === p?.u || u === m?.foe || !!alcanza && alcanza.includes(u)
       })),
-      marcas: p ? marcas(p) : m && marcasDe(m.foe),
+      marcas: p ? marcas(p) : m ? marcasDe(m.foe) : marcasDeSenal(),
       actores,
       solo,
       cine: !$("escena").hidden,
@@ -3774,8 +3787,14 @@ void main(){
     const nueva = porTurno[s.turn];
     if (nueva)
       card(nueva);
+    const tiro = cuenta.metralla || dicho.has("cerca") ? null : aTiroDeMetralla(s);
     if (s.turn === MAX_TURN)
       dice("final", true);
+    else if (tiro) {
+      await mirar(tiro.blanco, tiro.canon);
+      senal = { id: tiro.canon.id, turno: s.turn };
+      dice("cerca", true);
+    }
     espera();
     panel();
   }
@@ -3829,6 +3848,8 @@ void main(){
   async function start(first) {
     s = create();
     cuenta = { metralla: 0, carga: 0 };
+    senal = null;
+    dicho.delete("cerca");
     pos.clear();
     ghosts.clear();
     rumbo.clear();
@@ -3849,7 +3870,7 @@ void main(){
     if (first)
       await ask(`<h2>Santiago, 30 de marzo de 1844</h2>
     <p>Defiende la ciudad del ejército haitiano. José María Imbert está al mando; tú das sus órdenes.</p>
-    <ul><li>En cada turno, cada unidad puede actuar una vez: moverse, atacar o ambas cosas. No tienes que usarlas todas.</li><li>Resiste hasta las 5:00 p. m. (10 turnos).</li><li>Pierdes si el enemigo entra en Santiago o toma dos fuertes.</li><li>Los cañones hieren a varias unidades si vienen pegadas.</li><li>Arrastra el mapa para recorrerlo. Acércalo o aléjalo con dos dedos, la rueda del ratón o los botones. Si se juntan muchos soldados, toca «Desde arriba».</li></ul>
+    <ul><li>En cada turno, cada unidad puede actuar una vez: moverse, atacar o ambas cosas. No tienes que usarlas todas.</li><li>Resiste hasta las 5:00 p. m. (10 turnos).</li><li>Pierdes si el enemigo entra en Santiago o toma dos fuertes.</li><li>Los cañones pegan mucho más fuerte a 2 casillas o menos: es la metralla. También hiere a los enemigos pegados al blanco.</li><li>Arrastra el mapa para recorrerlo. Acércalo o aléjalo con dos dedos, la rueda del ratón o los botones. Si se juntan muchos soldados, toca «Desde arriba».</li></ul>
     <p class="src">Basado en trabajos de historiadores y en prensa; ningún historiador ha revisado aún el juego. Toño es un personaje inventado, y los diálogos son recreados. El mapa es esquemático, y los rostros y la ropa son una aproximación.</p>`, "A las armas");
     son.campo(true);
     musicaDeTurno();

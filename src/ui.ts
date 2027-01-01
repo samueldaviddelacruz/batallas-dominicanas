@@ -71,6 +71,7 @@ let fx: Efecto[] = [], shake = 0;
 const seen = new Set<FichaId>(), unread = new Set<FichaId>();
 const wide = matchMedia('(min-width: 800px) and (min-height: 501px)');
 let cuenta = { metralla: 0, carga: 0 }; // para comparar con la batalla real
+let senal: { readonly id: number; readonly turno: number } | null = null; // el cañón que Toño señala, hasta que dispare o acabe el turno
 let shown = -1; // ficha visible en el panel lateral
 const dicho = new Set<EscenaInicial | FraseId>(); // escenas y frases ya vistas: no se repiten al reintentar
 let actores: Actor[] = [], solo = false, habla: (() => Habla | null) | null = null, hablando: object | null = null;
@@ -139,6 +140,12 @@ function marcasDe(u: Unit): Marcas {
     marcos: [{ p: u, col: '#fff', ancho: 3 }, ...blancos.map(d => ({ p: d, col: '#e0202e', ancho: 3 }))],
   };
 }
+/** El cañón que Toño señala y hasta dónde llega su metralla. */
+function marcasDeSenal(): Marcas | null {
+  const u = senal && senal.turno === s.turn && !cuenta.metralla && !ocupado() ? E.byId(s, senal.id) : undefined;
+  if (!u || u.done) return null;
+  return { fuego: new Set(), metralla: zones({ fase: 'unidad', u, reach: [] }).grape, pequenas: true, blancos: [], pasos: [], marcos: [{ p: u, col: '#f5d547', ancho: 4 }] };
+}
 function draw(): void {
   const m = mirado(), p = plan(), lost = tomados(), alcanza = p && hittable(p);
   campo.pinta({
@@ -149,7 +156,7 @@ function draw(): void {
       tenue: !ocupado() && !gestos.has(u.id) && (u.side === 'dr' ? u.done : !!alcanza && !alcanza.includes(u)), lista: u.side === 'dr' && !u.done && !ocupado(),
       barra: u === p?.u || u === m?.foe || !!alcanza && alcanza.includes(u),
     })),
-    marcas: p ? marcas(p) : m && marcasDe(m.foe), actores, solo, cine: !$('escena').hidden, efectos: fx, temblor: shake,
+    marcas: p ? marcas(p) : m ? marcasDe(m.foe) : marcasDeSenal(), actores, solo, cine: !$('escena').hidden, efectos: fx, temblor: shake,
     fuertes: Object.keys(E.FORTS).map(k => ({ p: casilla(k), nombre: fuerte(k), tomado: lost.includes(k) })),
   });
   colocar(); bocadillo();
@@ -733,7 +740,12 @@ async function terminar(): Promise<void> {
   const porTurno: Readonly<Record<number, FichaId>> = { 3: 'ocupacion', 5: 'fuerza', 8: 'rio' };
   const nueva = porTurno[s.turn];
   if (nueva) card(nueva);
+  const tiro = cuenta.metralla || dicho.has('cerca') ? null : E.aTiroDeMetralla(s);
   if (s.turn === E.MAX_TURN) dice('final', true);
+  else if (tiro) { // la primera vez que los tiene a tiro: es la regla que decide la batalla
+    await mirar(tiro.blanco, tiro.canon);
+    senal = { id: tiro.canon.id, turno: s.turn }; dice('cerca', true);
+  }
   espera(); panel();
 }
 
@@ -777,7 +789,7 @@ async function finish(): Promise<void> {
   void start(false);
 }
 async function start(first: boolean): Promise<void> {
-  s = E.create(); cuenta = { metralla: 0, carga: 0 }; pos.clear(); ghosts.clear(); rumbo.clear(); gestos.clear(); ordenes.clear(); fx = []; estado = { fase: 'ocupado' }; panel('<p>…</p>');
+  s = E.create(); cuenta = { metralla: 0, carga: 0 }; senal = null; dicho.delete('cerca'); pos.clear(); ghosts.clear(); rumbo.clear(); gestos.clear(); ordenes.clear(); fx = []; estado = { fase: 'ocupado' }; panel('<p>…</p>');
   if (first) {
     try { await campo.listo; } catch {
       await ask('<h2>No se pudo cargar el mapa</h2><p>Revisa tu conexión e inténtalo otra vez.</p>', 'Volver a cargar');
@@ -787,7 +799,7 @@ async function start(first: boolean): Promise<void> {
   }
   if (first) await ask(`<h2>Santiago, 30 de marzo de 1844</h2>
     <p>Defiende la ciudad del ejército haitiano. José María Imbert está al mando; tú das sus órdenes.</p>
-    <ul><li>En cada turno, cada unidad puede actuar una vez: moverse, atacar o ambas cosas. No tienes que usarlas todas.</li><li>Resiste hasta las 5:00 p. m. (10 turnos).</li><li>Pierdes si el enemigo entra en Santiago o toma dos fuertes.</li><li>Los cañones hieren a varias unidades si vienen pegadas.</li><li>Arrastra el mapa para recorrerlo. Acércalo o aléjalo con dos dedos, la rueda del ratón o los botones. Si se juntan muchos soldados, toca «Desde arriba».</li></ul>
+    <ul><li>En cada turno, cada unidad puede actuar una vez: moverse, atacar o ambas cosas. No tienes que usarlas todas.</li><li>Resiste hasta las 5:00 p. m. (10 turnos).</li><li>Pierdes si el enemigo entra en Santiago o toma dos fuertes.</li><li>Los cañones pegan mucho más fuerte a 2 casillas o menos: es la metralla. También hiere a los enemigos pegados al blanco.</li><li>Arrastra el mapa para recorrerlo. Acércalo o aléjalo con dos dedos, la rueda del ratón o los botones. Si se juntan muchos soldados, toca «Desde arriba».</li></ul>
     <p class="src">Basado en trabajos de historiadores y en prensa; ningún historiador ha revisado aún el juego. Toño es un personaje inventado, y los diálogos son recreados. El mapa es esquemático, y los rostros y la ropa son una aproximación.</p>`, 'A las armas');
   son.campo(true); musicaDeTurno();
   await mirar(...haitianas());

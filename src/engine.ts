@@ -233,6 +233,14 @@ function style(a: Unit, from: Pos, d: Unit): Style {
   if (a.type === 'art' && dist(from, d) <= 2) return { charge: false, grape: true };
   return { charge: false, grape: false };
 }
+/** El cañón que puede disparar metralla ahora a más enemigos, y el que tiene más cerca. */
+export function aTiroDeMetralla(s: State): { readonly canon: Unit; readonly blanco: Unit } | null {
+  const [mejor] = s.units.filter(u => u.side === 'dr' && u.type === 'art' && !u.done)
+    .map(canon => ({ canon, cerca: targets(s, canon, canon).filter(d => style(canon, canon, d).grape).sort((a, b) => dist(a, canon) - dist(b, canon)) }))
+    .sort((a, b) => b.cerca.length - a.cerca.length);
+  const blanco = mejor?.cerca[0];
+  return mejor && blanco ? { canon: mejor.canon, blanco } : null;
+}
 export function forecast(s: State, a: Unit, from: Pos, d: Unit): Forecast {
   const r = dist(from, d), st = style(a, from, d);
   const dmg = Math.min(d.hp, hit(a, a.hp, d, d, (st.charge ? 4 : 0) + (st.grape ? METRALLA.golpe : 0)));

@@ -107,9 +107,10 @@ export const ESCENAS: Readonly<Record<EscenaInicial | Ramal, readonly Linea[]>> 
   ],
 };
 
-// Frases sueltas de Toño durante la batalla. No detienen el juego y salen una sola vez.
+// Frases sueltas de Toño durante la batalla. No detienen el juego y salen una sola vez; «cerca», una por batalla.
 export const FRASES = {
   huida: '¡Los caballos se van! ¡Miren cómo corren!',
+  cerca: '¡Ya están cerca! ¡Ahora sí, metralla!',
   metralla: 'Se abrió un hueco en la columna… y siguen avanzando.',
   carga: '¡Ahí va la gente de Sabana Iglesia, a machete limpio!',
   fuerte: '¡Nos tomaron un fuerte! ¡Hay que sacarlos de ahí!',
