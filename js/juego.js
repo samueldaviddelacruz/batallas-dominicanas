@@ -1040,7 +1040,7 @@
       if (!v)
         return;
       g.save();
-      g.globalAlpha = v * (tenue ? 0.72 : 1) * (gesto?.alfa ?? 1);
+      g.globalAlpha = v * (!tenue ? 1 : u.side === "dr" ? 0.5 : 0.72) * (gesto?.alfa ?? 1);
       const agua = t === "~", x0 = Math.round(X - m.w * s / 2), y0 = Math.round(Y - (m.h - m.sobra) * s), hondo = agua ? 15 : 0;
       if (t === "t")
         orilla(q);
@@ -2722,14 +2722,14 @@ void main(){
     ];
   }
   var cruce = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-  function hueco(dentro, menu, unidad, enemigos) {
+  function hueco(dentro, menu, unidad, enemigos, casillas = []) {
     const { w, h } = menu, aire = 8, cx = unidad.x + unidad.w / 2, cy = unidad.y + unidad.h / 2;
     const xs = [unidad.x - w - aire, unidad.x + unidad.w + aire, cx - w / 2], ys = [cy - h / 2, unidad.y - h - aire, unidad.y + unidad.h + aire, unidad.y, unidad.y + unidad.h - h];
     let mejor = { v: Infinity, x: 0, y: 0 };
     for (const x0 of xs)
       for (const y0 of ys) {
         const x = Math.max(dentro.x, Math.min(dentro.x + dentro.w - w, x0)), y = Math.max(dentro.y, Math.min(dentro.y + dentro.h - h, y0)), c = { x, y, w, h };
-        const v = cruce(c, unidad) * 3 + enemigos.reduce((n, e) => n + cruce(c, e), 0) + Math.hypot(x + w / 2 - cx, y + h / 2 - cy);
+        const v = cruce(c, unidad) * 3 + enemigos.reduce((n, e) => n + cruce(c, e), 0) + casillas.reduce((n, e) => n + cruce(c, e), 0) * 0.3 + Math.hypot(x + w / 2 - cx, y + h / 2 - cy);
         if (v < mejor.v)
           mejor = { v, x, y };
       }
@@ -2766,6 +2766,7 @@ void main(){
     zoom: HTMLElement,
     panel: HTMLElement,
     info: HTMLElement,
+    ficha: HTMLElement,
     completa: HTMLElement,
     paso: HTMLElement,
     cual: HTMLElement,
@@ -3675,9 +3676,16 @@ void main(){
     asoma = null;
     el.hidden = !p;
     $("globo").classList.remove("tapado");
+    $("ficha").classList.toggle("ordena", !!p && !wide.matches);
     if (!p)
       return;
-    el.innerHTML = p.orden ? `<button data-o="" aria-label="${nombreDe(p.orden)}: volver a las órdenes">${nombreDe(p.orden)} <i>✕</i></button>` : ordenesDe(s, p.u, p.reach).map((o) => `<button data-o="${o.id}"${o.hay ? "" : ' class="nadie"'}>${o.nombre}${o.nota ? `<small>${o.nota}</small>` : ""}</button>`).join("") + '<button data-o="esperar">Esperar</button>';
+    const casa = $(wide.matches ? "wrap" : "ficha");
+    if (el.parentElement !== casa) {
+      casa.append(el);
+      el.removeAttribute("style");
+      el.classList.remove("lejos");
+    }
+    el.innerHTML = p.orden && wide.matches ? `<button data-o="" aria-label="${nombreDe(p.orden)}: volver a las órdenes">${nombreDe(p.orden)} <i>✕</i></button>` : ordenesDe(s, p.u, p.reach).map((o) => `<button data-o="${o.id === p.orden ? "" : o.id}" class="${o.hay ? "" : "nadie"}"${wide.matches ? "" : ` aria-pressed="${o.id === p.orden}"`}>${o.nombre}${o.nota ? `<small>${o.nota}</small>` : ""}</button>`).join("") + '<button data-o="esperar">Esperar</button>';
     ponMenu();
   }
   var caja = (u, p = u) => {
@@ -3686,7 +3694,7 @@ void main(){
   };
   function ponMenu() {
     const el = $("ordenes");
-    if (el.hidden || estado.fase !== "unidad")
+    if (el.hidden || estado.fase !== "unidad" || !wide.matches)
       return;
     const { u, reach, orden } = estado, W = $("wrap").clientWidth, H = $("wrap").clientHeight, yo = caja(u), cx = yo.x + yo.w / 2, cy = yo.y + yo.h / 2;
     el.classList.toggle("lejos", cx < 0 || cx > W || cy < 0 || cy > H);
@@ -3697,7 +3705,8 @@ void main(){
         if (t.x !== u.x || t.y !== u.y)
           blancos.push(caja(u, t));
       });
-    const { x, y } = hueco({ x: 4, y: techo, w: W - 8, h: H - techo - 4 }, { w: el.offsetWidth, h: el.offsetHeight }, yo, blancos);
+    const casillas = orden && orden !== "mover" ? [] : reach.map((t) => caja(u, t));
+    const { x, y } = hueco({ x: 4, y: techo, w: W - 8, h: H - techo - 4 }, { w: el.offsetWidth, h: el.offsetHeight }, yo, blancos, casillas);
     el.style.left = Math.round(x) + "px";
     el.style.top = Math.round(y) + "px";
     const g = $("globo");
@@ -3765,7 +3774,7 @@ void main(){
     const paso = mio?.fase === "unidad" && mio.orden ? PASO[mio.orden][(mio.orden === "mover" ? mio.reach.length > 1 : alcanza(s, u, mio.reach, mio.orden).length) ? 0 : 1] : "";
     const [nombre, clase] = u.name.split(" · ");
     const gun = u.type === "art", gone = gun && !!mio && seMueve(mio);
-    const key = !mio ? "" : paso ? `<p class="clave"><b>${paso}</b></p>` : `<p class="clave"><i class="mv"></i>Mover ${gone ? "Si se mueve, no dispara." : `<i class="at"></i>${gun ? "Bala" : "Atacar"}${gun ? ' <i class="gr"></i>Metralla' : ""}`}</p>`;
+    const key = !mio ? u.side === "dr" && u.done ? '<p class="clave"><b>Ya actuó en este turno.</b></p>' : "" : paso ? `<p class="clave"><b>${paso}</b></p>` : `<p class="clave"><i class="mv"></i>Mover ${gone ? "Si se mueve, no dispara." : `<i class="at"></i>${gun ? "Bala" : "Atacar"}${gun ? ' <i class="gr"></i>Metralla' : ""}`}</p>`;
     const t = terr(u.x, u.y);
     const q = pregunta(u);
     const amenaza = u.side !== "ht" ? "" : `<p class="clave"><i class="mv"></i>Puede moverse${cruza(u) ? "" : ' <i class="at"></i>Puede atacar'}</p><p>${cruza(u) ? "Va a juntarse con la otra columna: en su próximo turno no ataca." : "En su próximo turno puede atacar a quien esté en cualquier casilla marcada."}</p>`;
@@ -3864,7 +3873,7 @@ void main(){
     if (o && o.side === "dr" && o !== p?.u) {
       if (o.done) {
         espera();
-        return panel(describe(o) + "<p>Ya actuó en este turno.</p>");
+        return panel(describe(o));
       }
       select(o);
       sugiereVista();
@@ -3908,7 +3917,10 @@ void main(){
   $("leer").onclick = () => void read();
   $("antes").onclick = () => pasa(-1);
   $("luego").onclick = () => pasa(1);
-  wide.addEventListener("change", fichas);
+  wide.addEventListener("change", () => {
+    menu();
+    fichas();
+  });
   function volumen() {
     const { musica, efectos, mudo } = son.vol;
     $("mute").innerHTML = mudo ? '<i class="ico mudo"></i><span>Sin sonido</span>' : '<i class="ico sonido"></i><span>Sonido</span>';

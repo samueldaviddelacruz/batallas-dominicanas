@@ -490,7 +490,7 @@ export function crearCampo(cv: HTMLCanvasElement, pantalla: CanvasRenderingConte
     const { u, p, tenue, gesto } = o, [hoja, { fila, col }] = cuadroDe(o);
     const q = gira(p), m = molde(u), s = escala(), [X0, Y] = pie(q, u), X = X0 + (gesto?.sacude ?? 0) * s, t = tipo(Math.round(q.x), Math.round(q.y)), v = visible(q);
     if (!v) return;
-    g.save(); g.globalAlpha = v * (tenue ? 0.72 : 1) * (gesto?.alfa ?? 1);
+    g.save(); g.globalAlpha = v * (!tenue ? 1 : u.side === 'dr' ? 0.5 : 0.72) * (gesto?.alfa ?? 1);
     const agua = t === '~', x0 = Math.round(X - m.w * s / 2), y0 = Math.round(Y - (m.h - m.sobra) * s), hondo = agua ? 15 : 0;
     if (t === 't') orilla(q);
     if (!agua && u.type === 'cav') sombra(X, Y, [9, 14, 17, 19, 20, 20, 19, 17, 14, 9], 9);

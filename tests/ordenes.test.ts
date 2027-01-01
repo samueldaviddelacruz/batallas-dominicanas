@@ -26,3 +26,13 @@ test('el menú cabe en pantalla y no tapa a la unidad ni a sus blancos', () => {
   expect(p.y + menu.h).toBeLessThanOrEqual(386);
   expect(libre(e)).toBe(true);
 });
+test('el menú se aparta de las casillas adonde se puede ir, pero antes de los enemigos', () => {
+  const dentro = { x: 0, y: 0, w: 900, h: 650 }, menu = { w: 100, h: 136 }, yo = { x: 430, y: 290, w: 40, h: 70 };
+  const tapa = (p: E.Pos, o: typeof yo): boolean => p.x < o.x + o.w && p.x + menu.w > o.x && p.y < o.y + o.h && p.y + menu.h > o.y;
+  const izquierda = { x: 340, y: 290, w: 80, h: 70 }, derecha = { x: 480, y: 290, w: 80, h: 70 };
+  expect(tapa(hueco(dentro, menu, yo, []), izquierda)).toBe(true); // sin saber de casillas, cae encima
+  expect(tapa(hueco(dentro, menu, yo, [], [izquierda]), izquierda)).toBe(false);
+  // Sin sitio arriba ni abajo hay que tapar algo: antes una casilla que un enemigo.
+  const estrecho = { x: 0, y: 280, w: 900, h: 140 }, p = hueco(estrecho, menu, yo, [izquierda], [derecha]);
+  expect(tapa(p, izquierda)).toBe(false); expect(tapa(p, derecha)).toBe(true);
+});

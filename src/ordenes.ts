@@ -33,14 +33,14 @@ export function ordenesDe(s: State, u: Unit, reach: readonly Pos[]): Opcion[] {
 /* ---------- Dónde va ---------- */
 export interface Caja { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
 const cruce = (a: Caja, b: Caja): number => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-/** El hueco junto a `unidad` que menos tapa: ni a ella, ni a los enemigos que puede atacar. */
-export function hueco(dentro: Caja, menu: { readonly w: number; readonly h: number }, unidad: Caja, enemigos: readonly Caja[]): Pos {
+/** El hueco junto a `unidad` que menos tapa: ni a ella, ni a los enemigos que puede atacar y, si se puede, tampoco las casillas adonde puede ir. */
+export function hueco(dentro: Caja, menu: { readonly w: number; readonly h: number }, unidad: Caja, enemigos: readonly Caja[], casillas: readonly Caja[] = []): Pos {
   const { w, h } = menu, aire = 8, cx = unidad.x + unidad.w / 2, cy = unidad.y + unidad.h / 2;
   const xs = [unidad.x - w - aire, unidad.x + unidad.w + aire, cx - w / 2], ys = [cy - h / 2, unidad.y - h - aire, unidad.y + unidad.h + aire, unidad.y, unidad.y + unidad.h - h];
   let mejor = { v: Infinity, x: 0, y: 0 };
   for (const x0 of xs) for (const y0 of ys) {
     const x = Math.max(dentro.x, Math.min(dentro.x + dentro.w - w, x0)), y = Math.max(dentro.y, Math.min(dentro.y + dentro.h - h, y0)), c = { x, y, w, h };
-    const v = cruce(c, unidad) * 3 + enemigos.reduce((n, e) => n + cruce(c, e), 0) + Math.hypot(x + w / 2 - cx, y + h / 2 - cy);
+    const v = cruce(c, unidad) * 3 + enemigos.reduce((n, e) => n + cruce(c, e), 0) + casillas.reduce((n, e) => n + cruce(c, e), 0) * 0.3 + Math.hypot(x + w / 2 - cx, y + h / 2 - cy);
     if (v < mejor.v) mejor = { v, x, y };
   }
   return { x: mejor.x, y: mejor.y };

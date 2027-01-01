@@ -20,7 +20,7 @@ const IDS = {
   attack: HTMLButtonElement, wait: HTMLButtonElement, cancel: HTMLButtonElement, undo: HTMLButtonElement, end: HTMLButtonElement,
   todo: HTMLButtonElement, menos: HTMLButtonElement, mas: HTMLButtonElement, vistas: HTMLButtonElement, pista: HTMLButtonElement, saltar: HTMLButtonElement,
   clock: HTMLElement, wrap: HTMLElement, vista: HTMLElement, banner: HTMLElement, globo: HTMLElement, ordenes: HTMLElement, zoom: HTMLElement, panel: HTMLElement, info: HTMLElement,
-  completa: HTMLElement, paso: HTMLElement, cual: HTMLElement, escena: HTMLElement, bocadillo: HTMLElement, pico: HTMLElement, voz: HTMLElement, nota: HTMLElement, texto: HTMLElement,
+  ficha: HTMLElement, completa: HTMLElement, paso: HTMLElement, cual: HTMLElement, escena: HTMLElement, bocadillo: HTMLElement, pico: HTMLElement, voz: HTMLElement, nota: HTMLElement, texto: HTMLElement,
   volumen: HTMLElement, volmus: HTMLInputElement, volefe: HTMLInputElement, callar: HTMLButtonElement,
   portada: HTMLElement, cielo: HTMLCanvasElement, titulo: HTMLElement, toca: HTMLButtonElement, jugar: HTMLButtonElement, opciones: HTMLButtonElement, banderin: HTMLButtonElement,
   intro: HTMLElement, lumbre: HTMLCanvasElement, subtitulo: HTMLElement, saltaintro: HTMLButtonElement, verintro: HTMLButtonElement,
@@ -614,25 +614,31 @@ function bestTile({ u, reach }: Plan, d: Unit): Step | null {
   }
   return best && best.t;
 }
-/* El menú de la unidad elegida. Al tocar una orden se encoge a su nombre, para no tapar el mapa. */
+/* El menú de la unidad elegida. En pantallas anchas va junto a ella y, al tocar una orden, se encoge a su nombre.
+   En el teléfono taparía las casillas: va en el panel, en el sitio del aviso de fichas, para que el mapa no cambie de tamaño. */
 function menu(): void {
   const el = $('ordenes'), p = estado.fase === 'unidad' ? estado : null;
   asoma = null; el.hidden = !p; $('globo').classList.remove('tapado');
+  $('ficha').classList.toggle('ordena', !!p && !wide.matches);
   if (!p) return;
-  el.innerHTML = p.orden ? `<button data-o="" aria-label="${nombreDe(p.orden)}: volver a las órdenes">${nombreDe(p.orden)} <i>✕</i></button>`
-    : ordenesDe(s, p.u, p.reach).map(o => `<button data-o="${o.id}"${o.hay ? '' : ' class="nadie"'}>${o.nombre}${o.nota ? `<small>${o.nota}</small>` : ''}</button>`).join('') + '<button data-o="esperar">Esperar</button>';
+  const casa = $(wide.matches ? 'wrap' : 'ficha');
+  if (el.parentElement !== casa) { casa.append(el); el.removeAttribute('style'); el.classList.remove('lejos'); }
+  // En el panel quedan todas a la vista; tocar la elegida la suelta.
+  el.innerHTML = p.orden && wide.matches ? `<button data-o="" aria-label="${nombreDe(p.orden)}: volver a las órdenes">${nombreDe(p.orden)} <i>✕</i></button>`
+    : ordenesDe(s, p.u, p.reach).map(o => `<button data-o="${o.id === p.orden ? '' : o.id}" class="${o.hay ? '' : 'nadie'}"${wide.matches ? '' : ` aria-pressed="${o.id === p.orden}"`}>${o.nombre}${o.nota ? `<small>${o.nota}</small>` : ''}</button>`).join('') + '<button data-o="esperar">Esperar</button>';
   ponMenu();
 }
 const caja = (u: Unit, p: Pos = u): Caja => { const q = campo.sitio(p, u), h = q.abajo - q.arriba, w = h * 0.6, v = $('vista'); return { x: v.offsetLeft + q.x - w / 2, y: v.offsetTop + q.arriba, w, h }; };
 function ponMenu(): void {
-  const el = $('ordenes'); if (el.hidden || estado.fase !== 'unidad') return;
+  const el = $('ordenes'); if (el.hidden || estado.fase !== 'unidad' || !wide.matches) return;
   const { u, reach, orden } = estado, W = $('wrap').clientWidth, H = $('wrap').clientHeight, yo = caja(u), cx = yo.x + yo.w / 2, cy = yo.y + yo.h / 2;
   el.classList.toggle('lejos', cx < 0 || cx > W || cy < 0 || cy > H); // al arrastrar el mapa, la unidad puede quedar fuera
   const arriba = $('pista').hidden ? $('zoom') : $('pista'), techo = arriba.offsetTop + arriba.offsetHeight + 4;
   const blancos = (orden ? alcanza(s, u, reach, orden) : hittable({ ...estado })).map(d => caja(d));
   // El cañón tiene una o dos casillas adonde ir: que tampoco queden debajo.
   if (u.type === 'art') reach.forEach(t => { if (t.x !== u.x || t.y !== u.y) blancos.push(caja(u, t)); });
-  const { x, y } = hueco({ x: 4, y: techo, w: W - 8, h: H - techo - 4 }, { w: el.offsetWidth, h: el.offsetHeight }, yo, blancos);
+  const casillas = orden && orden !== 'mover' ? [] : reach.map(t => caja(u, t));
+  const { x, y } = hueco({ x: 4, y: techo, w: W - 8, h: H - techo - 4 }, { w: el.offsetWidth, h: el.offsetHeight }, yo, blancos, casillas);
   el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
   // En pantallas pequeñas pueden coincidir con lo que dice Toño: manda el menú.
   const g = $('globo'); g.classList.toggle('tapado', !g.hidden && g.offsetLeft < x + el.offsetWidth && g.offsetLeft + g.offsetWidth > x && g.offsetTop < y + el.offsetHeight && g.offsetTop + g.offsetHeight > y);
@@ -680,7 +686,7 @@ function describe(u: Unit, mio?: Plan): string {
   const paso = mio?.fase === 'unidad' && mio.orden ? PASO[mio.orden][(mio.orden === 'mover' ? mio.reach.length > 1 : alcanza(s, u, mio.reach, mio.orden).length) ? 0 : 1] : '';
   const [nombre, clase] = u.name.split(' · '); // «Libertad · cañón de a dos»
   const gun = u.type === 'art', gone = gun && !!mio && seMueve(mio);
-  const key = !mio ? '' : paso ? `<p class="clave"><b>${paso}</b></p>` : `<p class="clave"><i class="mv"></i>Mover ${gone ? 'Si se mueve, no dispara.' : `<i class="at"></i>${gun ? 'Bala' : 'Atacar'}${gun ? ' <i class="gr"></i>Metralla' : ''}`}</p>`;
+  const key = !mio ? (u.side === 'dr' && u.done ? '<p class="clave"><b>Ya actuó en este turno.</b></p>' : '') : paso ? `<p class="clave"><b>${paso}</b></p>` : `<p class="clave"><i class="mv"></i>Mover ${gone ? 'Si se mueve, no dispara.' : `<i class="at"></i>${gun ? 'Bala' : 'Atacar'}${gun ? ' <i class="gr"></i>Metralla' : ''}`}</p>`;
   const t = E.terr(u.x, u.y);
   const q = pregunta(u);
   const amenaza = u.side !== 'ht' ? '' : `<p class="clave"><i class="mv"></i>Puede moverse${E.cruza(u) ? '' : ' <i class="at"></i>Puede atacar'}</p><p>${E.cruza(u) ? 'Va a juntarse con la otra columna: en su próximo turno no ataca.' : 'En su próximo turno puede atacar a quien esté en cualquier casilla marcada.'}</p>`;
@@ -742,7 +748,7 @@ function tocar(figura: Unit | null, suelo: Pos | null, justo: boolean): void {
     return mirarEnemigo(o, u);
   }
   if (o && o.side === 'dr' && o !== p?.u) {
-    if (o.done) { espera(); return panel(describe(o) + '<p>Ya actuó en este turno.</p>'); }
+    if (o.done) { espera(); return panel(describe(o)); }
     select(o); sugiereVista(); panel();
     // Que se vean la unidad, hasta dónde llega hacia el enemigo y a quién puede atacar.
     const q = plan(); if (q) void mirar(...hittable(q), { x: o.x, y: Math.max(0, o.y - E.TYPES[o.type].range) }, o);
@@ -767,7 +773,7 @@ $('info').onclick = e => {
 };
 $('cards').onclick = () => void archive(); $('leer').onclick = () => void read();
 $('antes').onclick = () => pasa(-1); $('luego').onclick = () => pasa(1);
-wide.addEventListener('change', fichas);
+wide.addEventListener('change', () => { menu(); fichas(); });
 /* Volumen: se abre sin detener la batalla y se recuerda. */
 function volumen(): void {
   const { musica, efectos, mudo } = son.vol;

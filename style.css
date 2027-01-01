@@ -199,6 +199,13 @@ main{position:relative}
 #ordenes small{display:block;font-size:14px;font-weight:400}
 #ordenes .nadie{--fondo:#ddd3bb;color:#5d5a50}
 #ordenes i{font-style:normal;margin-left:4px;color:#7a1c26}
+/* En el teléfono, una fila en el panel. Tapa el aviso de fichas sin quitarle su alto. */
+#ficha{position:relative}
+.ordena #leer{visibility:hidden}
+#ficha #ordenes{inset:0;width:auto;display:flex;gap:4px}
+#ficha #ordenes button{flex:1 1 auto;min-width:0;padding:2px 4px;text-align:center}
+#ficha #ordenes small{display:none}
+#ficha #ordenes [aria-pressed=true]{--fondo:#ffe9a3;border-image-source:var(--tira-azul);font-weight:700}
 /* Teléfono de lado: el mapa a la izquierda y todo lo demás a la derecha */
 @media(max-height:500px) and (orientation:landscape){
   #panel::before{inset:4px 4px 4px 0}
@@ -207,7 +214,8 @@ main{position:relative}
   .duelo{grid-template-columns:1fr 1fr}
   #panel{width:296px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
   #info{flex:1;height:auto;min-height:0;font-size:18px;line-height:1.2}
-  #leer{min-height:36px;padding:5px 10px;margin:0}
+  #leer{min-height:44px;padding:5px 10px;margin:0}
+  #ficha #ordenes button{font-size:16px;padding:2px 1px}
   #actions button{padding:8px 6px;font-size:18px}
 }
 /* Portada */
