@@ -1389,7 +1389,7 @@
     return extra + desde % vuelta;
   }
   var ANTES = { choque: 0.15, fusil: 0.05 };
-  var LEJOS = { musica: 30, efectos: 40, mudo: false };
+  var DE_FABRICA = { musica: 40, efectos: 50, mudo: false };
   function leeVolumen(txt) {
     let o;
     try {
@@ -1399,7 +1399,7 @@
     }
     const v = o && typeof o === "object" ? o : {};
     const n = (x, d) => typeof x === "number" && x >= 0 && x <= 100 ? x : d;
-    return { musica: n(v["musica"], LEJOS.musica), efectos: n(v["efectos"], LEJOS.efectos), mudo: v["mudo"] === true };
+    return { musica: n(v["musica"], DE_FABRICA.musica), efectos: n(v["efectos"], DE_FABRICA.efectos), mudo: v["mudo"] === true };
   }
   var curva = (n) => (n / 100) ** 2;
   function crearSonido(vol) {
@@ -2128,7 +2128,7 @@ void main(){
     return { voz: de("voz"), campo: de("campo"), recuerdo: de("recuerdo"), fusil: de("fusil"), marcha: de("marcha") };
   }
   function nivel2(v) {
-    const k = (n, normal) => Math.min(1.5, (n / normal) ** 2), musica = v.mudo ? 0 : k(v.musica, 30), efectos = v.mudo ? 0 : k(v.efectos, 40);
+    const k = (n, normal) => Math.min(1.5, (n / normal) ** 2), musica = v.mudo ? 0 : k(v.musica, DE_FABRICA.musica), efectos = v.mudo ? 0 : k(v.efectos, DE_FABRICA.efectos);
     return { musica, efectos, voz: Math.min(1.2, Math.max(musica, efectos)) };
   }
   async function suenaIntro(ac, vol, bytes, desde) {
@@ -2640,6 +2640,45 @@ void main(){
     pase.cuadro(t);
   }
 
+  // src/ordenes.ts
+  var NOMBRES = { mover: "Mover", atacar: "Atacar", metralla: "Metralla", bala: "Bala" };
+  var nombreDe = (o) => NOMBRES[o];
+  var PASO = {
+    mover: ["Toca una casilla clara.", "No tiene adónde ir."],
+    atacar: ["Toca un enemigo marcado.", "No alcanza a nadie este turno."],
+    metralla: ["Toca un enemigo marcado.", "Nadie a 2 casillas. Déjalos venir."],
+    bala: ["Toca un enemigo marcado.", "Nadie a 3 casillas."]
+  };
+  function alcanza(s, u, reach, o) {
+    if (o === "mover")
+      return [];
+    if (o === "atacar")
+      return s.units.filter((d) => d.side !== u.side && reach.some((t) => targets(s, u, t).includes(d)));
+    return targets(s, u, u).filter((d) => forecast(s, u, u, d).grape === (o === "metralla"));
+  }
+  function ordenesDe(s, u, reach) {
+    const gun = u.type === "art", libre = reach.some((t) => t.x !== u.x || t.y !== u.y);
+    const op = (id, si, no, hay = alcanza(s, u, reach, id).length > 0) => ({ id, nombre: NOMBRES[id], nota: hay ? si : no, hay });
+    return [
+      op("mover", gun ? "Y no dispara" : "", "Sin espacio", libre),
+      ...gun ? [op("metralla", "2 casillas, mucho daño", "Nadie a 2 casillas"), op("bala", "3 casillas, poco daño", "Nadie a 3 casillas")] : [op("atacar", "", "Nadie a tiro")]
+    ];
+  }
+  var cruce = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  function hueco(dentro, menu, unidad, enemigos) {
+    const { w, h } = menu, aire = 8, cx = unidad.x + unidad.w / 2, cy = unidad.y + unidad.h / 2;
+    const xs = [unidad.x - w - aire, unidad.x + unidad.w + aire, cx - w / 2], ys = [cy - h / 2, unidad.y - h - aire, unidad.y + unidad.h + aire, unidad.y, unidad.y + unidad.h - h];
+    let mejor = { v: Infinity, x: 0, y: 0 };
+    for (const x0 of xs)
+      for (const y0 of ys) {
+        const x = Math.max(dentro.x, Math.min(dentro.x + dentro.w - w, x0)), y = Math.max(dentro.y, Math.min(dentro.y + dentro.h - h, y0)), c = { x, y, w, h };
+        const v = cruce(c, unidad) * 3 + enemigos.reduce((n, e) => n + cruce(c, e), 0) + Math.hypot(x + w / 2 - cx, y + h / 2 - cy);
+        if (v < mejor.v)
+          mejor = { v, x, y };
+      }
+    return { x: mejor.x, y: mejor.y };
+  }
+
   // src/ui.ts
   var IDS = {
     board: HTMLCanvasElement,
@@ -2659,12 +2698,15 @@ void main(){
     menos: HTMLButtonElement,
     mas: HTMLButtonElement,
     vistas: HTMLButtonElement,
+    pista: HTMLButtonElement,
     saltar: HTMLButtonElement,
     clock: HTMLElement,
     wrap: HTMLElement,
     vista: HTMLElement,
     banner: HTMLElement,
     globo: HTMLElement,
+    ordenes: HTMLElement,
+    zoom: HTMLElement,
     panel: HTMLElement,
     info: HTMLElement,
     completa: HTMLElement,
@@ -2736,6 +2778,8 @@ void main(){
   var wide = matchMedia("(min-width: 800px) and (min-height: 501px)");
   var cuenta = { metralla: 0, carga: 0 };
   var senal = null;
+  var elegida = null;
+  var asoma = null;
   var shown = -1;
   var dicho = new Set;
   var actores = [];
@@ -2786,10 +2830,33 @@ void main(){
     botones: { todo: $("todo"), menos: $("menos"), mas: $("mas"), vista: $("vistas") },
     repinta,
     plano: guardado("vista") === "arriba",
-    alCambiarVista: (p) => guarda("vista", p ? "arriba" : "diagonal"),
+    alCambiarVista: (p) => {
+      guarda("vista", p ? "arriba" : "diagonal");
+      quitaPista();
+      sigueElegida();
+    },
     toque: tocar,
     inicio: enLinea
   });
+  function sigueElegida() {
+    const p = plan();
+    if (p && !ocupado())
+      requestAnimationFrame(() => void mirar(...hittable(p), p.u));
+  }
+  function sugiereVista() {
+    if (wide.matches || guardado("vista") || guardado("pista"))
+      return;
+    $("pista").hidden = false;
+    $("vistas").classList.add("brilla");
+  }
+  function quitaPista() {
+    if ($("pista").hidden)
+      return;
+    $("pista").hidden = true;
+    $("vistas").classList.remove("brilla");
+    guarda("pista", "vista");
+  }
+  $("pista").onclick = () => $("vistas").click();
   async function mirar(...ps) {
     const [dx, dy] = campo.falta(ps, $("vista").clientHeight);
     if (Math.hypot(dx, dy) < 3)
@@ -2808,7 +2875,22 @@ void main(){
     const vecinas = enLinea().filter((u) => u !== cerca.u).sort((a, b) => dist(a, cerca.u) - dist(b, cerca.u)).slice(0, 3);
     return mirar(cerca.e, ...vecinas, cerca.u);
   }
+  var ordenVista = (p) => p.fase === "unidad" ? asoma ?? elegida : null;
+  function marcasDeOrden({ u, reach }, o) {
+    const z = zones({ fase: "unidad", u, reach }), blancos = alcanza(s, u, reach, o);
+    return {
+      fuego: o === "atacar" ? new Set([...z.fire, ...reach.map((t) => t.x + "," + t.y)]) : new Set(o === "bala" ? [...z.fire].filter((k) => !z.grape.has(k)) : []),
+      metralla: o === "metralla" ? z.grape : new Set,
+      pequenas: false,
+      pasos: o === "mover" ? reach.filter((t) => t.x !== u.x || t.y !== u.y) : [],
+      blancos: blancos.map((u) => ({ u, elegido: false })),
+      marcos: [{ p: u, col: "#fff", ancho: 3 }, ...blancos.map((d) => ({ p: d, col: "#e0202e", ancho: 3 }))]
+    };
+  }
   function marcas(p) {
+    const o = ordenVista(p);
+    if (o)
+      return marcasDeOrden(p, o);
     const { u, reach } = p, to = destino(p), gun = u.type === "art", z = zones(p), foe = p.fase === "blanco" ? p.foe : null;
     return {
       fuego: z.fire,
@@ -2841,7 +2923,7 @@ void main(){
     return { fuego: new Set, metralla: zones({ fase: "unidad", u, reach: [] }).grape, pequenas: true, blancos: [], pasos: [], marcos: [{ p: u, col: "#f5d547", ancho: 4 }] };
   }
   function draw() {
-    const m = mirado(), p = plan(), lost = tomados(), alcanza = p && hittable(p);
+    const m = mirado(), p = plan(), lost = tomados(), vista = p && ordenVista(p), aTiro = p && (vista ? alcanza(s, p.u, p.reach, vista) : hittable(p));
     campo.pinta({
       piezas: [...s.units, ...ghosts.values()].map((u) => ({
         u,
@@ -2850,9 +2932,9 @@ void main(){
         gesto: gestos.get(u.id),
         caida: ghosts.has(u.id) && u.hp <= 0,
         p: pos.get(u.id) ?? (p && p.u === u && !ocupado() ? destino(p) : null) ?? u,
-        tenue: !ocupado() && !gestos.has(u.id) && (u.side === "dr" ? u.done : !!alcanza && !alcanza.includes(u)),
+        tenue: !ocupado() && !gestos.has(u.id) && (u.side === "dr" ? u.done : !!aTiro && !aTiro.includes(u)),
         lista: u.side === "dr" && !u.done && !ocupado(),
-        barra: u === p?.u || u === m?.foe || !!alcanza && alcanza.includes(u)
+        barra: u === p?.u || u === m?.foe || !!aTiro && aTiro.includes(u)
       })),
       marcas: p ? marcas(p) : m ? marcasDe(m.foe) : marcasDeSenal(),
       actores,
@@ -2864,6 +2946,7 @@ void main(){
     });
     colocar();
     bocadillo();
+    ponMenu();
   }
   var fuerte = (k) => FORTS[k] ?? k;
   var tomados = () => Object.keys(FORTS).filter((k) => s.units.some((u) => {
@@ -3529,10 +3612,76 @@ void main(){
     }
     return best && best.t;
   }
+  function menu() {
+    const el = $("ordenes"), p = estado.fase === "unidad" ? estado : null;
+    asoma = null;
+    el.hidden = !p;
+    $("globo").classList.remove("tapado");
+    if (!p)
+      return;
+    el.innerHTML = elegida ? `<button data-o="" aria-label="${nombreDe(elegida)}: volver a las órdenes">${nombreDe(elegida)} <i>✕</i></button>` : ordenesDe(s, p.u, p.reach).map((o) => `<button data-o="${o.id}"${o.hay ? "" : ' class="nadie"'}>${o.nombre}${o.nota ? `<small>${o.nota}</small>` : ""}</button>`).join("") + '<button data-o="esperar">Esperar</button>';
+    ponMenu();
+  }
+  var caja = (u, p = u) => {
+    const q = campo.sitio(p, u), h = q.abajo - q.arriba, w = h * 0.6, v = $("vista");
+    return { x: v.offsetLeft + q.x - w / 2, y: v.offsetTop + q.arriba, w, h };
+  };
+  function ponMenu() {
+    const el = $("ordenes");
+    if (el.hidden || estado.fase !== "unidad")
+      return;
+    const { u, reach } = estado, W = $("wrap").clientWidth, H = $("wrap").clientHeight, yo = caja(u), cx = yo.x + yo.w / 2, cy = yo.y + yo.h / 2;
+    el.classList.toggle("lejos", cx < 0 || cx > W || cy < 0 || cy > H);
+    const arriba = $("pista").hidden ? $("zoom") : $("pista"), techo = arriba.offsetTop + arriba.offsetHeight + 4;
+    const blancos = (elegida ? alcanza(s, u, reach, elegida) : hittable({ ...estado })).map((d) => caja(d));
+    if (u.type === "art")
+      reach.forEach((t) => {
+        if (t.x !== u.x || t.y !== u.y)
+          blancos.push(caja(u, t));
+      });
+    const { x, y } = hueco({ x: 4, y: techo, w: W - 8, h: H - techo - 4 }, { w: el.offsetWidth, h: el.offsetHeight }, yo, blancos);
+    el.style.left = Math.round(x) + "px";
+    el.style.top = Math.round(y) + "px";
+    const g = $("globo");
+    g.classList.toggle("tapado", !g.hidden && g.offsetLeft < x + el.offsetWidth && g.offsetLeft + g.offsetWidth > x && g.offsetTop < y + el.offsetHeight && g.offsetTop + g.offsetHeight > y);
+  }
+  var ordenDe = (t) => t instanceof Element ? t.closest("#ordenes button")?.dataset.o : undefined;
+  var esOrden = (o) => !!o && o in PASO;
+  var mira = (o) => {
+    if (asoma !== o) {
+      asoma = o;
+      repinta();
+    }
+  };
+  $("ordenes").addEventListener("pointerover", (e) => {
+    const o = ordenDe(e.target);
+    if (e.pointerType === "mouse")
+      mira(esOrden(o) ? o : null);
+  });
+  $("ordenes").addEventListener("pointerleave", () => mira(null));
+  $("ordenes").addEventListener("focusin", (e) => {
+    const o = ordenDe(e.target);
+    if (e.target instanceof Element && e.target.matches(":focus-visible"))
+      mira(esOrden(o) ? o : null);
+  });
+  $("ordenes").addEventListener("focusout", () => mira(null));
+  $("ordenes").onclick = (e) => {
+    const o = ordenDe(e.target);
+    if (o === undefined || estado.fase !== "unidad")
+      return;
+    if (o === "esperar") {
+      const { u, reach } = estado;
+      estado = { fase: "destino", u, reach, to: { x: u.x, y: u.y } };
+      return void commit();
+    }
+    elegida = esOrden(o) ? o : null;
+    panel();
+  };
   var espera = () => {
     estado = { fase: "espera" };
   };
   var select = (u) => {
+    elegida = null;
     estado = { fase: "unidad", u, reach: reachable(s, u) };
   };
   var mirarEnemigo = (foe, mia) => {
@@ -3556,9 +3705,10 @@ void main(){
     return `<div class="duelo">${lado(a, counter)}<i class="contra">contra</i>${lado(d, dmg)}</div>`;
   }
   function describe(u, mio) {
+    const paso = mio?.fase === "unidad" && elegida ? PASO[elegida][(elegida === "mover" ? mio.reach.length > 1 : alcanza(s, u, mio.reach, elegida).length) ? 0 : 1] : "";
     const [nombre, clase] = u.name.split(" · ");
     const gun = u.type === "art", gone = gun && !!mio && seMueve(mio);
-    const key = !mio ? "" : `<p class="clave"><i class="mv"></i>Mover ${gone ? "Si se mueve, no dispara." : `<i class="at"></i>${gun ? "Bala" : "Atacar"}${gun ? ' <i class="gr"></i>Metralla' : ""}`}</p>`;
+    const key = !mio ? "" : paso ? `<p class="clave"><b>${paso}</b></p>` : `<p class="clave"><i class="mv"></i>Mover ${gone ? "Si se mueve, no dispara." : `<i class="at"></i>${gun ? "Bala" : "Atacar"}${gun ? ' <i class="gr"></i>Metralla' : ""}`}</p>`;
     const t = terr(u.x, u.y);
     const q = pregunta(u);
     const amenaza = u.side !== "ht" ? "" : `<p class="clave"><i class="mv"></i>Puede moverse${cruza(u) ? "" : ' <i class="at"></i>Puede atacar'}</p><p>${cruza(u) ? "Va a juntarse con la otra columna: en su próximo turno no ataca." : "En su próximo turno puede atacar a quien esté en cualquier casilla marcada."}</p>`;
@@ -3581,7 +3731,7 @@ void main(){
       $("info").innerHTML = html;
     else if (p?.fase === "blanco") {
       const { u, foe: d } = p, f = forecast(s, u, p.to, d);
-      $("info").innerHTML = duelo(u, d, f.dmg, f.counter) + `<p>Haces ${f.dmg} de daño${f.dmg >= d.hp ? " y rompes la unidad" : ""}. ${f.counter ? `Recibes ${f.counter}.` : "No hay respuesta."}</p>` + (f.charge ? "<p>Carga de los andulleros.</p>" : "") + (f.grape ? `<p>Metralla${f.splash.length ? `: también hiere a ${f.splash.length} más` : ""}.</p>` : "");
+      $("info").innerHTML = duelo(u, d, f.dmg, f.counter) + `<p>Haces ${f.dmg} de daño${f.dmg >= d.hp ? " y rompes la unidad" : ""}. ${f.counter ? `Recibes ${f.counter}.` : "No hay respuesta."}</p>` + (f.charge ? "<p>Carga de los andulleros.</p>" : "") + (f.grape ? `<p>Metralla${f.splash.length ? `: también hiere a ${f.splash.length} más` : ""}.</p>` : u.type === "art" ? "<p>Bala: de lejos hace poco daño.</p>" : "");
     } else if (p)
       $("info").innerHTML = describe(p.u, p);
     else if (m)
@@ -3595,6 +3745,7 @@ void main(){
       if (u)
         campo.busto(lienzo(c), u);
     });
+    menu();
     fichas();
     draw();
   }
@@ -3625,6 +3776,8 @@ void main(){
     else
       espera();
     panel();
+    if (u)
+      mirar(u);
   }
   function tocar(figura, suelo, justo) {
     if (ocupado())
@@ -3637,6 +3790,10 @@ void main(){
       return;
     son.suena("toque", { fuerza: 0.7 });
     const { x, y } = c, o = unitAt(s, x, y);
+    if (p?.fase === "unidad" && elegida && o === p.u) {
+      elegida = null;
+      return panel();
+    }
     if (p && o && o.side === "ht") {
       if (p.fase === "blanco" && p.foe === o)
         return void commit();
@@ -3653,6 +3810,7 @@ void main(){
         return panel(describe(o) + "<p>Ya actuó en este turno.</p>");
       }
       select(o);
+      sugiereVista();
       panel();
       const q = plan();
       if (q)
@@ -3748,6 +3906,7 @@ void main(){
   async function terminar() {
     if (ocupado())
       return;
+    quitaPista();
     estado = { fase: "ocupado" };
     panel();
     son.musica("marcha");

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { DURA, ESCENAS, LINEAS, MARCHA, MUSICA, escenaEn, lineaEn } from '../src/intro-guion';
 import { nivel } from '../src/intro-sonido';
+import { DE_FABRICA } from '../src/sonido';
 const raiz = `${import.meta.dir}/../`;
 
 test('cada línea de la intro cabe en su escena y no pisa a la siguiente', () => {
@@ -25,7 +26,7 @@ test('la música no se corta entre escenas', () => {
   for (let t = 3; t < DURA - 0.5; t += 0.05) expect(en(MUSICA, t) + en(MARCHA, t)).toBeGreaterThan(0.05);
 });
 test('la intro sigue el volumen del juego', () => {
-  expect(nivel({ musica: 30, efectos: 40, mudo: false })).toEqual({ musica: 1, efectos: 1, voz: 1 });
-  expect(nivel({ musica: 0, efectos: 40, mudo: false })).toEqual({ musica: 0, efectos: 1, voz: 1 }); // sin música, la voz se oye
+  expect(nivel(DE_FABRICA)).toEqual({ musica: 1, efectos: 1, voz: 1 });
+  expect(nivel({ ...DE_FABRICA, musica: 0 })).toEqual({ musica: 0, efectos: 1, voz: 1 }); // sin música, la voz se oye
   expect(nivel({ musica: 80, efectos: 90, mudo: true })).toEqual({ musica: 0, efectos: 0, voz: 0 });
 });

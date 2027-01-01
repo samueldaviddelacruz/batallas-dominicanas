@@ -26,7 +26,7 @@ To look for: the score of the 1844 hymn. With it, the victory music could quote 
 - Solo guitar for Toño's scenes. Short endings for victory and defeat.
 - The music drops for a moment when a cannon fires.
 - When each one plays: calm on your turn, drums when the enemy moves, everything when they attack. In the last two turns, or once a fort falls, the drums stay on your turn too.
-- Separate volume for music and effects (river and birds follow the effects), starting at 30 and 40, remembered between visits. With the sound off, nothing is downloaded.
+- Separate volume for music and effects (river and birds follow the effects), starting at 40 and 50 (30 and 40 were set on a TV and came out too quiet elsewhere), remembered between visits. With the sound off, nothing is downloaded.
 - Long pieces are at 24 kHz to use less data and memory on phones: about 4.4 MB in all, loaded while the player reads the opening.
 - **Sound follows what is on screen.** A unit stands for many men, but the player sees one figure, so it sounds like one: one machete blow, one man's steps, one horse.
 - Cavalry: hoofbeats made of noise, not tones (tones sounded like drums), with harness and a snort.

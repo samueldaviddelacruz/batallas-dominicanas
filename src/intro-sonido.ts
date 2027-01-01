@@ -1,6 +1,6 @@
 /* El sonido de la intro: la voz, la música del juego y ruidos hechos aquí mismo. Todo se programa de una vez sobre el reloj del audio. */
 import { C, CAMINO, D, DIA, E, F, FINAL, FIRMA, JURA, LINEAS, LOMA, M, MARCHA, MUSICA, NOCHE, T, V } from './intro-guion';
-import { RECUERDO, bucle } from './sonido';
+import { DE_FABRICA, RECUERDO, bucle } from './sonido';
 import type { Volumen } from './sonido';
 type Punto = readonly [segundo: number, volumen: number];
 const ARCHIVOS = { voz: 'pruebas/arte/intro-1/voz/narrador', campo: 'sonido/campo', recuerdo: 'sonido/recuerdo', fusil: 'sonido/fusil', marcha: 'sonido/batalla-2-marcha' } as const;
@@ -17,7 +17,7 @@ export function bajaSonidos(): SonidosIntro {
 export interface Nivel { readonly musica: number; readonly efectos: number; readonly voz: number }
 /** La mezcla se hizo para el volumen con que viene el juego: ahí todo vale 1. La voz solo calla si se quitan los dos. */
 export function nivel(v: Readonly<Volumen>): Nivel {
-  const k = (n: number, normal: number): number => Math.min(1.5, (n / normal) ** 2), musica = v.mudo ? 0 : k(v.musica, 30), efectos = v.mudo ? 0 : k(v.efectos, 40);
+  const k = (n: number, normal: number): number => Math.min(1.5, (n / normal) ** 2), musica = v.mudo ? 0 : k(v.musica, DE_FABRICA.musica), efectos = v.mudo ? 0 : k(v.efectos, DE_FABRICA.efectos);
   return { musica, efectos, voz: Math.min(1.2, Math.max(musica, efectos)) };
 }
 

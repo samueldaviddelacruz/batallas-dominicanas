@@ -18,13 +18,14 @@ export function bucle(s: AudioBufferSourceNode, b: AudioBuffer, vuelta: number, 
 const ANTES: Partial<Record<NombreEfecto, number>> = { choque: 0.15, fusil: 0.05 };
 
 export interface Volumen { musica: number; efectos: number; mudo: boolean }
-const LEJOS = { musica: 30, efectos: 40, mudo: false } as const;
+/** El volumen con que viene el juego. */
+export const DE_FABRICA = { musica: 40, efectos: 50, mudo: false } as const;
 /** Lee lo guardado; si falta o está dañado, vale lo de siempre. */
 export function leeVolumen(txt: string | null): Volumen {
   let o: unknown; try { o = JSON.parse(txt ?? ''); } catch { o = null; }
   const v = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>;
   const n = (x: unknown, d: number): number => typeof x === 'number' && x >= 0 && x <= 100 ? x : d;
-  return { musica: n(v['musica'], LEJOS.musica), efectos: n(v['efectos'], LEJOS.efectos), mudo: v['mudo'] === true };
+  return { musica: n(v['musica'], DE_FABRICA.musica), efectos: n(v['efectos'], DE_FABRICA.efectos), mudo: v['mudo'] === true };
 }
 const curva = (n: number): number => (n / 100) ** 2; // el oído no es lineal
 
