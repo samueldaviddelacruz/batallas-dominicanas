@@ -1,0 +1,6 @@
+// Lo que corre en el navegador: aquí no existen Bun ni Node, y usarlos no compila.
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "types": [] },
+  "include": ["."]
+}

@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "bun@1.5.0",
   "scripts": {
-    "check": "bun check",
+    "check": "bun check && bun check -p src",
     "test": "bun test --check",
     "build": "bun build.ts"
   },

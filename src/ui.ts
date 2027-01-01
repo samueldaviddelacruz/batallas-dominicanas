@@ -37,7 +37,7 @@ function lienzo(c: HTMLCanvasElement): CanvasRenderingContext2D {
   return g;
 }
 
-type Zonas = { readonly fire: Set<string>; readonly grape: Set<string> };
+type Zonas = { readonly fire: Set<E.Clave>; readonly grape: Set<E.Clave> };
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* En qué está la pantalla. Cada fase lleva solo lo suyo: no hay blanco sin destino, ni destino sin unidad. */
@@ -80,7 +80,7 @@ const dicho = new Set<EscenaInicial | FraseId>(); // escenas y frases ya vistas:
 let actores: Actor[] = [], solo = false, habla: (() => Habla | null) | null = null, hablando: object | null = null;
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const claves = <K extends string>(o: Partial<Record<K, unknown>>) => Object.keys(o) as K[];
-const casilla = (k: string): Pos => { const [x = 0, y = 0] = k.split(',').map(Number); return { x, y }; };
+const clave = (p: Pos): E.Clave => E.clave(p.x, p.y);
 
 /* ---------- Sonido ---------- */
 const son = crearSonido(leeVolumen(guardado('volumen')));
@@ -141,7 +141,7 @@ const ordenVista = (p: Plan): Orden | null => p.fase === 'unidad' ? asoma ?? ele
 function marcasDeOrden({ u, reach }: Plan, o: Orden): Marcas {
   const z = zones({ fase: 'unidad', u, reach }), blancos = alcanza(s, u, reach, o);
   return {
-    fuego: o === 'atacar' ? new Set([...z.fire, ...reach.map(t => t.x + ',' + t.y)]) : new Set(o === 'bala' ? [...z.fire].filter(k => !z.grape.has(k)) : []),
+    fuego: o === 'atacar' ? new Set([...z.fire, ...reach.map(clave)]) : new Set(o === 'bala' ? [...z.fire].filter(k => !z.grape.has(k)) : []),
     metralla: o === 'metralla' ? z.grape : new Set(), pequenas: false,
     pasos: o === 'mover' ? reach.filter(t => t.x !== u.x || t.y !== u.y) : [],
     blancos: blancos.map(u => ({ u, elegido: false })),
@@ -165,7 +165,7 @@ function marcas(p: Plan): Marcas {
 }
 /** Hasta dónde llega un enemigo. Sin miras: esas son para atacar. */
 function marcasDe(u: Unit): Marcas {
-  const { pasos, fuego, blancos } = E.amenaza(s, u), pisa = new Set(pasos.map(t => t.x + ',' + t.y));
+  const { pasos, fuego, blancos } = E.amenaza(s, u), pisa = new Set(pasos.map(clave));
   return {
     fuego: new Set([...fuego].filter(k => !pisa.has(k))), metralla: new Set(), pequenas: false, blancos: [], pasos,
     marcos: [{ p: u, col: '#fff', ancho: 3 }, ...blancos.map(d => ({ p: d, col: '#e0202e', ancho: 3 }))],
@@ -188,28 +188,27 @@ function draw(): void {
       barra: u === p?.u || u === m?.foe || !!aTiro && aTiro.includes(u),
     })),
     marcas: p ? marcas(p) : m ? marcasDe(m.foe) : marcasDeSenal(), actores, solo, cine: !$('escena').hidden, efectos: fx, temblor: shake,
-    fuertes: Object.keys(E.FORTS).map(k => ({ p: casilla(k), nombre: fuerte(k), tomado: lost.includes(k) })),
+    fuertes: E.FORTS.map(f => ({ p: f, nombre: f.name, tomado: lost.includes(f) })),
   });
   colocar(); bocadillo(); ponMenu();
 }
-const fuerte = (k: string): string => E.FORTS[k] ?? k;
 // Fuertes con una unidad haitiana encima; durante la animación, solo cuando ya llegó.
-const tomados = () => Object.keys(E.FORTS).filter(k => s.units.some(u => {
+const tomados = () => E.FORTS.filter(f => s.units.some(u => {
   const p = pos.get(u.id) || u;
-  return u.side === 'ht' && u.x + ',' + u.y === k && Math.abs(p.x - u.x) + Math.abs(p.y - u.y) < 0.3;
+  return u.side === 'ht' && u.x === f.x && u.y === f.y && Math.abs(p.x - u.x) + Math.abs(p.y - u.y) < 0.3;
 }));
 /* Casillas que la unidad puede atacar este turno (y, si es cañón, las de metralla). */
 function zones(p: Plan): Zonas {
   const { u, reach } = p, to = destino(p);
-  const range = E.TYPES[u.type].range, fire = new Set<string>(), grape = new Set<string>();
+  const range = E.TYPES[u.type].range, fire = new Set<E.Clave>(), grape = new Set<E.Clave>();
   const from: readonly Pos[] = u.type === 'art' ? (seMueve(p) ? [] : [u]) : to ? [to] : reach;
   for (let y = 0; y < E.H; y++) for (let x = 0; x < E.W; x++) {
     const d = Math.min(99, ...from.map(t => E.dist(t, { x, y })));
     if (d < 1 && (u.type === 'art' || to)) continue;
-    if (d <= range) fire.add(x + ',' + y);
-    if (u.type === 'art' && d <= 2) grape.add(x + ',' + y);
+    if (d <= range) fire.add(E.clave(x, y));
+    if (from.some(t => E.conMetralla(u, t, { x, y }))) grape.add(E.clave(x, y));
   }
-  if (u.type !== 'art' && !to) reach.forEach(t => fire.delete(t.x + ',' + t.y));
+  if (u.type !== 'art' && !to) reach.forEach(t => fire.delete(clave(t)));
   return { fire, grape };
 }
 function anim(ms: number, fn: (k: number) => void): Promise<void> {
@@ -329,7 +328,7 @@ async function perform(fn: () => GameEvent[] | null): Promise<void> {
       if (ataque && e.id === ataque.id) { // le responden: primero se repone el golpeado, y luego se ve su ataque
         const d = [...before.values()].map(b => quien(b.id)).find(o => o?.x === ataque.to.x && o.y === ataque.to.y && o.side !== ataque.side);
         await sleep(calm ? 60 : 330 * ritmo);
-        if (d) await atacar(d, ataque.from, d.type === 'art' && E.dist(d, ataque.from) <= 2);
+        if (d) await atacar(d, ataque.from, E.conMetralla(d, d, ataque.from));
       } else if (golpes++ === 0 || !rumbo.has(e.id)) rumbo.set(e.id, alReves(ataque && rumbo.get(ataque.id)) ?? { x: 0, y: 0 });
       u.hp = Math.max(0, u.hp - e.n);
       const f: Efecto = { x: e.x, y: e.y, a: 0, text: '-' + e.n, col: e.side === 'dr' ? '#ffd0c8' : '#fff2a8' }; fx.push(f);
@@ -337,7 +336,7 @@ async function perform(fn: () => GameEvent[] | null): Promise<void> {
       if (e.dead) aparte(caer(u)); else void pasar(u.id, A.herida(u, rumbo.get(u.id)), undefined, u.type === 'art' ? [] : A.SACUDE);
       if (e.river && e.side === 'ht') card('rio');
       await sleep(calm ? 40 : 40 * ritmo);
-    }
+    } else if (e.t !== 'flee') e satisfies never; // la huida se ve al final; un suceso nuevo que nadie muestre no compila
   }
   if (huyen.length) {
     await sleep(calm ? 0 : 350);
@@ -362,7 +361,7 @@ function banner(t: string, ms: number): Promise<void> {
 /* ---------- Relato ---------- */
 const haitianas = (): HaitianUnit[] => s.units.filter(u => u.side === 'ht');
 const terminada = () => s.over;
-const canon = () => s.units.find(u => /^López/.test(u.name));
+const canon = () => s.units.find(u => u.quien === 'lopez');
 // Toño habla desde el cañón de López; si se pierde, desde la unidad más cercana a la ciudad.
 const lugar = () => canon() || s.units.filter(u => u.side === 'dr').sort((a, b) => b.y - a.y)[0];
 function colocar(): void {
@@ -571,7 +570,7 @@ function pregunta(u: Unit): readonly [FichaId, string] | null {
   if (u.type === 'and') return ['andulleros', '¿Qué se sabe?'];
   if (u.type === 'cav') return ['caballeria', '¿Qué les pasó?'];
   if (u.side === 'ht') return ['fuerza', '¿Cuántos eran?'];
-  if (/Michel/.test(u.name)) return ['izquierda', '¿Qué hizo?'];
+  if (u.quien === 'michel') return ['izquierda', '¿Qué hizo?'];
   return null;
 }
 async function porque(k: FichaId): Promise<void> {
@@ -793,8 +792,8 @@ async function terminar(): Promise<void> {
   while (!terminada() && s.units.some(u => u.side === 'ht' && !u.done)) {
     const antes = tomados(), hubo = canon();
     ritmo = 0.65; await perform(() => E.enemyStep(s)); ritmo = 1;
-    const cayo = tomados().find(k => !antes.includes(k));
-    if (cayo && !terminada()) await banner(`¡Tomaron el fuerte ${fuerte(cayo)}! Si toman otro, pierdes`, 1500);
+    const cayo = tomados().find(f => !antes.includes(f));
+    if (cayo && !terminada()) await banner(`¡Tomaron el fuerte ${cayo.name}! Si toman otro, pierdes`, 1500);
     if (hubo && !canon()) dice('canon', true); else if (cayo) dice('fuerte', true);
   }
   await calma();

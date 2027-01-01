@@ -21,7 +21,7 @@ test('ningún haitiano se mueve ni ataca fuera de lo que se enseñó', () => {
           if (e.t === 'move') { const fin = e.path[e.path.length - 1]; expect(visto.get(e.id)?.pasos.some(p => p.x === fin?.x && p.y === fin?.y)).toBe(true); }
           if (e.t === 'attack') {
             ataques++;
-            expect(visto.get(e.id)?.fuego.has(e.to.x + ',' + e.to.y)).toBe(true);
+            expect(visto.get(e.id)?.fuego.has(E.clave(e.to.x, e.to.y))).toBe(true);
             expect(visto.get(e.id)?.blancos.map(b => b.id)).toContain(E.unitAt(antes, e.to.x, e.to.y)?.id ?? -1);
           }
         }

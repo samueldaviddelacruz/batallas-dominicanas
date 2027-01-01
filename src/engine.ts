@@ -5,11 +5,14 @@ export type UnitType = 'inf' | 'gren' | 'cav' | 'and' | 'art';
 export type Tile = '.' | 'r' | 'w' | '~' | 't' | 'F' | '#' | 'C' | 'c';
 export interface Pos { readonly x: number; readonly y: number }
 
+/** Unidades con un papel propio en el relato. Se buscan por esto y nunca por su nombre, que es solo un texto. */
+export type Quien = 'lopez' | 'michel';
 interface UnitBase {
   readonly id: number;
   readonly type: UnitType;
   readonly name: string;
   readonly bonus: number;
+  readonly quien: Quien | null;
   x: number;
   y: number;
   hp: number;
@@ -65,7 +68,7 @@ export type GameEvent = MoveEvent | AttackEvent | HitEvent | FleeEvent;
 /** Casilla alcanzable, con lo que cuesta llegar y por dónde se llega. */
 export interface Step extends Pos { readonly cost: number; readonly prev: Step | null }
 
-type Placement = readonly [type: UnitType, x: number, y: number, name?: string, bonus?: number];
+type Placement = readonly [type: UnitType, x: number, y: number, name?: string, bonus?: number, quien?: Quien];
 export interface Wave {
   readonly side: 'izquierdo' | 'derecho';
   readonly join?: true;
@@ -104,7 +107,8 @@ export const TERRAIN: Readonly<Record<Tile, { readonly name: string; readonly co
 };
 /** Columna del centro: la del fuerte Patria y la ciudad. */
 export const CENTRO = 6;
-export const FORTS: Readonly<Record<string, string>> = { '2,8': 'Libertad', '6,8': 'Patria', '10,8': 'Dios' };
+export interface Fuerte extends Pos { readonly name: string }
+export const FORTS: readonly Fuerte[] = [{ x: 2, y: 8, name: 'Libertad' }, { x: 6, y: 8, name: 'Patria' }, { x: 10, y: 8, name: 'Dios' }];
 export const TYPES: Readonly<Record<UnitType, { readonly name: string; readonly atk: number; readonly move: number; readonly range: number }>> = {
   inf: { name: 'Infantería', atk: 5, move: 3, range: 1 },
   gren: { name: 'Granaderos', atk: 6, move: 3, range: 1 },
@@ -112,13 +116,14 @@ export const TYPES: Readonly<Record<UnitType, { readonly name: string; readonly 
   and: { name: 'Andulleros', atk: 5, move: 4, range: 1 },
   art: { name: 'Artillería', atk: 4, move: 1, range: 3 },
 };
-/** De cerca, el cañón pega mucho más y hiere también a los que van pegados al blanco. Decide la batalla, como en 1844 según Beras: lo vigila tests/sim.test.ts. */
-const METRALLA = { golpe: 5, alrededor: 4 } as const;
+/** De cerca, el cañón pega mucho más y hiere también a los que van pegados al blanco. Decide la batalla, como en 1844 según Beras: lo vigila tests/sim.test.ts.
+    Si cambia `alcance`, cambia también los textos que dicen «2 casillas» (ui.ts y ordenes.ts). */
+const METRALLA = { alcance: 2, golpe: 5, alrededor: 4 } as const;
 const DR: readonly Placement[] = [
-  ['art', 2, 8, 'Libertad · cañón de a dos', -1], ['art', 6, 8, 'Cañón de Patria'], ['art', 10, 8, 'López · cañón de a ocho', 1],
+  ['art', 2, 8, 'Libertad · cañón de a dos', -1], ['art', 6, 8, 'Cañón de Patria'], ['art', 10, 8, 'López · cañón de a ocho', 1, 'lopez'],
   ['and', 1, 6, 'Valerio · Sabana Iglesia'], ['inf', 4, 8, 'Tropas de La Vega'],
   ['inf', 12, 8, 'Batallón La Flor'], ['inf', 8, 8, 'Pelletier'],
-  ['inf', 6, 10, 'Michel · reserva'], ['inf', 6, 12, 'Salcedo · San Luis'],
+  ['inf', 6, 10, 'Michel · reserva', 0, 'michel'], ['inf', 6, 12, 'Salcedo · San Luis'],
 ];
 // Parte de Imbert: tres ataques por la izquierda; luego se juntan y atacan la derecha.
 export const WAVES: Readonly<Record<number, Wave>> = {
@@ -129,7 +134,10 @@ export const WAVES: Readonly<Record<number, Wave>> = {
   7: { side: 'derecho', units: [['gren', 10, 1], ['gren', 9, 1], ['inf', 10, 0], ['inf', 9, 0], ['inf', 11, 0], ['gren', 11, 1]] },
 };
 const LAST_WAVE = Math.max(...Object.keys(WAVES).map(Number));
-const key = (x: number, y: number): string => x + ',' + y;
+/** Una casilla como texto, para guardarla en un Set o un Map. Solo se hace y se lee aquí. */
+export type Clave = `${number},${number}`;
+export const clave = (x: number, y: number): Clave => `${x},${y}`;
+export const deClave = (k: Clave): Pos => { const [x = 0, y = 0] = k.split(',').map(Number); return { x, y }; };
 
 const isTile = (c: string): c is Tile => c in TERRAIN;
 // El mapa se revisa una vez al cargar; después, toda casilla de dentro es válida.
@@ -157,7 +165,7 @@ export const dist = (a: Pos, b: Pos): number => Math.abs(a.x - b.x) + Math.abs(a
 const N: readonly (readonly [number, number])[] = [[0, 1], [1, 0], [-1, 0], [0, -1]];
 const inside = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < W && y < H;
 
-function add(s: State, side: Side, [type, x, y, name, bonus]: Placement): void {
+function add(s: State, side: Side, [type, x, y, name, bonus, quien]: Placement): void {
   if (unitAt(s, x, y)) {
     const free: Pos[] = [];
     for (let yy = 0; yy < 3; yy++) for (let xx = 1; xx < W; xx++) if (!unitAt(s, xx, yy)) free.push({ x: xx, y: yy });
@@ -165,7 +173,7 @@ function add(s: State, side: Side, [type, x, y, name, bonus]: Placement): void {
     free.sort((a, b) => dist(a, { x, y }) - dist(b, { x, y }));
     ({ x, y } = first(free));
   }
-  s.units.push({ id: s.nextId++, side, type, x, y, hp: 10, done: false, name: name || TYPES[type].name, bonus: bonus || 0 });
+  s.units.push({ id: s.nextId++, side, type, x, y, hp: 10, done: false, name: name || TYPES[type].name, bonus: bonus || 0, quien: quien ?? null });
 }
 export function create(): State {
   const s: State = { turn: 1, units: [], nextId: 1, over: null, lost: 0, killed: 0, fled: 0, guns: false, moves: [] };
@@ -186,7 +194,7 @@ export function clock(turn: number): string {
 /** Todo lo que alcanza a recorrer, también las casillas de los suyos, donde puede pasar pero no quedarse. */
 function recorre(s: State, u: Unit): Step[] {
   const start: Step = { x: u.x, y: u.y, cost: 0, prev: null };
-  const best = new Map<string, Step>([[key(u.x, u.y), start]]);
+  const best = new Map<Clave, Step>([[clave(u.x, u.y), start]]);
   const q = [start];
   for (let c = q.shift(); c; c = q.sort((a, b) => a.cost - b.cost).shift()) {
     for (const [dx, dy] of N) {
@@ -194,7 +202,7 @@ function recorre(s: State, u: Unit): Step[] {
       if (!inside(x, y)) continue;
       const o = unitAt(s, x, y);
       if (o && o.side !== u.side) continue;
-      const cost = c.cost + terr(x, y).cost, k = key(x, y), old = best.get(k);
+      const cost = c.cost + terr(x, y).cost, k = clave(x, y), old = best.get(k);
       if (cost > TYPES[u.type].move || (old && old.cost <= cost)) continue;
       const step: Step = { x, y, cost, prev: c };
       best.set(k, step);
@@ -207,12 +215,12 @@ export const reachable = (s: State, u: Unit): Step[] => recorre(s, u).filter(t =
 /** Va camino de la otra columna: se mueve, pero no ataca. */
 export const cruza = (u: Unit): boolean => u.side === 'ht' && !!u.joining && u.x < 8;
 /** Lo que un enemigo puede hacer en su próximo turno. Cuenta las casillas de los suyos, que quizá se muevan antes que él. */
-export function amenaza(s: State, u: Unit): { readonly pasos: readonly Step[]; readonly fuego: ReadonlySet<string>; readonly blancos: readonly Unit[] } {
-  const pasos = recorre(s, u), fuego = new Set<string>(), blancos = new Set<Unit>();
+export function amenaza(s: State, u: Unit): { readonly pasos: readonly Step[]; readonly fuego: ReadonlySet<Clave>; readonly blancos: readonly Unit[] } {
+  const pasos = recorre(s, u), fuego = new Set<Clave>(), blancos = new Set<Unit>();
   if (!cruza(u)) for (const t of pasos) {
     targets(s, u, t).forEach(d => blancos.add(d));
     if (canHit(u, t, t)) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
-      if (tile(x, y) !== '#' && dist(t, { x, y }) <= TYPES[u.type].range) fuego.add(key(x, y));
+      if (tile(x, y) !== '#' && dist(t, { x, y }) <= TYPES[u.type].range) fuego.add(clave(x, y));
   }
   return { pasos, fuego, blancos: [...blancos] };
 }
@@ -228,9 +236,11 @@ function hit(a: Unit, hp: number, d: Unit, dPos: Pos, extra = 0): number {
   if (a.type === 'cav' && d.type === 'and') base -= 2;
   return Math.max(1, Math.round(base * (0.4 + 0.06 * hp) * (1 - 0.12 * t.def)));
 }
+/** De `from` a `d`, este cañón dispara metralla y no bala. */
+export const conMetralla = (a: Unit, from: Pos, d: Pos): boolean => a.type === 'art' && dist(from, d) <= METRALLA.alcance;
 function style(a: Unit, from: Pos, d: Unit): Style {
   if (a.type === 'and' && dist(a, from) >= 2) return { charge: true, grape: false };
-  if (a.type === 'art' && dist(from, d) <= 2) return { charge: false, grape: true };
+  if (conMetralla(a, from, d)) return { charge: false, grape: true };
   return { charge: false, grape: false };
 }
 /** El cañón que puede disparar metralla ahora a más enemigos, y el que tiene más cerca. */
@@ -313,16 +323,16 @@ function check(s: State): void {
 }
 /* Costo de llegar a la ciudad desde cada casilla. */
 function goalMap(s: State, u: Unit): (p: Pos) => number {
-  const d = new Map<string, number>(), q: { x: number; y: number; c: number }[] = [];
-  const cost = (p: Pos): number => d.get(key(p.x, p.y)) ?? Infinity;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (tile(x, y) === 'C') { d.set(key(x, y), 0); q.push({ x, y, c: 0 }); }
+  const d = new Map<Clave, number>(), q: { x: number; y: number; c: number }[] = [];
+  const cost = (p: Pos): number => d.get(clave(p.x, p.y)) ?? Infinity;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (tile(x, y) === 'C') { d.set(clave(x, y), 0); q.push({ x, y, c: 0 }); }
   for (let c = q.shift(); c; c = q.sort((a, b) => a.c - b.c).shift()) {
     if (c.c > cost(c)) continue;
     const o = unitAt(s, c.x, c.y);
     const step = c.c + terr(c.x, c.y).cost + (o && o.side !== u.side ? 4 : 0);
     for (const [dx, dy] of N) {
       const x = c.x + dx, y = c.y + dy;
-      if (inside(x, y) && cost({ x, y }) > step) { d.set(key(x, y), step); q.push({ x, y, c: step }); }
+      if (inside(x, y) && cost({ x, y }) > step) { d.set(clave(x, y), step); q.push({ x, y, c: step }); }
     }
   }
   return cost;

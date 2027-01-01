@@ -33,7 +33,7 @@
     "c": { name: "Cementerio viejo", cost: 1, def: 2 }
   };
   var CENTRO = 6;
-  var FORTS = { "2,8": "Libertad", "6,8": "Patria", "10,8": "Dios" };
+  var FORTS = [{ x: 2, y: 8, name: "Libertad" }, { x: 6, y: 8, name: "Patria" }, { x: 10, y: 8, name: "Dios" }];
   var TYPES = {
     inf: { name: "Infantería", atk: 5, move: 3, range: 1 },
     gren: { name: "Granaderos", atk: 6, move: 3, range: 1 },
@@ -41,16 +41,16 @@
     and: { name: "Andulleros", atk: 5, move: 4, range: 1 },
     art: { name: "Artillería", atk: 4, move: 1, range: 3 }
   };
-  var METRALLA = { golpe: 5, alrededor: 4 };
+  var METRALLA = { alcance: 2, golpe: 5, alrededor: 4 };
   var DR = [
     ["art", 2, 8, "Libertad · cañón de a dos", -1],
     ["art", 6, 8, "Cañón de Patria"],
-    ["art", 10, 8, "López · cañón de a ocho", 1],
+    ["art", 10, 8, "López · cañón de a ocho", 1, "lopez"],
     ["and", 1, 6, "Valerio · Sabana Iglesia"],
     ["inf", 4, 8, "Tropas de La Vega"],
     ["inf", 12, 8, "Batallón La Flor"],
     ["inf", 8, 8, "Pelletier"],
-    ["inf", 6, 10, "Michel · reserva"],
+    ["inf", 6, 10, "Michel · reserva", 0, "michel"],
     ["inf", 6, 12, "Salcedo · San Luis"]
   ];
   var WAVES = {
@@ -61,7 +61,11 @@
     7: { side: "derecho", units: [["gren", 10, 1], ["gren", 9, 1], ["inf", 10, 0], ["inf", 9, 0], ["inf", 11, 0], ["gren", 11, 1]] }
   };
   var LAST_WAVE = Math.max(...Object.keys(WAVES).map(Number));
-  var key = (x, y) => x + "," + y;
+  var clave = (x, y) => `${x},${y}`;
+  var deClave = (k) => {
+    const [x = 0, y = 0] = k.split(",").map(Number);
+    return { x, y };
+  };
   var isTile = (c) => c in TERRAIN;
   var GRID = MAP.map((row, y) => {
     const tiles = [...row].filter(isTile);
@@ -89,7 +93,7 @@
   var dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
   var N = [[0, 1], [1, 0], [-1, 0], [0, -1]];
   var inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
-  function add(s, side, [type, x, y, name, bonus]) {
+  function add(s, side, [type, x, y, name, bonus, quien]) {
     if (unitAt(s, x, y)) {
       const free = [];
       for (let yy = 0;yy < 3; yy++)
@@ -101,7 +105,7 @@
       free.sort((a, b) => dist(a, { x, y }) - dist(b, { x, y }));
       ({ x, y } = first(free));
     }
-    s.units.push({ id: s.nextId++, side, type, x, y, hp: 10, done: false, name: name || TYPES[type].name, bonus: bonus || 0 });
+    s.units.push({ id: s.nextId++, side, type, x, y, hp: 10, done: false, name: name || TYPES[type].name, bonus: bonus || 0, quien: quien ?? null });
   }
   function create() {
     const s = { turn: 1, units: [], nextId: 1, over: null, lost: 0, killed: 0, fled: 0, guns: false, moves: [] };
@@ -126,7 +130,7 @@
   }
   function recorre(s, u) {
     const start = { x: u.x, y: u.y, cost: 0, prev: null };
-    const best = new Map([[key(u.x, u.y), start]]);
+    const best = new Map([[clave(u.x, u.y), start]]);
     const q = [start];
     for (let c = q.shift();c; c = q.sort((a, b) => a.cost - b.cost).shift()) {
       for (const [dx, dy] of N) {
@@ -136,7 +140,7 @@
         const o = unitAt(s, x, y);
         if (o && o.side !== u.side)
           continue;
-        const cost = c.cost + terr(x, y).cost, k = key(x, y), old = best.get(k);
+        const cost = c.cost + terr(x, y).cost, k = clave(x, y), old = best.get(k);
         if (cost > TYPES[u.type].move || old && old.cost <= cost)
           continue;
         const step = { x, y, cost, prev: c };
@@ -160,7 +164,7 @@
           for (let y = 0;y < H; y++)
             for (let x = 0;x < W; x++)
               if (tile(x, y) !== "#" && dist(t, { x, y }) <= TYPES[u.type].range)
-                fuego.add(key(x, y));
+                fuego.add(clave(x, y));
         }
       }
     return { pasos, fuego, blancos: [...blancos] };
@@ -178,10 +182,11 @@
       base -= 2;
     return Math.max(1, Math.round(base * (0.4 + 0.06 * hp) * (1 - 0.12 * t.def)));
   }
+  var conMetralla = (a, from, d) => a.type === "art" && dist(from, d) <= METRALLA.alcance;
   function style(a, from, d) {
     if (a.type === "and" && dist(a, from) >= 2)
       return { charge: true, grape: false };
-    if (a.type === "art" && dist(from, d) <= 2)
+    if (conMetralla(a, from, d))
       return { charge: false, grape: true };
     return { charge: false, grape: false };
   }
@@ -281,11 +286,11 @@
   }
   function goalMap(s, u) {
     const d = new Map, q = [];
-    const cost = (p) => d.get(key(p.x, p.y)) ?? Infinity;
+    const cost = (p) => d.get(clave(p.x, p.y)) ?? Infinity;
     for (let y = 0;y < H; y++)
       for (let x = 0;x < W; x++)
         if (tile(x, y) === "C") {
-          d.set(key(x, y), 0);
+          d.set(clave(x, y), 0);
           q.push({ x, y, c: 0 });
         }
     for (let c = q.shift();c; c = q.sort((a, b) => a.c - b.c).shift()) {
@@ -296,7 +301,7 @@
       for (const [dx, dy] of N) {
         const x = c.x + dx, y = c.y + dy;
         if (inside(x, y) && cost({ x, y }) > step) {
-          d.set(key(x, y), step);
+          d.set(clave(x, y), step);
           q.push({ x, y, c: step });
         }
       }
@@ -507,7 +512,6 @@
   var VW = H + PUEBLO;
   var VH = W;
   var gira = (p) => ({ x: PUEBLO + H - 1 - p.y, y: p.x });
-  var clave = (x, y) => x + "," + y;
   function tipo(X, Y) {
     if (X < 0 || Y < 0 || X >= VW || Y >= VH)
       return null;
@@ -516,8 +520,8 @@
     const c = tile(Y, PUEBLO + H - 1 - X);
     return c === "C" ? "r" : c === "#" || c === "F" ? "fuerte" : c;
   }
-  var FUERTES = Object.keys(FORTS).map((k) => {
-    const [x = 0, y = 0] = k.split(",").map(Number), c = gira({ x, y });
+  var FUERTES = FORTS.map((f) => {
+    const c = gira(f);
     return { x: c.x - 1, y: c.y - 1 };
   });
   var enFuerte = (X, Y) => FUERTES.find((f) => X >= f.x && X < f.x + 3 && Y >= f.y && Y < f.y + 3);
@@ -596,9 +600,9 @@
   var JINETE = { w: 85, h: 85, sobra: 5, medio: 20, alto: 80, baja: 5 };
   var FILAS = { tono: 0, enviado: 8, nuestro: 16, imbert: 24 };
   var PERSONA = { n: 92, sobra: 16 };
-  var CARAS = ["viejo", "tono", "lopez", "imbert", "enviado"];
+  var CARAS = { viejo: 0, tono: 1, lopez: 2, imbert: 3, enviado: 4 };
   var molde = (u) => u.type === "art" ? CANON : u.type === "cav" ? JINETE : HOMBRE;
-  var hojaDe = (u) => u.type === "art" ? /^López/.test(u.name) ? "lopez" : "art" : u.type === "inf" ? u.side === "dr" ? "tir" : "inf" : u.type;
+  var hojaDe = (u) => u.type === "art" ? u.quien === "lopez" ? "lopez" : "art" : u.type === "inf" ? u.side === "dr" ? "tir" : "inf" : u.type;
   var CASAS = [
     { x: 0, y: 1, lado: 3, img: [312, 190, 180], pie: [96, 178] },
     { x: 1, y: 7, lado: 2, img: [157, 153, 129], pie: [80, 128] },
@@ -868,11 +872,11 @@
       };
       const zona = (set, relleno, borde) => {
         const mias = new Set([...set].map((k) => {
-          const [x = 0, y = 0] = k.split(",").map(Number), q = gira({ x, y });
+          const q = gira(deClave(k));
           return clave(q.x, q.y);
         }));
         mias.forEach((k) => {
-          const [x = 0, y = 0] = k.split(",").map(Number), pts = cara(x, y, nivel(x, y));
+          const { x, y } = deClave(k), pts = cara(x, y, nivel(x, y));
           traza(pts);
           g.fillStyle = relleno;
           g.fill();
@@ -1087,7 +1091,7 @@
     function retrato(g, k) {
       g.clearRect(0, 0, 64, 64);
       if (cargado)
-        g.drawImage(img("caras"), CARAS.indexOf(k) * 64, 0, 64, 64, 0, 0, 64, 64);
+        g.drawImage(img("caras"), CARAS[k] * 64, 0, 64, 64, 0, 0, 64, 64);
     }
     function busto(g, u) {
       const n = g.canvas.width;
@@ -1097,7 +1101,7 @@
         return;
       const h = hojaDe(u);
       if (h === "lopez")
-        return void g.drawImage(img("caras"), CARAS.indexOf("lopez") * 64, 0, 64, 64, 0, 0, n, n);
+        return void g.drawImage(img("caras"), CARAS.lopez * 64, 0, 64, 64, 0, 0, n, n);
       const m = molde(u), art = u.type === "art", cav = u.type === "cav", lado = cav ? 48 : 36;
       const x = m.w / 2 + (art ? PUESTOS.lopez[0] : 0) - lado / 2, y = m.h - m.sobra - (cav ? m.alto : 63) + (art ? PUESTOS.lopez[1] : 0);
       g.drawImage(img(h), x, (u.side === "dr" ? 0 : 1) * m.h + y, lado, lado, 0, 0, n, n);
@@ -2788,10 +2792,7 @@ void main(){
   var hablando = null;
   var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   var claves = (o) => Object.keys(o);
-  var casilla = (k) => {
-    const [x = 0, y = 0] = k.split(",").map(Number);
-    return { x, y };
-  };
+  var clave2 = (p) => clave(p.x, p.y);
   var son = crearSonido(leeVolumen(guardado("volumen")));
   var musicaDeTurno = () => son.musica(s.turn >= MAX_TURN - 1 || tomados().length ? "marcha" : "calma");
   document.addEventListener("click", (e) => {
@@ -2879,7 +2880,7 @@ void main(){
   function marcasDeOrden({ u, reach }, o) {
     const z = zones({ fase: "unidad", u, reach }), blancos = alcanza(s, u, reach, o);
     return {
-      fuego: o === "atacar" ? new Set([...z.fire, ...reach.map((t) => t.x + "," + t.y)]) : new Set(o === "bala" ? [...z.fire].filter((k) => !z.grape.has(k)) : []),
+      fuego: o === "atacar" ? new Set([...z.fire, ...reach.map(clave2)]) : new Set(o === "bala" ? [...z.fire].filter((k) => !z.grape.has(k)) : []),
       metralla: o === "metralla" ? z.grape : new Set,
       pequenas: false,
       pasos: o === "mover" ? reach.filter((t) => t.x !== u.x || t.y !== u.y) : [],
@@ -2906,7 +2907,7 @@ void main(){
     };
   }
   function marcasDe(u) {
-    const { pasos, fuego, blancos } = amenaza(s, u), pisa = new Set(pasos.map((t) => t.x + "," + t.y));
+    const { pasos, fuego, blancos } = amenaza(s, u), pisa = new Set(pasos.map(clave2));
     return {
       fuego: new Set([...fuego].filter((k) => !pisa.has(k))),
       metralla: new Set,
@@ -2942,16 +2943,15 @@ void main(){
       cine: !$("escena").hidden,
       efectos: fx,
       temblor: shake,
-      fuertes: Object.keys(FORTS).map((k) => ({ p: casilla(k), nombre: fuerte(k), tomado: lost.includes(k) }))
+      fuertes: FORTS.map((f) => ({ p: f, nombre: f.name, tomado: lost.includes(f) }))
     });
     colocar();
     bocadillo();
     ponMenu();
   }
-  var fuerte = (k) => FORTS[k] ?? k;
-  var tomados = () => Object.keys(FORTS).filter((k) => s.units.some((u) => {
+  var tomados = () => FORTS.filter((f) => s.units.some((u) => {
     const p = pos.get(u.id) || u;
-    return u.side === "ht" && u.x + "," + u.y === k && Math.abs(p.x - u.x) + Math.abs(p.y - u.y) < 0.3;
+    return u.side === "ht" && u.x === f.x && u.y === f.y && Math.abs(p.x - u.x) + Math.abs(p.y - u.y) < 0.3;
   }));
   function zones(p) {
     const { u, reach } = p, to = destino(p);
@@ -2963,12 +2963,12 @@ void main(){
         if (d < 1 && (u.type === "art" || to))
           continue;
         if (d <= range)
-          fire.add(x + "," + y);
-        if (u.type === "art" && d <= 2)
-          grape.add(x + "," + y);
+          fire.add(clave(x, y));
+        if (from.some((t) => conMetralla(u, t, { x, y })))
+          grape.add(clave(x, y));
       }
     if (u.type !== "art" && !to)
-      reach.forEach((t) => fire.delete(t.x + "," + t.y));
+      reach.forEach((t) => fire.delete(clave2(t)));
     return { fire, grape };
   }
   function anim(ms, fn) {
@@ -3174,7 +3174,7 @@ void main(){
           const d = [...before.values()].map((b) => quien(b.id)).find((o) => o?.x === ataque.to.x && o.y === ataque.to.y && o.side !== ataque.side);
           await sleep(calm ? 60 : 330 * ritmo);
           if (d)
-            await atacar(d, ataque.from, d.type === "art" && dist(d, ataque.from) <= 2);
+            await atacar(d, ataque.from, conMetralla(d, d, ataque.from));
         } else if (golpes++ === 0 || !rumbo.has(e.id))
           rumbo.set(e.id, alReves(ataque && rumbo.get(ataque.id)) ?? { x: 0, y: 0 });
         u.hp = Math.max(0, u.hp - e.n);
@@ -3193,7 +3193,8 @@ void main(){
         if (e.river && e.side === "ht")
           card("rio");
         await sleep(calm ? 40 : 40 * ritmo);
-      }
+      } else if (e.t !== "flee")
+        ;
     }
     if (huyen.length) {
       await sleep(calm ? 0 : 350);
@@ -3228,7 +3229,7 @@ void main(){
   }
   var haitianas = () => s.units.filter((u) => u.side === "ht");
   var terminada = () => s.over;
-  var canon = () => s.units.find((u) => /^López/.test(u.name));
+  var canon = () => s.units.find((u) => u.quien === "lopez");
   var lugar = () => canon() || s.units.filter((u) => u.side === "dr").sort((a, b) => b.y - a.y)[0];
   function colocar() {
     const el = $("globo"), u = el.hidden ? undefined : lugar();
@@ -3567,7 +3568,7 @@ void main(){
       return ["caballeria", "¿Qué les pasó?"];
     if (u.side === "ht")
       return ["fuerza", "¿Cuántos eran?"];
-    if (/Michel/.test(u.name))
+    if (u.quien === "michel")
       return ["izquierda", "¿Qué hizo?"];
     return null;
   }
@@ -3917,9 +3918,9 @@ void main(){
       ritmo = 0.65;
       await perform(() => enemyStep(s));
       ritmo = 1;
-      const cayo = tomados().find((k) => !antes.includes(k));
+      const cayo = tomados().find((f) => !antes.includes(f));
       if (cayo && !terminada())
-        await banner(`¡Tomaron el fuerte ${fuerte(cayo)}! Si toman otro, pierdes`, 1500);
+        await banner(`¡Tomaron el fuerte ${cayo.name}! Si toman otro, pierdes`, 1500);
       if (hubo && !canon())
         dice("canon", true);
       else if (cayo)

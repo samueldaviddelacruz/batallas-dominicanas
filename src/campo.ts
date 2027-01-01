@@ -45,8 +45,8 @@ export type Habla = Pos & { readonly puesto?: number; readonly canon?: keyof typ
 const PUESTOS = { lopez: [-29, -2], tono: [20, -9] } as const;
 export interface Marco { readonly p: Pos; readonly col: string; readonly ancho: number }
 export interface Marcas {
-  readonly fuego: ReadonlySet<string>;
-  readonly metralla: ReadonlySet<string>;
+  readonly fuego: ReadonlySet<E.Clave>;
+  readonly metralla: ReadonlySet<E.Clave>;
   readonly pasos: readonly Pos[];
   /** En los cañones, la marca de mover es pequeña para no tapar el alcance. */
   readonly pequenas: boolean;
@@ -76,7 +76,6 @@ type Esquinas = readonly [n: Par, e: Par, s: Par, o: Par];
 const PUEBLO = 3; // columnas de adorno detrás de la ciudad: nadie las pisa
 const VW = E.H + PUEBLO, VH = E.W;
 const gira = (p: Pos): Punto => ({ x: PUEBLO + E.H - 1 - p.y, y: p.x });
-const clave = (x: number, y: number): string => x + ',' + y;
 type Suelo = '.' | 'r' | 'w' | 't' | '~' | 'c' | 'fuerte';
 function tipo(X: number, Y: number): Suelo | null {
   if (X < 0 || Y < 0 || X >= VW || Y >= VH) return null;
@@ -84,10 +83,7 @@ function tipo(X: number, Y: number): Suelo | null {
   const c = E.tile(Y, PUEBLO + E.H - 1 - X);
   return c === 'C' ? 'r' : c === '#' || c === 'F' ? 'fuerte' : c;
 }
-const FUERTES: readonly Punto[] = Object.keys(E.FORTS).map(k => {
-  const [x = 0, y = 0] = k.split(',').map(Number), c = gira({ x, y });
-  return { x: c.x - 1, y: c.y - 1 };
-});
+const FUERTES: readonly Punto[] = E.FORTS.map(f => { const c = gira(f); return { x: c.x - 1, y: c.y - 1 }; });
 const enFuerte = (X: number, Y: number): Punto | undefined => FUERTES.find(f => X >= f.x && X < f.x + 3 && Y >= f.y && Y < f.y + 3);
 interface Casilla { readonly x: number; readonly y: number; readonly t: Suelo }
 const CASILLAS: readonly Casilla[] = Array.from({ length: VW * VH }, (_, i) => ({ x: i % VW, y: Math.floor(i / VW) }))
@@ -152,9 +148,9 @@ const JINETE: Molde = { w: 85, h: 85, sobra: 5, medio: 20, alto: 80, baja: 5 };
 /** Primera fila de cada quien en la hoja de gente, y su orden en la de caras. */
 const FILAS: Readonly<Record<Figura, number>> = { tono: 0, enviado: 8, nuestro: 16, imbert: 24 };
 const PERSONA = { n: 92, sobra: 16 };
-const CARAS: readonly VozId[] = ['viejo', 'tono', 'lopez', 'imbert', 'enviado'];
+const CARAS: Readonly<Record<VozId, number>> = { viejo: 0, tono: 1, lopez: 2, imbert: 3, enviado: 4 };
 const molde = (u: Unit): Molde => u.type === 'art' ? CANON : u.type === 'cav' ? JINETE : HOMBRE;
-const hojaDe = (u: Unit): 'lopez' | 'art' | 'tir' | 'inf' | 'and' | 'gren' | 'cav' => u.type === 'art' ? (/^López/.test(u.name) ? 'lopez' : 'art') : u.type === 'inf' ? (u.side === 'dr' ? 'tir' : 'inf') : u.type;
+const hojaDe = (u: Unit): 'lopez' | 'art' | 'tir' | 'inf' | 'and' | 'gren' | 'cav' => u.type === 'art' ? (u.quien === 'lopez' ? 'lopez' : 'art') : u.type === 'inf' ? (u.side === 'dr' ? 'tir' : 'inf') : u.type;
 
 /* Edificios de arte/edificios-1/hacer.py: recorte en la hoja y punto que cae en la esquina sur de la casa. Van en medio de su solar. */
 interface Casa { readonly x: number; readonly y: number; readonly lado: number; readonly img: readonly [x: number, w: number, h: number]; readonly pie: Par }
@@ -374,13 +370,13 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
   /* ---------- Marcas sobre el suelo ---------- */
   function marcar({ fuego, metralla, pasos, pequenas, marcos }: Marcas): void {
     const casilla = (p: Pos): Esquinas => { const q = gira(p); return cara(q.x, q.y, nivel(q.x, q.y)); };
-    const zona = (set: ReadonlySet<string>, relleno: string, borde: string): void => {
-      const mias = new Set([...set].map(k => { const [x = 0, y = 0] = k.split(',').map(Number), q = gira({ x, y }); return clave(q.x, q.y); }));
+    const zona = (set: ReadonlySet<E.Clave>, relleno: string, borde: string): void => {
+      const mias = new Set([...set].map(k => { const q = gira(E.deClave(k)); return E.clave(q.x, q.y); }));
       mias.forEach(k => {
-        const [x = 0, y = 0] = k.split(',').map(Number), pts = cara(x, y, nivel(x, y));
+        const { x, y } = E.deClave(k), pts = cara(x, y, nivel(x, y));
         traza(pts); g.fillStyle = relleno; g.fill();
         // Solo el borde exterior: se distingue también sin depender del color.
-        lados(pts).forEach(([dx, dy, p, q]) => { if (!mias.has(clave(x + dx, y + dy))) linea(p, q, borde, 2); });
+        lados(pts).forEach(([dx, dy, p, q]) => { if (!mias.has(E.clave(x + dx, y + dy))) linea(p, q, borde, 2); });
       });
     };
     zona(fuego, 'rgba(214,30,44,.34)', '#c01626');
@@ -523,12 +519,12 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
     g.restore();
   }
   function retrato(g: CanvasRenderingContext2D, k: VozId): void {
-    g.clearRect(0, 0, 64, 64); if (cargado) g.drawImage(img('caras'), CARAS.indexOf(k) * 64, 0, 64, 64, 0, 0, 64, 64);
+    g.clearRect(0, 0, 64, 64); if (cargado) g.drawImage(img('caras'), CARAS[k] * 64, 0, 64, 64, 0, 0, 64, 64);
   }
 
   function busto(g: CanvasRenderingContext2D, u: Unit): void {
     const n = g.canvas.width; g.imageSmoothingEnabled = false; g.clearRect(0, 0, n, n); if (!cargado) return;
-    const h = hojaDe(u); if (h === 'lopez') return void g.drawImage(img('caras'), CARAS.indexOf('lopez') * 64, 0, 64, 64, 0, 0, n, n);
+    const h = hojaDe(u); if (h === 'lopez') return void g.drawImage(img('caras'), CARAS.lopez * 64, 0, 64, 64, 0, 0, n, n);
     const m = molde(u), art = u.type === 'art', cav = u.type === 'cav', lado = cav ? 48 : 36; // en el cañón, el artillero; a caballo cabe también la cabeza del animal
     const x = m.w / 2 + (art ? PUESTOS.lopez[0] : 0) - lado / 2, y = m.h - m.sobra - (cav ? m.alto : 63) + (art ? PUESTOS.lopez[1] : 0);
     g.drawImage(img(h), x, (u.side === 'dr' ? 0 : 1) * m.h + y, lado, lado, 0, 0, n, n);
