@@ -40,7 +40,7 @@ export interface Actor extends Punto {
   puesto?: number;
 }
 /** Quién habla: un punto del mapa, alguien de la escena o uno de los dos hombres del cañón que está ahí. */
-export type Habla = Pos & { readonly puesto?: number; readonly canon?: keyof typeof PUESTOS };
+export type Habla = Pos & ({ readonly puesto?: number; readonly canon?: never } | { readonly canon: keyof typeof PUESTOS; readonly puesto?: never });
 /** Dónde pisan los dos hombres del cañón cuando mira al enemigo, en píxeles del dibujo (canon-1/hacer.py). */
 const PUESTOS = { lopez: [-29, -2], tono: [20, -9] } as const;
 export interface Marco { readonly p: Pos; readonly col: string; readonly ancho: number }
@@ -57,14 +57,17 @@ export interface Marcas {
 /** Dónde está la cámara: ancho de casilla y punto del mapa (0 a 1) que queda en el centro. */
 export interface Toma { readonly tw: number; readonly cx: number; readonly cy: number }
 export type Efecto = Punto & { a: number; readonly col: string } & ({ readonly text: string } | { readonly text?: never; readonly size: number });
-export interface Cuadro {
-  readonly piezas: readonly Pieza[];
-  readonly marcas: Marcas | null;
+/** Quién sale en una escena. */
+export interface Reparto {
   readonly actores: readonly Actor[];
   /** López atiende solo su cañón: su ayudante anda por la escena. */
   readonly solo: boolean;
-  /** Durante una escena no se ve la fuerza de las unidades. */
-  readonly cine: boolean;
+}
+export interface Cuadro {
+  readonly piezas: readonly Pieza[];
+  readonly marcas: Marcas | null;
+  /** La escena que se está viendo, si hay. Mientras dura no se ve la fuerza de las unidades. */
+  readonly escena: Reparto | null;
   readonly efectos: readonly Efecto[];
   readonly fuertes: readonly { readonly p: Pos; readonly nombre: string; readonly tomado: boolean }[];
   readonly temblor: number;
@@ -532,7 +535,8 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
 
   /* ---------- Todo junto ---------- */
   function pinta(c: Cuadro): void {
-    ultimas = c.piezas; solo = c.solo;
+    const actores = c.escena?.actores ?? [];
+    ultimas = c.piezas; solo = !!c.escena?.solo;
     miras = (!plano && c.marcas?.blancos || []).map(({ u }) => { const [x, y] = centroMira(u); return { u, x, y }; });
     const r = dpr();
     g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, vw, vh); g.imageSmoothingEnabled = false;
@@ -558,7 +562,7 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
       pon(d + 2.5, f.x, () => fuerte(f, FUERTE.delante));
       pon(d + 3.5, f.x, () => fuerte(f, FUERTE.salida));
     });
-    const marcadas = [...(c.marcas ? c.marcas.pasos : []), ...c.actores];
+    const marcadas = [...(c.marcas ? c.marcas.pasos : []), ...actores];
     if (plano) CASILLAS.filter(q => q.t === 'w').forEach(q => pon(-9 + q.y, q.x, () => mata({ k: 'arbusto', x: q.x + 0.5, y: q.y + 0.85 }, c.piezas, marcadas)));
     else MATAS.forEach(m => pon(m.x < PUEBLO ? -8 + m.x + m.y : m.x + m.y - 1, m.x, () => mata(m, c.piezas, marcadas)));
     CASILLAS.filter(q => q.t === 'c').forEach(q => TUMBAS.forEach(([a, b]) => pon(plano ? -9 : q.x + q.y + a + b - 1, q.x, () => { const [X, Y] = punto(q.x + a, q.y + b); cruz(X, Y); })));
@@ -567,7 +571,7 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
       const f = enFuerte(Math.round(q.x), Math.round(q.y)); return q.x + q.y + (f && q.x < f.x + 1 ? 0.6 : 0);
     };
     c.piezas.forEach(o => { const q = gira(o.p); pon(hondura(q) - (o.caida ? 0.4 : 0), q.x, () => pieza(o)); });
-    c.actores.forEach(a => { const q = gira(a); pon(hondura(q) + (a.puesto ? -0.1 : 0.1), q.x, () => actor(a)); }); // su puesto queda detrás del cañón
+    actores.forEach(a => { const q = gira(a); pon(hondura(q) + (a.puesto ? -0.1 : 0.1), q.x, () => actor(a)); }); // su puesto queda detrás del cañón
     // Los nombres van como pintados en el suelo: delante de su fuerte y detrás de quien esté de pie.
     const s = tw / (plano ? 64 : T), letra = Math.max(11, Math.min(18, 13 * tw / 64));
     c.fuertes.forEach(({ p, nombre, tomado }) => {
@@ -584,7 +588,7 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
       if (tomado) { traza(cara(q.x - 1, q.y - 1, 0).map((_, i) => punto(q.x + (i === 1 || i === 2 ? 2 : -1), q.y + (i >= 2 ? 2 : -1)))); g.strokeStyle = '#e0202e'; g.lineWidth = 4; g.stroke(); }
     });
     const [wx, wy] = plano ? punto(VW - 0.75, VH - 0.25) : punto(VW + 0.7, VH / 2 + 0.5); texto(plano ? 'Oeste →' : 'Oeste ↘', wx, wy, letra);
-    if (!c.cine) c.piezas.forEach(rotulo);
+    if (!c.escena) c.piezas.forEach(rotulo);
     if (!plano) c.marcas?.blancos.forEach(b => mira(b.u, b.elegido));
     c.efectos.forEach(f => {
       const [X, Y] = pie(gira(f));

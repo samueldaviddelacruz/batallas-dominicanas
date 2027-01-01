@@ -2,9 +2,9 @@
 import * as E from './engine';
 import type { GameEvent, HaitianUnit, Outcome, Pos, State, Step, Tile, Unit, UnitType } from './engine';
 import { ESCENAS, FICHAS, FRASES, REAL, TAGS, VOCES } from './datos';
-import type { EscenaInicial, Ficha, FichaId, FraseId, Linea, Movimiento, Ramal } from './datos';
+import type { EscenaInicial, Ficha, FichaId, FraseId, Linea, Movimiento, Ramal, VozId } from './datos';
 import { crearCampo } from './campo';
-import type { Actor, Efecto, Figura, Gesto, Habla, Marcas, Punto, Toma } from './campo';
+import type { Actor, Efecto, Figura, Gesto, Habla, Marcas, Punto, Reparto, Toma } from './campo';
 import { crearSonido, leeVolumen } from './sonido';
 import { crearPortada } from './portada';
 import { paraIntro, preparaIntro, verIntro } from './intro';
@@ -42,10 +42,12 @@ type Zonas = { readonly fire: Set<E.Clave>; readonly grape: Set<E.Clave> };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* En qué está la pantalla. Cada fase lleva solo lo suyo: no hay blanco sin destino, ni destino sin unidad. */
 interface Elegida { readonly u: Unit; readonly reach: readonly Step[] }
+/** Unidad elegida, aún sin destino. `orden`: la que se tocó en su menú; sin ella, el menú está abierto. */
+type ConMenu = { readonly fase: 'unidad'; readonly orden: Orden | null } & Elegida;
 type Turno =
   | { readonly fase: 'espera' }
   | { readonly fase: 'enemigo'; readonly foe: Unit; readonly mia: Unit | null } // mirando a un enemigo; `mia` es la unidad que estaba elegida
-  | { readonly fase: 'unidad' } & Elegida
+  | ConMenu
   | { readonly fase: 'destino'; readonly to: Pos } & Elegida
   | { readonly fase: 'blanco'; readonly to: Pos; readonly foe: Unit } & Elegida;
 type Estado =
@@ -70,14 +72,16 @@ const seMueve = (p: Plan): boolean => { const to = destino(p); return !!to && (t
 const pos = new Map<number, Punto>(), ghosts = new Map<number, Unit>(), rumbo = new Map<number, Pos>(), gestos = new Map<number, Gesto>();
 // ghosts: quienes caen o huyen, que ya no están en las reglas. rumbo: hacia dónde mira cada quien; sin él, hacia el enemigo.
 let fx: Efecto[] = [], shake = 0;
-const seen = new Set<FichaId>(), unread = new Set<FichaId>();
+const abiertas = new Map<FichaId, 'nueva' | 'leida'>(); // en el orden en que salieron
 const wide = matchMedia('(min-width: 800px) and (min-height: 501px)');
 let cuenta = { metralla: 0, carga: 0 }; // para comparar con la batalla real
 let senal: { readonly id: number; readonly turno: number } | null = null; // el cañón que Toño señala, hasta que dispare o acabe el turno
-let elegida: Orden | null = null, asoma: Orden | null = null; // orden tocada en el menú de la unidad, y la que solo se está mirando
-let shown = -1; // ficha visible en el panel lateral
+let asoma: Orden | null = null; // orden del menú que solo se está mirando
+let visible: FichaId | null = null; // ficha en el panel lateral
 const dicho = new Set<EscenaInicial | FraseId>(); // escenas y frases ya vistas: no se repiten al reintentar
-let actores: Actor[] = [], solo = false, habla: (() => Habla | null) | null = null, hablando: object | null = null;
+/** La escena en curso, o nada: fuera de una escena no hay actores ni quien hable. */
+let reparto: (Reparto & { readonly habla: (() => Habla | null) | null }) | null = null;
+let hablando: object | null = null; // lo que Toño dice durante la batalla
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const claves = <K extends string>(o: Partial<Record<K, unknown>>) => Object.keys(o) as K[];
 const clave = (p: Pos): E.Clave => E.clave(p.x, p.y);
@@ -137,9 +141,9 @@ function linea(): Promise<void> {
   return mirar(cerca.e, ...vecinas, cerca.u);
 }
 /** La orden cuyo alcance se enseña. Solo cuenta mientras no haya destino ni blanco. */
-const ordenVista = (p: Plan): Orden | null => p.fase === 'unidad' ? asoma ?? elegida : null;
+const ordenVista = (p: Plan): Orden | null => p.fase === 'unidad' ? asoma ?? p.orden : null;
 function marcasDeOrden({ u, reach }: Plan, o: Orden): Marcas {
-  const z = zones({ fase: 'unidad', u, reach }), blancos = alcanza(s, u, reach, o);
+  const z = zones({ fase: 'unidad', orden: o, u, reach }), blancos = alcanza(s, u, reach, o);
   return {
     fuego: o === 'atacar' ? new Set([...z.fire, ...reach.map(clave)]) : new Set(o === 'bala' ? [...z.fire].filter(k => !z.grape.has(k)) : []),
     metralla: o === 'metralla' ? z.grape : new Set(), pequenas: false,
@@ -175,7 +179,7 @@ function marcasDe(u: Unit): Marcas {
 function marcasDeSenal(): Marcas | null {
   const u = senal && senal.turno === s.turn && !cuenta.metralla && !ocupado() ? E.byId(s, senal.id) : undefined;
   if (!u || u.done) return null;
-  return { fuego: new Set(), metralla: zones({ fase: 'unidad', u, reach: [] }).grape, pequenas: true, blancos: [], pasos: [], marcos: [{ p: u, col: '#f5d547', ancho: 4 }] };
+  return { fuego: new Set(), metralla: zones({ fase: 'unidad', orden: null, u, reach: [] }).grape, pequenas: true, blancos: [], pasos: [], marcos: [{ p: u, col: '#f5d547', ancho: 4 }] };
 }
 function draw(): void {
   const m = mirado(), p = plan(), lost = tomados(), vista = p && ordenVista(p), aTiro = p && (vista ? alcanza(s, p.u, p.reach, vista) : hittable(p));
@@ -187,7 +191,7 @@ function draw(): void {
       tenue: !ocupado() && !gestos.has(u.id) && (u.side === 'dr' ? u.done : !!aTiro && !aTiro.includes(u)), lista: u.side === 'dr' && !u.done && !ocupado(),
       barra: u === p?.u || u === m?.foe || !!aTiro && aTiro.includes(u),
     })),
-    marcas: p ? marcas(p) : m ? marcasDe(m.foe) : marcasDeSenal(), actores, solo, cine: !$('escena').hidden, efectos: fx, temblor: shake,
+    marcas: p ? marcas(p) : m ? marcasDe(m.foe) : marcasDeSenal(), escena: reparto, efectos: fx, temblor: shake,
     fuertes: E.FORTS.map(f => ({ p: f, nombre: f.name, tomado: lost.includes(f) })),
   });
   colocar(); bocadillo(); ponMenu();
@@ -386,8 +390,8 @@ function dice(k: FraseId, urgente = false): void {
 }
 /** El bocadillo sigue a quien habla: encima de su cabeza o, si no cabe, a sus pies. Si no está a la vista, va abajo. */
 function bocadillo(): void {
-  const el = $('bocadillo'); if ($('escena').hidden) return;
-  const h = habla && habla(), W = $('escena').clientWidth, H = $('escena').clientHeight, w = el.offsetWidth, a = el.offsetHeight, borde = 10;
+  const el = $('bocadillo'); if (!reparto) return;
+  const h = reparto.habla?.(), W = $('escena').clientWidth, H = $('escena').clientHeight, w = el.offsetWidth, a = el.offsetHeight, borde = 10;
   const q = h && campo.boca(h), dentro = !!q && q.x > 0 && q.x < W && q.abajo > 0 && q.arriba < H;
   el.classList.toggle('leyenda', !q); el.classList.toggle('lejos', !!q && !dentro);
   if (!q || !dentro) { el.style.left = Math.round((W - w) / 2) + 'px'; el.style.top = H - a - 14 + 'px'; return; }
@@ -420,8 +424,11 @@ async function escena(k: EscenaInicial, tropas: HaitianUnit[]): Promise<Ramal | 
   };
   const { tono, enviado, nuestro } = gente;
   // Toño está dibujado junto al cañón de López. Solo anda aparte al llegar corriendo, o si ese cañón ya cayó.
-  actores = [...(inicio ? [gente.imbert] : []), ...(inicio || !c ? [tono] : []), ...(final ? [enviado] : [])];
-  solo = inicio; if (c) rumbo.delete(c.id);
+  const primeros = [...(inicio ? [gente.imbert] : []), ...(inicio || !c ? [tono] : []), ...(final ? [enviado] : [])];
+  reparto = { actores: primeros, solo: inicio, habla: null };
+  const mueveReparto = (r: Partial<NonNullable<typeof reparto>>): void => { if (reparto) reparto = { ...reparto, ...r }; };
+  const enEscena = (v: VozId): Actor | undefined => reparto?.actores.find(a => a.k === v);
+  if (c) rumbo.delete(c.id);
   const fila = tropas.map(u => { const p: Punto = { x: u.x, y: final ? u.y : u.y - 5 }; pos.set(u.id, p); return { u, p }; });
   let viva = true, eleccion: Ramal | undefined;
   let seguir: (r: Respuesta) => void = () => {};
@@ -444,7 +451,7 @@ async function escena(k: EscenaInicial, tropas: HaitianUnit[]): Promise<Ramal | 
     await anda(tono, tx, CALLE, 210); await anda(tono, tx, ty, 210);
     if (!c || !viva) return void (tono.rumbo = OESTE);
     await va(tono, c.x, c.y, 420, (r, d) => { tono.rumbo = r; tono.d = d; tono.puesto = d === undefined ? 1 : Math.hypot(tono.x - tx, tono.y - ty) / Math.hypot(c.x - tx, c.y - ty); });
-    if (viva) { actores = actores.filter(a => a !== tono); solo = false; repinta(); }
+    if (viva && reparto) { mueveReparto({ actores: reparto.actores.filter(a => a !== tono), solo: false }); repinta(); }
   };
   const mueve: Record<Movimiento, () => void> = {
     columnas: () => fila.forEach(({ u, p }) => marcha(u, p, u.x, u.y)),
@@ -453,7 +460,7 @@ async function escena(k: EscenaInicial, tropas: HaitianUnit[]): Promise<Ramal | 
     enviado: () => void anda(enviado, mx, my, 320),
     encuentro: () => { // al llegar, se miran de frente
       void anda(enviado, mx, my, 100).then(() => { enviado.rumbo = { x: 1, y: 0 }; repinta(); });
-      actores.push(nuestro); void anda(nuestro, mx + 1, my, 300).then(() => { if (nuestro.y === my) nuestro.rumbo = { x: -1, y: 0 }; repinta(); });
+      mueveReparto({ actores: [...primeros, nuestro] }); void anda(nuestro, mx + 1, my, 300).then(() => { if (nuestro.y === my) nuestro.rumbo = { x: -1, y: 0 }; repinta(); });
     },
     regreso: () => { void anda(enviado, mx, -1, 320); void anda(nuestro, mx + 1, DETRAS + 1, 300).then(() => { nuestro.rumbo = OESTE; repinta(); }); },
     marcha: () => fila.forEach(({ u, p }) => marcha(u, p, p.x, -3)),
@@ -482,8 +489,8 @@ async function escena(k: EscenaInicial, tropas: HaitianUnit[]): Promise<Ramal | 
     if (v === 'lopez' && !c) v = 'imbert'; // su cañón ya cayó
     campo.retrato(lienzo($('cara')), v);
     $('voz').textContent = VOCES[v].name; $('nota').textContent = VOCES[v].nota; $('texto').textContent = texto;
-    const donde = (): Habla | null => actores.find(a => a.k === v) ?? (c && (v === 'lopez' || v === 'tono') ? { x: c.x, y: c.y, canon: v } : null), quien = donde();
-    habla = quien ? () => donde() ?? quien : null; // Toño puede llegar a su puesto mientras habla
+    const donde = (): Habla | null => enEscena(v) ?? (c && (v === 'lopez' || v === 'tono') ? { x: c.x, y: c.y, canon: v } : null), quien = donde();
+    mueveReparto({ habla: quien ? () => donde() ?? quien : null }); // Toño puede llegar a su puesto mientras habla
     const siguiente = boton('Seguir', 'seguir', true); siguiente.className = 'sigue';
     $('avanza').replaceChildren(...(opciones ? opciones.map(([t, id], i) => boton(t, id, !i)) : [siguiente]));
     $('saltar').hidden = !!opciones; $('bocadillo').classList.toggle('elige', !!opciones);
@@ -495,7 +502,7 @@ async function escena(k: EscenaInicial, tropas: HaitianUnit[]): Promise<Ramal | 
     // La cámara se acerca a quien habla, y lo sigue si camina. Si pasa algo en otra parte, se abre para que se vea.
     const suyo = !m || m === 'corre' || m === 'encuentro' || m === 'regreso', foco = (m && focos[m]) || [{ x: E.CENTRO, y: inicio ? CALLE : 5 }];
     if (m) mueve[m]();
-    if (quien && suyo) vuela(() => campo.encuadre([donde() ?? quien], base, 1.4, 0.66).toma, () => actores.some(a => a.k === v && a.d !== undefined));
+    if (quien && suyo) vuela(() => campo.encuadre([donde() ?? quien], base, 1.4, 0.66).toma, () => enEscena(v)?.d !== undefined);
     else vuela(() => { const j = campo.encuadre([...foco, ...(quien ? [quien] : [])], base, 1, 0.5); return j.caben ? j.toma : campo.encuadre(foco, base, 1, 0.42).toma; }, () => false);
     draw();
     (opciones ? el : siguiente).focus({ preventScroll: true });
@@ -503,7 +510,7 @@ async function escena(k: EscenaInicial, tropas: HaitianUnit[]): Promise<Ramal | 
     if (r === 'saltar') break;
     if (r !== 'seguir') { eleccion = r; lineas.push(...ESCENAS[r]); }
   }
-  viva = false; toma = null; el.hidden = true; document.body.classList.remove('cine'); campo.mide(); campo.pon(antes); actores = []; solo = false; habla = null; pos.clear(); tropas.forEach(u => { gestos.delete(u.id); rumbo.delete(u.id); }); draw();
+  viva = false; toma = null; el.hidden = true; document.body.classList.remove('cine'); campo.mide(); campo.pon(antes); reparto = null; pos.clear(); tropas.forEach(u => { gestos.delete(u.id); rumbo.delete(u.id); }); draw();
   return eleccion;
 }
 
@@ -527,25 +534,29 @@ function ask(html: string, boton: string): Promise<void> {
     d.scrollTop = 0;
   });
 }
+const lee = (k: FichaId): void => { abiertas.set(k, 'leida'); };
+const nuevas = (): FichaId[] => [...abiertas].flatMap(([k, v]) => v === 'nueva' ? [k] : []);
 // La historia no detiene la batalla: en pantallas anchas se lee al lado; en el móvil, al tocar el aviso.
 function card(k: FichaId): void {
-  if (seen.has(k)) return;
-  seen.add(k); unread.add(k); shown = seen.size - 1;
+  if (abiertas.has(k)) return;
+  abiertas.set(k, 'nueva'); visible = k;
   fichas();
 }
 function fichas() {
-  const list = [...seen], k = list[shown];
-  if (k && wide.matches) unread.delete(k);
+  const list = [...abiertas.keys()], k = visible, i = k ? list.indexOf(k) : -1;
+  if (k && wide.matches) lee(k);
+  const faltan = nuevas();
   $('completa').innerHTML = k ? fichaHTML(k) : '<p>Aquí aparecerá la historia de lo que ocurre en la batalla.</p>';
-  $('cual').textContent = k ? `${shown + 1} de ${list.length}` : '';
+  $('cual').textContent = k ? `${i + 1} de ${list.length}` : '';
   $('paso').hidden = list.length < 2;
-  $('antes').disabled = shown <= 0; $('luego').disabled = shown >= list.length - 1;
+  $('antes').disabled = i <= 0; $('luego').disabled = i >= list.length - 1;
   // Sin nada pendiente, el aviso conserva la última ficha: así no desaparece al leerla o al cambiar el ancho.
-  const last = [...unread].pop() || k;
-  $('leer').innerHTML = last ? `<span>${FICHAS[last].title}</span><b>${unread.size ? 'Leer' : 'Ver'}${unread.size > 1 ? ` (${unread.size})` : ''}</b>` : '<span>Las fichas de historia aparecen aquí</span>';
-  $('leer').className = unread.size ? 'nueva' : '';
+  const last = faltan.at(-1) ?? k;
+  $('leer').innerHTML = last ? `<span>${FICHAS[last].title}</span><b>${faltan.length ? 'Leer' : 'Ver'}${faltan.length > 1 ? ` (${faltan.length})` : ''}</b>` : '<span>Las fichas de historia aparecen aquí</span>';
+  $('leer').className = faltan.length ? 'nueva' : '';
   $('leer').disabled = ocupado() || !last;
 }
+const pasa = (n: 1 | -1): void => { const l = [...abiertas.keys()]; if (visible) visible = l[l.indexOf(visible) + n] ?? visible; fichas(); };
 const lista = (ks: FichaId[]) => ks.map(k => `<div class="ficha">${fichaHTML(k)}</div>`).join('');
 // En la pantalla final solo se ven los títulos: se abre la ficha que interese.
 const titulos = (ks: FichaId[]) => ks.map(k => `<details class="plegada"><summary><span>${FICHAS[k].title}</span>${etiqueta(FICHAS[k])}</summary>${cuerpo(k)}</details>`).join('');
@@ -558,10 +569,9 @@ async function leyendo(html: string, boton: string, info?: string): Promise<void
   estado = vuelve; panel(info);
 }
 async function read() {
-  const actual = [...seen][shown];
-  if (ocupado() || !actual) return;
-  const ks = unread.size ? [...unread].reverse() : [actual];
-  unread.clear();
+  if (ocupado() || !visible) return;
+  const faltan = nuevas(), ks = faltan.length ? faltan.reverse() : [visible];
+  ks.forEach(lee);
   await leyendo(lista(ks), 'Volver a la batalla');
 }
 // Una pregunta por unidad, solo si alguna ficha la responde.
@@ -576,15 +586,15 @@ function pregunta(u: Unit): readonly [FichaId, string] | null {
 async function porque(k: FichaId): Promise<void> {
   if (ocupado()) return;
   const info = plan() || mirado() ? undefined : $('info').innerHTML;
-  seen.add(k); unread.delete(k); shown = [...seen].indexOf(k);
+  lee(k); visible = k;
   if (wide.matches) { fichas(); $('completa').scrollTop = 0; return; }
   await leyendo(fichaHTML(k), 'Volver a la batalla', info);
 }
 const AVISO = '<p class="src ficha">Cada ficha indica sus fuentes. Un historiador aún no ha revisado el juego. ¿Viste un error? <a href="https://github.com/samueldaviddelacruz/batallas-dominicanas/issues" target="_blank" rel="noopener">Avísanos</a>.</p>';
 async function archive() {
   if (ocupado()) return;
-  unread.clear();
-  const list = [...seen];
+  nuevas().forEach(lee);
+  const list = [...abiertas.keys()];
   await leyendo('<h2>Fichas históricas</h2>' + (list.length ? list.map(k => `<div class="ficha">${fichaHTML(k)}</div>`).join('') : '<p>Las fichas se abren cuando ocurre algo en la batalla.</p>') + AVISO, 'Cerrar');
 }
 
@@ -609,17 +619,17 @@ function menu(): void {
   const el = $('ordenes'), p = estado.fase === 'unidad' ? estado : null;
   asoma = null; el.hidden = !p; $('globo').classList.remove('tapado');
   if (!p) return;
-  el.innerHTML = elegida ? `<button data-o="" aria-label="${nombreDe(elegida)}: volver a las órdenes">${nombreDe(elegida)} <i>✕</i></button>`
+  el.innerHTML = p.orden ? `<button data-o="" aria-label="${nombreDe(p.orden)}: volver a las órdenes">${nombreDe(p.orden)} <i>✕</i></button>`
     : ordenesDe(s, p.u, p.reach).map(o => `<button data-o="${o.id}"${o.hay ? '' : ' class="nadie"'}>${o.nombre}${o.nota ? `<small>${o.nota}</small>` : ''}</button>`).join('') + '<button data-o="esperar">Esperar</button>';
   ponMenu();
 }
 const caja = (u: Unit, p: Pos = u): Caja => { const q = campo.sitio(p, u), h = q.abajo - q.arriba, w = h * 0.6, v = $('vista'); return { x: v.offsetLeft + q.x - w / 2, y: v.offsetTop + q.arriba, w, h }; };
 function ponMenu(): void {
   const el = $('ordenes'); if (el.hidden || estado.fase !== 'unidad') return;
-  const { u, reach } = estado, W = $('wrap').clientWidth, H = $('wrap').clientHeight, yo = caja(u), cx = yo.x + yo.w / 2, cy = yo.y + yo.h / 2;
+  const { u, reach, orden } = estado, W = $('wrap').clientWidth, H = $('wrap').clientHeight, yo = caja(u), cx = yo.x + yo.w / 2, cy = yo.y + yo.h / 2;
   el.classList.toggle('lejos', cx < 0 || cx > W || cy < 0 || cy > H); // al arrastrar el mapa, la unidad puede quedar fuera
   const arriba = $('pista').hidden ? $('zoom') : $('pista'), techo = arriba.offsetTop + arriba.offsetHeight + 4;
-  const blancos = (elegida ? alcanza(s, u, reach, elegida) : hittable({ ...estado })).map(d => caja(d));
+  const blancos = (orden ? alcanza(s, u, reach, orden) : hittable({ ...estado })).map(d => caja(d));
   // El cañón tiene una o dos casillas adonde ir: que tampoco queden debajo.
   if (u.type === 'art') reach.forEach(t => { if (t.x !== u.x || t.y !== u.y) blancos.push(caja(u, t)); });
   const { x, y } = hueco({ x: 4, y: techo, w: W - 8, h: H - techo - 4 }, { w: el.offsetWidth, h: el.offsetHeight }, yo, blancos);
@@ -639,10 +649,10 @@ $('ordenes').onclick = e => {
   const o = ordenDe(e.target);
   if (o === undefined || estado.fase !== 'unidad') return;
   if (o === 'esperar') { const { u, reach } = estado; estado = { fase: 'destino', u, reach, to: { x: u.x, y: u.y } }; return void commit(); }
-  elegida = esOrden(o) ? o : null; panel();
+  estado = { ...estado, orden: esOrden(o) ? o : null }; panel();
 };
 const espera = (): void => { estado = { fase: 'espera' }; };
-const select = (u: Unit): void => { elegida = null; estado = { fase: 'unidad', u, reach: E.reachable(s, u) }; };
+const select = (u: Unit): void => { estado = { fase: 'unidad', orden: null, u, reach: E.reachable(s, u) }; };
 const mirarEnemigo = (foe: Unit, mia: Unit | null): void => {
   estado = { fase: 'enemigo', foe, mia }; panel();
   // Que se vean él, hasta dónde baja y a quién amenaza.
@@ -667,7 +677,7 @@ function duelo(a: Unit, d: Unit, dmg: number, counter: number): string {
   return `<div class="duelo">${lado(a, counter)}<i class="contra">contra</i>${lado(d, dmg)}</div>`;
 }
 function describe(u: Unit, mio?: Plan): string {
-  const paso = mio?.fase === 'unidad' && elegida ? PASO[elegida][(elegida === 'mover' ? mio.reach.length > 1 : alcanza(s, u, mio.reach, elegida).length) ? 0 : 1] : '';
+  const paso = mio?.fase === 'unidad' && mio.orden ? PASO[mio.orden][(mio.orden === 'mover' ? mio.reach.length > 1 : alcanza(s, u, mio.reach, mio.orden).length) ? 0 : 1] : '';
   const [nombre, clase] = u.name.split(' · '); // «Libertad · cañón de a dos»
   const gun = u.type === 'art', gone = gun && !!mio && seMueve(mio);
   const key = !mio ? '' : paso ? `<p class="clave"><b>${paso}</b></p>` : `<p class="clave"><i class="mv"></i>Mover ${gone ? 'Si se mueve, no dispara.' : `<i class="at"></i>${gun ? 'Bala' : 'Atacar'}${gun ? ' <i class="gr"></i>Metralla' : ''}`}</p>`;
@@ -724,7 +734,7 @@ function tocar(figura: Unit | null, suelo: Pos | null, justo: boolean): void {
   if (!c) return;
   son.suena('toque', { fuerza: 0.7 });
   const { x, y } = c, o = E.unitAt(s, x, y);
-  if (p?.fase === 'unidad' && elegida && o === p.u) { elegida = null; return panel(); } // tocar la unidad devuelve el menú
+  if (p?.fase === 'unidad' && p.orden && o === p.u) { estado = { ...p, orden: null }; return panel(); } // tocar la unidad devuelve el menú
   if (p && o && o.side === 'ht') {
     if (p.fase === 'blanco' && p.foe === o) return void commit();
     const { u, reach } = p, to = destino(p), t = to && E.targets(s, u, to).includes(o) ? to : bestTile(p, o);
@@ -756,7 +766,7 @@ $('info').onclick = e => {
   if (k) void porque(k);
 };
 $('cards').onclick = () => void archive(); $('leer').onclick = () => void read();
-$('antes').onclick = () => { shown--; fichas(); }; $('luego').onclick = () => { shown++; fichas(); };
+$('antes').onclick = () => pasa(-1); $('luego').onclick = () => pasa(1);
 wide.addEventListener('change', fichas);
 /* Volumen: se abre sin detener la batalla y se recuerda. */
 function volumen(): void {
@@ -823,7 +833,7 @@ async function terminar(): Promise<void> {
 /* ---------- Inicio y final ---------- */
 // Quien pierde también ve lo que pasó.
 const despues = () => `<h2 class="ficha">Lo que pasó en 1844</h2><p class="src">Toca un título para leer más.</p>${titulos(DESPUES)}`;
-const pendientes = () => { const ks = [...unread]; unread.clear(); return ks.length ? `<h2 class="ficha">Lo que no leíste durante la batalla</h2>${titulos(ks)}` : ''; };
+const pendientes = () => { const ks = nuevas(); ks.forEach(lee); return ks.length ? `<h2 class="ficha">Lo que no leíste durante la batalla</h2>${titulos(ks)}` : ''; };
 function comparar(over: Outcome): string {
   const n = (c: number, uno: string, varios: string) => c === 1 ? `1 ${uno}` : `${c} ${varios}`;
   const tuya: Record<keyof typeof REAL, string> = {
@@ -842,7 +852,7 @@ const DESPUES: FichaId[] = ['tregua', 'hoja', 'bajas', 'herard', 'juana'];
 async function finish(): Promise<void> {
   const over = s.over;
   if (!over) return;
-  DESPUES.forEach(k => seen.add(k));
+  DESPUES.forEach(k => { if (!abiertas.has(k)) lee(k); });
   estado = { fase: 'ocupado' }; panel('<p>La batalla terminó.</p>');
   if (!over.win) {
     son.remate('derrota');

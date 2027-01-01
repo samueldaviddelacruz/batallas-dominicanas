@@ -47,11 +47,11 @@ export type Style =
   | { readonly charge: false; readonly grape: false }
   | { readonly charge: true; readonly grape: false }
   | { readonly charge: false; readonly grape: true };
-export type Forecast = Style & {
-  readonly dmg: number;
-  readonly counter: number;
-  readonly splash: readonly { readonly id: number; readonly dmg: number }[];
-};
+/** A una carga nadie responde, y solo la metralla hiere alrededor. */
+export type Forecast = { readonly dmg: number } & (
+  | { readonly charge: false; readonly grape: false; readonly counter: number; readonly splash: readonly [] }
+  | { readonly charge: true; readonly grape: false; readonly counter: 0; readonly splash: readonly [] }
+  | { readonly charge: false; readonly grape: true; readonly counter: number; readonly splash: readonly { readonly id: number; readonly dmg: number }[] });
 
 export type MoveEvent = { readonly t: 'move'; readonly id: number; readonly path: readonly Pos[] };
 export type AttackEvent = Style & {
@@ -255,10 +255,10 @@ export function forecast(s: State, a: Unit, from: Pos, d: Unit): Forecast {
   const r = dist(from, d), st = style(a, from, d);
   const dmg = Math.min(d.hp, hit(a, a.hp, d, d, (st.charge ? 4 : 0) + (st.grape ? METRALLA.golpe : 0)));
   const left = d.hp - dmg;
-  let counter = 0;
-  if (left > 0 && r === 1 && !st.charge && d.type !== 'art') counter = Math.min(a.hp, Math.max(1, Math.round(hit(d, left, a, from) * 0.7)));
-  const splash = st.grape ? s.units.filter(o => o.side === d.side && o.id !== d.id && dist(o, d) === 1).map(o => ({ id: o.id, dmg: Math.min(o.hp, METRALLA.alrededor) })) : [];
-  return { dmg, counter, ...st, splash };
+  if (st.charge) return { dmg, ...st, counter: 0, splash: [] };
+  const counter = left > 0 && r === 1 && d.type !== 'art' ? Math.min(a.hp, Math.max(1, Math.round(hit(d, left, a, from) * 0.7))) : 0;
+  if (!st.grape) return { dmg, ...st, counter, splash: [] };
+  return { dmg, ...st, counter, splash: s.units.filter(o => o.side === d.side && o.id !== d.id && dist(o, d) === 1).map(o => ({ id: o.id, dmg: Math.min(o.hp, METRALLA.alrededor) })) };
 }
 function hurt(s: State, u: Unit, n: number, ev: GameEvent[]): void {
   u.hp -= n;

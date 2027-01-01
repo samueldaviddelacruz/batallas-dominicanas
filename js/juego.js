@@ -199,11 +199,12 @@
     const r = dist(from, d), st = style(a, from, d);
     const dmg = Math.min(d.hp, hit(a, a.hp, d, d, (st.charge ? 4 : 0) + (st.grape ? METRALLA.golpe : 0)));
     const left = d.hp - dmg;
-    let counter = 0;
-    if (left > 0 && r === 1 && !st.charge && d.type !== "art")
-      counter = Math.min(a.hp, Math.max(1, Math.round(hit(d, left, a, from) * 0.7)));
-    const splash = st.grape ? s.units.filter((o) => o.side === d.side && o.id !== d.id && dist(o, d) === 1).map((o) => ({ id: o.id, dmg: Math.min(o.hp, METRALLA.alrededor) })) : [];
-    return { dmg, counter, ...st, splash };
+    if (st.charge)
+      return { dmg, ...st, counter: 0, splash: [] };
+    const counter = left > 0 && r === 1 && d.type !== "art" ? Math.min(a.hp, Math.max(1, Math.round(hit(d, left, a, from) * 0.7))) : 0;
+    if (!st.grape)
+      return { dmg, ...st, counter, splash: [] };
+    return { dmg, ...st, counter, splash: s.units.filter((o) => o.side === d.side && o.id !== d.id && dist(o, d) === 1).map((o) => ({ id: o.id, dmg: Math.min(o.hp, METRALLA.alrededor) })) };
   }
   function hurt(s, u, n, ev) {
     u.hp -= n;
@@ -1107,8 +1108,9 @@
       g.drawImage(img(h), x, (u.side === "dr" ? 0 : 1) * m.h + y, lado, lado, 0, 0, n, n);
     }
     function pinta(c) {
+      const actores = c.escena?.actores ?? [];
       ultimas = c.piezas;
-      solo = c.solo;
+      solo = !!c.escena?.solo;
       miras = (!plano && c.marcas?.blancos || []).map(({ u }) => {
         const [x, y] = centroMira(u);
         return { u, x, y };
@@ -1150,7 +1152,7 @@
           pon(d + 2.5, f.x, () => fuerte(f, FUERTE.delante));
           pon(d + 3.5, f.x, () => fuerte(f, FUERTE.salida));
         });
-      const marcadas = [...c.marcas ? c.marcas.pasos : [], ...c.actores];
+      const marcadas = [...c.marcas ? c.marcas.pasos : [], ...actores];
       if (plano)
         CASILLAS.filter((q) => q.t === "w").forEach((q) => pon(-9 + q.y, q.x, () => mata({ k: "arbusto", x: q.x + 0.5, y: q.y + 0.85 }, c.piezas, marcadas)));
       else
@@ -1169,7 +1171,7 @@
         const q = gira(o.p);
         pon(hondura(q) - (o.caida ? 0.4 : 0), q.x, () => pieza(o));
       });
-      c.actores.forEach((a) => {
+      actores.forEach((a) => {
         const q = gira(a);
         pon(hondura(q) + (a.puesto ? -0.1 : 0.1), q.x, () => actor(a));
       });
@@ -1193,7 +1195,7 @@
       });
       const [wx, wy] = plano ? punto(VW - 0.75, VH - 0.25) : punto(VW + 0.7, VH / 2 + 0.5);
       texto(plano ? "Oeste →" : "Oeste ↘", wx, wy, letra);
-      if (!c.cine)
+      if (!c.escena)
         c.piezas.forEach(rotulo);
       if (!plano)
         c.marcas?.blancos.forEach((b) => mira(b.u, b.elegido));
@@ -2777,18 +2779,14 @@ void main(){
   var gestos = new Map;
   var fx = [];
   var shake = 0;
-  var seen = new Set;
-  var unread = new Set;
+  var abiertas = new Map;
   var wide = matchMedia("(min-width: 800px) and (min-height: 501px)");
   var cuenta = { metralla: 0, carga: 0 };
   var senal = null;
-  var elegida = null;
   var asoma = null;
-  var shown = -1;
+  var visible = null;
   var dicho = new Set;
-  var actores = [];
-  var solo = false;
-  var habla = null;
+  var reparto = null;
   var hablando = null;
   var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   var claves = (o) => Object.keys(o);
@@ -2876,9 +2874,9 @@ void main(){
     const vecinas = enLinea().filter((u) => u !== cerca.u).sort((a, b) => dist(a, cerca.u) - dist(b, cerca.u)).slice(0, 3);
     return mirar(cerca.e, ...vecinas, cerca.u);
   }
-  var ordenVista = (p) => p.fase === "unidad" ? asoma ?? elegida : null;
+  var ordenVista = (p) => p.fase === "unidad" ? asoma ?? p.orden : null;
   function marcasDeOrden({ u, reach }, o) {
-    const z = zones({ fase: "unidad", u, reach }), blancos = alcanza(s, u, reach, o);
+    const z = zones({ fase: "unidad", orden: o, u, reach }), blancos = alcanza(s, u, reach, o);
     return {
       fuego: o === "atacar" ? new Set([...z.fire, ...reach.map(clave2)]) : new Set(o === "bala" ? [...z.fire].filter((k) => !z.grape.has(k)) : []),
       metralla: o === "metralla" ? z.grape : new Set,
@@ -2921,7 +2919,7 @@ void main(){
     const u = senal && senal.turno === s.turn && !cuenta.metralla && !ocupado() ? byId(s, senal.id) : undefined;
     if (!u || u.done)
       return null;
-    return { fuego: new Set, metralla: zones({ fase: "unidad", u, reach: [] }).grape, pequenas: true, blancos: [], pasos: [], marcos: [{ p: u, col: "#f5d547", ancho: 4 }] };
+    return { fuego: new Set, metralla: zones({ fase: "unidad", orden: null, u, reach: [] }).grape, pequenas: true, blancos: [], pasos: [], marcos: [{ p: u, col: "#f5d547", ancho: 4 }] };
   }
   function draw() {
     const m = mirado(), p = plan(), lost = tomados(), vista = p && ordenVista(p), aTiro = p && (vista ? alcanza(s, p.u, p.reach, vista) : hittable(p));
@@ -2938,9 +2936,7 @@ void main(){
         barra: u === p?.u || u === m?.foe || !!aTiro && aTiro.includes(u)
       })),
       marcas: p ? marcas(p) : m ? marcasDe(m.foe) : marcasDeSenal(),
-      actores,
-      solo,
-      cine: !$("escena").hidden,
+      escena: reparto,
       efectos: fx,
       temblor: shake,
       fuertes: FORTS.map((f) => ({ p: f, nombre: f.name, tomado: lost.includes(f) }))
@@ -3260,9 +3256,9 @@ void main(){
   }
   function bocadillo() {
     const el = $("bocadillo");
-    if ($("escena").hidden)
+    if (!reparto)
       return;
-    const h = habla && habla(), W = $("escena").clientWidth, H = $("escena").clientHeight, { offsetWidth: w, offsetHeight: a } = el, borde = 10;
+    const h = reparto.habla?.(), W = $("escena").clientWidth, H = $("escena").clientHeight, { offsetWidth: w, offsetHeight: a } = el, borde = 10;
     const q = h && campo.boca(h), dentro = !!q && q.x > 0 && q.x < W && q.abajo > 0 && q.arriba < H;
     el.classList.toggle("leyenda", !q);
     el.classList.toggle("lejos", !!q && !dentro);
@@ -3300,8 +3296,13 @@ void main(){
       nuestro: { k: "nuestro", x: mx + 1, y: DETRAS + 1, rumbo: OESTE }
     };
     const { tono, enviado, nuestro } = gente;
-    actores = [...inicio ? [gente.imbert] : [], ...inicio || !c ? [tono] : [], ...final ? [enviado] : []];
-    solo = inicio;
+    const primeros = [...inicio ? [gente.imbert] : [], ...inicio || !c ? [tono] : [], ...final ? [enviado] : []];
+    reparto = { actores: primeros, solo: inicio, habla: null };
+    const mueveReparto = (r) => {
+      if (reparto)
+        reparto = { ...reparto, ...r };
+    };
+    const enEscena = (v) => reparto?.actores.find((a) => a.k === v);
     if (c)
       rumbo.delete(c.id);
     const fila = tropas.map((u) => {
@@ -3355,9 +3356,8 @@ void main(){
         tono.d = d;
         tono.puesto = d === undefined ? 1 : Math.hypot(tono.x - tx, tono.y - ty) / Math.hypot(c.x - tx, c.y - ty);
       });
-      if (viva) {
-        actores = actores.filter((a) => a !== tono);
-        solo = false;
+      if (viva && reparto) {
+        mueveReparto({ actores: reparto.actores.filter((a) => a !== tono), solo: false });
         repinta();
       }
     };
@@ -3371,7 +3371,7 @@ void main(){
           enviado.rumbo = { x: 1, y: 0 };
           repinta();
         });
-        actores.push(nuestro);
+        mueveReparto({ actores: [...primeros, nuestro] });
         anda(nuestro, mx + 1, my, 300).then(() => {
           if (nuestro.y === my)
             nuestro.rumbo = { x: -1, y: 0 };
@@ -3434,8 +3434,8 @@ void main(){
       $("voz").textContent = VOCES[v].name;
       $("nota").textContent = VOCES[v].nota;
       $("texto").textContent = texto;
-      const donde = () => actores.find((a) => a.k === v) ?? (c && (v === "lopez" || v === "tono") ? { x: c.x, y: c.y, canon: v } : null), quien = donde();
-      habla = quien ? () => donde() ?? quien : null;
+      const donde = () => enEscena(v) ?? (c && (v === "lopez" || v === "tono") ? { x: c.x, y: c.y, canon: v } : null), quien = donde();
+      mueveReparto({ habla: quien ? () => donde() ?? quien : null });
       const siguiente = boton("Seguir", "seguir", true);
       siguiente.className = "sigue";
       $("avanza").replaceChildren(...opciones ? opciones.map(([t, id], i) => boton(t, id, !i)) : [siguiente]);
@@ -3455,7 +3455,7 @@ void main(){
       if (m)
         mueve[m]();
       if (quien && suyo)
-        vuela(() => campo.encuadre([donde() ?? quien], base, 1.4, 0.66).toma, () => actores.some((a) => a.k === v && a.d !== undefined));
+        vuela(() => campo.encuadre([donde() ?? quien], base, 1.4, 0.66).toma, () => enEscena(v)?.d !== undefined);
       else
         vuela(() => {
           const j = campo.encuadre([...foco, ...quien ? [quien] : []], base, 1, 0.5);
@@ -3477,9 +3477,7 @@ void main(){
     document.body.classList.remove("cine");
     campo.mide();
     campo.pon(antes);
-    actores = [];
-    solo = false;
-    habla = null;
+    reparto = null;
     pos.clear();
     tropas.forEach((u) => {
       gestos.delete(u.id);
@@ -3518,28 +3516,38 @@ void main(){
       d.scrollTop = 0;
     });
   }
+  var lee = (k) => {
+    abiertas.set(k, "leida");
+  };
+  var nuevas = () => [...abiertas].flatMap(([k, v]) => v === "nueva" ? [k] : []);
   function card(k) {
-    if (seen.has(k))
+    if (abiertas.has(k))
       return;
-    seen.add(k);
-    unread.add(k);
-    shown = seen.size - 1;
+    abiertas.set(k, "nueva");
+    visible = k;
     fichas();
   }
   function fichas() {
-    const list = [...seen], k = list[shown];
+    const list = [...abiertas.keys()], k = visible, i = k ? list.indexOf(k) : -1;
     if (k && wide.matches)
-      unread.delete(k);
+      lee(k);
+    const faltan = nuevas();
     $("completa").innerHTML = k ? fichaHTML(k) : "<p>Aquí aparecerá la historia de lo que ocurre en la batalla.</p>";
-    $("cual").textContent = k ? `${shown + 1} de ${list.length}` : "";
+    $("cual").textContent = k ? `${i + 1} de ${list.length}` : "";
     $("paso").hidden = list.length < 2;
-    $("antes").disabled = shown <= 0;
-    $("luego").disabled = shown >= list.length - 1;
-    const last = [...unread].pop() || k;
-    $("leer").innerHTML = last ? `<span>${FICHAS[last].title}</span><b>${unread.size ? "Leer" : "Ver"}${unread.size > 1 ? ` (${unread.size})` : ""}</b>` : "<span>Las fichas de historia aparecen aquí</span>";
-    $("leer").className = unread.size ? "nueva" : "";
+    $("antes").disabled = i <= 0;
+    $("luego").disabled = i >= list.length - 1;
+    const last = faltan.at(-1) ?? k;
+    $("leer").innerHTML = last ? `<span>${FICHAS[last].title}</span><b>${faltan.length ? "Leer" : "Ver"}${faltan.length > 1 ? ` (${faltan.length})` : ""}</b>` : "<span>Las fichas de historia aparecen aquí</span>";
+    $("leer").className = faltan.length ? "nueva" : "";
     $("leer").disabled = ocupado() || !last;
   }
+  var pasa = (n) => {
+    const l = [...abiertas.keys()];
+    if (visible)
+      visible = l[l.indexOf(visible) + n] ?? visible;
+    fichas();
+  };
   var lista = (ks) => ks.map((k) => `<div class="ficha">${fichaHTML(k)}</div>`).join("");
   var titulos = (ks) => ks.map((k) => `<details class="plegada"><summary><span>${FICHAS[k].title}</span>${etiqueta(FICHAS[k])}</summary>${cuerpo(k)}</details>`).join("");
   async function leyendo(html, boton, info) {
@@ -3552,11 +3560,10 @@ void main(){
     panel(info);
   }
   async function read() {
-    const actual = [...seen][shown];
-    if (ocupado() || !actual)
+    if (ocupado() || !visible)
       return;
-    const ks = unread.size ? [...unread].reverse() : [actual];
-    unread.clear();
+    const faltan = nuevas(), ks = faltan.length ? faltan.reverse() : [visible];
+    ks.forEach(lee);
     await leyendo(lista(ks), "Volver a la batalla");
   }
   function pregunta(u) {
@@ -3576,9 +3583,8 @@ void main(){
     if (ocupado())
       return;
     const info = plan() || mirado() ? undefined : $("info").innerHTML;
-    seen.add(k);
-    unread.delete(k);
-    shown = [...seen].indexOf(k);
+    lee(k);
+    visible = k;
     if (wide.matches) {
       fichas();
       $("completa").scrollTop = 0;
@@ -3590,8 +3596,8 @@ void main(){
   async function archive() {
     if (ocupado())
       return;
-    unread.clear();
-    const list = [...seen];
+    nuevas().forEach(lee);
+    const list = [...abiertas.keys()];
     await leyendo("<h2>Fichas históricas</h2>" + (list.length ? list.map((k) => `<div class="ficha">${fichaHTML(k)}</div>`).join("") : "<p>Las fichas se abren cuando ocurre algo en la batalla.</p>") + AVISO, "Cerrar");
   }
   function hittable(p) {
@@ -3620,7 +3626,7 @@ void main(){
     $("globo").classList.remove("tapado");
     if (!p)
       return;
-    el.innerHTML = elegida ? `<button data-o="" aria-label="${nombreDe(elegida)}: volver a las órdenes">${nombreDe(elegida)} <i>✕</i></button>` : ordenesDe(s, p.u, p.reach).map((o) => `<button data-o="${o.id}"${o.hay ? "" : ' class="nadie"'}>${o.nombre}${o.nota ? `<small>${o.nota}</small>` : ""}</button>`).join("") + '<button data-o="esperar">Esperar</button>';
+    el.innerHTML = p.orden ? `<button data-o="" aria-label="${nombreDe(p.orden)}: volver a las órdenes">${nombreDe(p.orden)} <i>✕</i></button>` : ordenesDe(s, p.u, p.reach).map((o) => `<button data-o="${o.id}"${o.hay ? "" : ' class="nadie"'}>${o.nombre}${o.nota ? `<small>${o.nota}</small>` : ""}</button>`).join("") + '<button data-o="esperar">Esperar</button>';
     ponMenu();
   }
   var caja = (u, p = u) => {
@@ -3631,10 +3637,10 @@ void main(){
     const el = $("ordenes");
     if (el.hidden || estado.fase !== "unidad")
       return;
-    const { u, reach } = estado, W = $("wrap").clientWidth, H = $("wrap").clientHeight, yo = caja(u), cx = yo.x + yo.w / 2, cy = yo.y + yo.h / 2;
+    const { u, reach, orden } = estado, W = $("wrap").clientWidth, H = $("wrap").clientHeight, yo = caja(u), cx = yo.x + yo.w / 2, cy = yo.y + yo.h / 2;
     el.classList.toggle("lejos", cx < 0 || cx > W || cy < 0 || cy > H);
     const arriba = $("pista").hidden ? $("zoom") : $("pista"), techo = arriba.offsetTop + arriba.offsetHeight + 4;
-    const blancos = (elegida ? alcanza(s, u, reach, elegida) : hittable({ ...estado })).map((d) => caja(d));
+    const blancos = (orden ? alcanza(s, u, reach, orden) : hittable({ ...estado })).map((d) => caja(d));
     if (u.type === "art")
       reach.forEach((t) => {
         if (t.x !== u.x || t.y !== u.y)
@@ -3675,15 +3681,14 @@ void main(){
       estado = { fase: "destino", u, reach, to: { x: u.x, y: u.y } };
       return void commit();
     }
-    elegida = esOrden(o) ? o : null;
+    estado = { ...estado, orden: esOrden(o) ? o : null };
     panel();
   };
   var espera = () => {
     estado = { fase: "espera" };
   };
   var select = (u) => {
-    elegida = null;
-    estado = { fase: "unidad", u, reach: reachable(s, u) };
+    estado = { fase: "unidad", orden: null, u, reach: reachable(s, u) };
   };
   var mirarEnemigo = (foe, mia) => {
     estado = { fase: "enemigo", foe, mia };
@@ -3706,7 +3711,7 @@ void main(){
     return `<div class="duelo">${lado(a, counter)}<i class="contra">contra</i>${lado(d, dmg)}</div>`;
   }
   function describe(u, mio) {
-    const paso = mio?.fase === "unidad" && elegida ? PASO[elegida][(elegida === "mover" ? mio.reach.length > 1 : alcanza(s, u, mio.reach, elegida).length) ? 0 : 1] : "";
+    const paso = mio?.fase === "unidad" && mio.orden ? PASO[mio.orden][(mio.orden === "mover" ? mio.reach.length > 1 : alcanza(s, u, mio.reach, mio.orden).length) ? 0 : 1] : "";
     const [nombre, clase] = u.name.split(" · ");
     const gun = u.type === "art", gone = gun && !!mio && seMueve(mio);
     const key = !mio ? "" : paso ? `<p class="clave"><b>${paso}</b></p>` : `<p class="clave"><i class="mv"></i>Mover ${gone ? "Si se mueve, no dispara." : `<i class="at"></i>${gun ? "Bala" : "Atacar"}${gun ? ' <i class="gr"></i>Metralla' : ""}`}</p>`;
@@ -3791,8 +3796,8 @@ void main(){
       return;
     son.suena("toque", { fuerza: 0.7 });
     const { x, y } = c, o = unitAt(s, x, y);
-    if (p?.fase === "unidad" && elegida && o === p.u) {
-      elegida = null;
+    if (p?.fase === "unidad" && p.orden && o === p.u) {
+      estado = { ...p, orden: null };
       return panel();
     }
     if (p && o && o.side === "ht") {
@@ -3850,14 +3855,8 @@ void main(){
   };
   $("cards").onclick = () => void archive();
   $("leer").onclick = () => void read();
-  $("antes").onclick = () => {
-    shown--;
-    fichas();
-  };
-  $("luego").onclick = () => {
-    shown++;
-    fichas();
-  };
+  $("antes").onclick = () => pasa(-1);
+  $("luego").onclick = () => pasa(1);
   wide.addEventListener("change", fichas);
   function volumen() {
     const { musica, efectos, mudo } = son.vol;
@@ -3960,8 +3959,8 @@ void main(){
   }
   var despues = () => `<h2 class="ficha">Lo que pasó en 1844</h2><p class="src">Toca un título para leer más.</p>${titulos(DESPUES2)}`;
   var pendientes = () => {
-    const ks = [...unread];
-    unread.clear();
+    const ks = nuevas();
+    ks.forEach(lee);
     return ks.length ? `<h2 class="ficha">Lo que no leíste durante la batalla</h2>${titulos(ks)}` : "";
   };
   function comparar(over) {
@@ -3983,7 +3982,10 @@ void main(){
     const over = s.over;
     if (!over)
       return;
-    DESPUES2.forEach((k) => seen.add(k));
+    DESPUES2.forEach((k) => {
+      if (!abiertas.has(k))
+        lee(k);
+    });
     estado = { fase: "ocupado" };
     panel("<p>La batalla terminó.</p>");
     if (!over.win) {
