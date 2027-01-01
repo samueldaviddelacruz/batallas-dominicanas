@@ -92,6 +92,7 @@ interface Casilla { readonly x: number; readonly y: number; readonly t: Suelo }
 const CASILLAS: readonly Casilla[] = Array.from({ length: VW * VH }, (_, i) => ({ x: i % VW, y: Math.floor(i / VW) }))
   .flatMap(({ x, y }) => { const t = enFuerte(x, y) ? 'fuerte' : tipo(x, y); return t ? [{ x, y, t }] : []; })
   .sort((a, b) => a.x + a.y - b.x - b.y || a.x - b.x);
+const RIO = CASILLAS.filter(c => c.t === '~'), TIERRA = CASILLAS.filter(c => c.t !== '~');
 // El foso y el río quedan por debajo del terreno.
 const HONDO: Partial<Record<Suelo, number>> = { t: 0.75, '~': 0.35 };
 const nivel = (X: number, Y: number): number => { const t = tipo(X, Y); return t === null ? -0.5 : -(HONDO[t] ?? 0); };
@@ -141,7 +142,7 @@ const T = 96, M = T / 2, Q = T / 4;
 /* Rótulos en pixel art, con los colores del papel y la tinta. Los colores de la fuerza son los del panel. */
 const TINTA = '#2e1c10';
 const FUERZA = { dr: ['#6fbf72', '#2f8a4b', '#1f6037'], ht: ['#e2705a', '#b8342e', '#7d1f20'] } as const; // claro, medio y oscuro
-const FLECHA = ['.##########.', '#hhhhhhhhho#', '#hooooooood#', '#hooooooood#', '.#hooooood#.', '..#hooood#..', '...#hood#...', '....#hd#....', '.....##.....'];
+const FLECHA = ['.##########.', '#hhhhhhhhho#', '#hooooooood#', '#hooooooood#', '.#hooooood#.', '..#hooood#..', '...#hood#...', '....#hd#....', '.....##.....'] as const;
 const ORO: Readonly<Record<string, string>> = { '#': TINTA, h: '#ffe680', o: '#f7c52e', d: '#b97a1e' };
 /* Cuadros de cada hoja: tamaño, píxeles que sobran bajo los pies, y lo que ocupa el cuerpo desde los pies (medio ancho, alto y cuánto baja). */
 interface Molde { readonly w: number; readonly h: number; readonly sobra: number; readonly medio: number; readonly alto: number; readonly baja: number }
@@ -170,6 +171,9 @@ type Planta = keyof typeof PLANTAS;
 /* Viento: la planta se ladea entera, más cuanto más alto, en pasos de un píxel de la pantalla: así se mece sin saltos.
    Pie (de ahí para abajo no se mueve), cima, cuánto se ladea la copa en píxeles del dibujo y cuánto tarda en ir y volver. */
 const VIENTO: Readonly<Record<Planta, readonly [number, number, number, number]>> = { palma: [100, 4, 2.4, 4200], arbol: [88, 20, 1.8, 4800], arbusto: [113, 79, 1.5, 3400], hierba: [113, 76, 2.4, 3000] };
+/** Cuánto se ladea cada fila del dibujo, de 0 a 1 o un poco más. Se calcula una vez: hace falta para cada planta en cada cuadro. */
+const dobla = (k: Planta): readonly number[] => { const [base, cima] = VIENTO[k]; return Array.from({ length: 124 }, (_, f) => Math.max(0, (base - f) / (base - cima)) ** 1.5); };
+const DOBLA: Readonly<Record<Planta, readonly number[]>> = { palma: dobla('palma'), arbol: dobla('arbol'), arbusto: dobla('arbusto'), hierba: dobla('hierba') };
 interface Mata { readonly k: Planta; readonly x: number; readonly y: number }
 const MATAS: readonly Mata[] = [
   // Árboles solo donde nace el ataque y en los bordes; donde se pelea, monte bajo, que no esconde a nadie.
@@ -183,6 +187,11 @@ const SOMBRA = [6, 9, 11, 11, 9, 6]; // la de un hombre: medio ancho de cada fil
 const TUMBAS: readonly Par[] = [[0.2, 0.25], [0.6, 0.15], [0.15, 0.7], [0.85, 0.85]]; // las del cementerio viejo, dentro de cada casilla
 
 /* ---------- El campo ---------- */
+function lienzoNuevo(): CanvasRenderingContext2D {
+  const g = document.createElement('canvas').getContext('2d');
+  if (!g) throw new Error('el navegador no puede dibujar en canvas');
+  return g;
+}
 export interface Campo {
   /** Se cumple cuando están todas las imágenes; falla si alguna no llega. */
   readonly listo: Promise<void>;
@@ -221,7 +230,8 @@ interface Opciones {
   readonly inicio: () => readonly Pos[];
 }
 
-export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, caja: HTMLElement, op: Opciones): Campo {
+export function crearCampo(cv: HTMLCanvasElement, pantalla: CanvasRenderingContext2D, caja: HTMLElement, op: Opciones): Campo {
+  let g = pantalla; // dónde se está dibujando: la pantalla o, por un momento, la imagen guardada del suelo
   /* Cámara: z = 1 muestra todo el mapa; cx, cy = punto del mapa (0 a 1) que queda en el centro. */
   const COMODA = 56, CERCA = 72, MAXIMO = 200, AIRE = 28, BOTONES = 60; // ancho de casilla que ya se toca bien, el de abrir si no se llega, el máximo, y margen al arrastrar
   let z = 1, cx = 0.5, cy = 0.5, vw = 0, vh = 0, mw = 1, mh = 1, justo = 1, tw = 64, th = 32, lift = 24, ox = 0, oy = 0;
@@ -370,6 +380,32 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
     g.drawImage(img('fuerte'), capa * w, 0, w, h, px(X - a * s), px(Y - b * s), w * s, h * s);
   }
 
+  function casillas(cuales: readonly Casilla[]): void {
+    for (const q of cuales) {
+      if (plano) { if (q.x >= PUEBLO) cuadro(q); continue; }
+      const [a, , b] = cara(q.x, q.y, 0);
+      if (a[0] < -tw || a[0] > vw + tw || b[1] < -th || a[1] > vh + th * 2) continue;
+      piso(q); paredes(q); cantos(q);
+    }
+  }
+  /* Solo el río se mueve. Lo demás se guarda como una imagen y vale hasta que se mueva la cámara;
+     mientras se mueve se dibuja directamente, porque guardarlo en cada cuadro costaría más. */
+  const capa = lienzoNuevo();
+  let encuadreVisto = '', encuadreGuardado = '';
+  function terreno(): void {
+    const r = dpr(), ahora = [tw, ox, oy, cv.width, cv.height, r, plano].join(), quieta = ahora === encuadreVisto;
+    encuadreVisto = ahora;
+    casillas(RIO);
+    if (!quieta) return casillas(TIERRA);
+    if (encuadreGuardado !== ahora) {
+      capa.canvas.width = cv.width; capa.canvas.height = cv.height; // cambiar el tamaño también la borra
+      capa.setTransform(r, 0, 0, r, 0, 0); capa.imageSmoothingEnabled = false; capa.lineJoin = 'round'; // como queda la pantalla después de los letreros
+      g = capa; try { casillas(TIERRA); } finally { g = pantalla; }
+      encuadreGuardado = ahora;
+    }
+    g.drawImage(capa.canvas, 0, 0, cv.width / r, cv.height / r);
+  }
+
   /* ---------- Marcas sobre el suelo ---------- */
   function marcar({ fuego, metralla, pasos, pequenas, marcos }: Marcas): void {
     const casilla = (p: Pos): Esquinas => { const q = gira(p); return cara(q.x, q.y, nivel(q.x, q.y)); };
@@ -404,10 +440,10 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
       || marcadas.some(p => { const q = gira(p), [l, t] = pie(q); return detras(q) && l > a && l < b && t > c && t < d; });
   }
   function mata(m: Mata, piezas: readonly Pieza[], marcadas: readonly Pos[]): void {
-    const { k, x, y } = m, [a, w, eje] = PLANTAS[k], s = escala(), [X, Y] = punto(x, y), [base, cima, ladeo, dura] = VIENTO[k];
+    const { k, x, y } = m, [a, w, eje] = PLANTAS[k], s = escala(), [X, Y] = punto(x, y), [, , ladeo, dura] = VIENTO[k];
     if (X < -99 * s || X > vw + 99 * s || Y < 0 || Y > vh + 130 * s) return;
     const t = vida / dura * 2 * Math.PI - x * 0.8 - y * 0.3, soplo = op.quieto ? 0 : ladeo * (0.25 + 0.55 * Math.sin(t) + 0.2 * Math.sin(t * 1.7 + x));
-    const izq = px(X - eje * s), arriba = Y - 118 * s, corre = (f: number): number => px(soplo * Math.max(0, (base - f) / (base - cima)) ** 1.5 * s);
+    const izq = px(X - eje * s), arriba = Y - 118 * s, r = dpr(), curva = DOBLA[k], corre = (f: number): number => Math.round(soplo * (curva[f] ?? 0) * s * r) / r;
     if (tapa(m, X, Y, piezas, marcadas)) g.globalAlpha = 0.38;
     // Las filas que se corren lo mismo van juntas, en una sola franja.
     for (let i = 0, j = 0; i < 124; i = j) {
@@ -474,6 +510,14 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
   }
   /** Lado de un píxel de los rótulos: del tamaño de los dibujos, pero nunca tan pequeño que no se lea. */
   const pixel = (): number => { const r = dpr(); return Math.max(Math.round(r), Math.round(escala() * r * 1.4)) / r; };
+  let hecha: CanvasRenderingContext2D | null = null;
+  /** La flecha, pintada una sola vez a un píxel por punto. */
+  function flecha(): CanvasRenderingContext2D {
+    if (hecha) return hecha;
+    const f = lienzoNuevo(); f.canvas.width = FLECHA[0].length; f.canvas.height = FLECHA.length;
+    FLECHA.forEach((fila, j) => [...fila].forEach((c, i) => { const col = ORO[c]; if (col) { f.fillStyle = col; f.fillRect(i, j, 1, 1); } }));
+    return hecha = f;
+  }
   // Fuerza y flecha van por encima de todo: nunca las tapa otra figura.
   function rotulo({ u, p, fuerza, lista, caida, barra }: Pieza): void {
     const q = gira(p), v = visible(q); if (!v || caida) return;
@@ -493,7 +537,7 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
     if (lista) {
       // Sube y baja un píxel, sin prisa.
       const sube = op.quieto ? 0 : Math.floor(vida / 500) % 2, izq = px(X - 6 * n), arriba = px((con ? y : Y - (molde(u).alto + 3) * s) - (10 + sube) * n);
-      FLECHA.forEach((fila, j) => [...fila].forEach((c, i) => { const col = ORO[c]; if (col) { g.fillStyle = col; g.fillRect(izq + i * n, arriba + j * n, n, n); } }));
+      const { canvas: f } = flecha(); g.drawImage(f, izq, arriba, f.width * n, f.height * n);
     }
     g.globalAlpha = 1;
   }
@@ -543,12 +587,7 @@ export function crearCampo(cv: HTMLCanvasElement, g: CanvasRenderingContext2D, c
     if (!cargado) return texto('Cargando…', vw / 2, vh / 2, 18);
     if (c.temblor) g.translate((Math.random() - 0.5) * c.temblor, (Math.random() - 0.5) * c.temblor);
     // 1. El suelo, de atrás hacia delante.
-    if (plano) for (const q of CASILLAS) { if (q.x >= PUEBLO) cuadro(q); }
-    else for (const q of CASILLAS) {
-      const [a, , b] = cara(q.x, q.y, 0);
-      if (a[0] < -tw || a[0] > vw + tw || b[1] < -th || a[1] > vh + th * 2) continue;
-      piso(q); paredes(q); cantos(q);
-    }
+    terreno();
     // 2. Las marcas de la unidad elegida.
     if (c.marcas) marcar(c.marcas);
     // 3. Lo que está de pie, por orden de lejanía: la suma de sus coordenadas.

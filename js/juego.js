@@ -530,6 +530,8 @@
     const t = enFuerte(x, y) ? "fuerte" : tipo(x, y);
     return t ? [{ x, y, t }] : [];
   }).sort((a, b) => a.x + a.y - b.x - b.y || a.x - b.x);
+  var RIO = CASILLAS.filter((c) => c.t === "~");
+  var TIERRA = CASILLAS.filter((c) => c.t !== "~");
   var HONDO = { t: 0.75, "~": 0.35 };
   var nivel = (X, Y) => {
     const t = tipo(X, Y);
@@ -613,6 +615,11 @@
   var CRUZ = { x: 1448, w: 17, h: 22 };
   var PLANTAS = { palma: [0, 83, 41], arbol: [85, 92, 45], arbusto: [179, 48, 24], hierba: [229, 37, 18] };
   var VIENTO = { palma: [100, 4, 2.4, 4200], arbol: [88, 20, 1.8, 4800], arbusto: [113, 79, 1.5, 3400], hierba: [113, 76, 2.4, 3000] };
+  var dobla = (k) => {
+    const [base, cima] = VIENTO[k];
+    return Array.from({ length: 124 }, (_, f) => Math.max(0, (base - f) / (base - cima)) ** 1.5);
+  };
+  var DOBLA = { palma: dobla("palma"), arbol: dobla("arbol"), arbusto: dobla("arbusto"), hierba: dobla("hierba") };
   var MATAS = [
     ...CASILLAS.filter((c) => c.t === "w").flatMap(({ x, y }, i) => x >= VW - 2 || y === VH - 1 ? [{ k: i % 2 ? "palma" : "arbol", x: x + 0.38, y: y + 0.38 }, { k: "arbusto", x: x + 0.45, y: y + 0.85 }] : [{ k: "arbusto", x: x + 0.3, y: y + 0.4 }, { k: "hierba", x: x + 0.85, y: y + 0.35 }, { k: "arbusto", x: x + 0.6, y: y + 0.9 }]),
     ...CASILLAS.filter((c) => c.t === "." && c.x >= PUEBLO && (c.x * 5 + c.y * 11) % 19 === 3).map(({ x, y }) => ({ k: "hierba", x: x + 0.7, y: y + 0.3 })),
@@ -623,7 +630,14 @@
   ];
   var SOMBRA = [6, 9, 11, 11, 9, 6];
   var TUMBAS = [[0.2, 0.25], [0.6, 0.15], [0.15, 0.7], [0.85, 0.85]];
-  function crearCampo(cv, g, caja, op) {
+  function lienzoNuevo() {
+    const g = document.createElement("canvas").getContext("2d");
+    if (!g)
+      throw new Error("el navegador no puede dibujar en canvas");
+    return g;
+  }
+  function crearCampo(cv, pantalla, caja, op) {
+    let g = pantalla;
     const COMODA = 56, CERCA = 72, MAXIMO = 200, AIRE = 28, BOTONES = 60;
     let z = 1, cx = 0.5, cy = 0.5, vw = 0, vh = 0, mw = 1, mh = 1, justo = 1, tw = 64, th = 32, lift = 24, ox = 0, oy = 0;
     let plano = op.plano;
@@ -866,6 +880,45 @@
       const { w, h, pie: [a, b] } = FUERTE, s = tw / T, [X, Y] = punto(f.x + 3, f.y + 3);
       g.drawImage(img("fuerte"), capa * w, 0, w, h, px(X - a * s), px(Y - b * s), w * s, h * s);
     }
+    function casillas(cuales) {
+      for (const q of cuales) {
+        if (plano) {
+          if (q.x >= PUEBLO)
+            cuadro(q);
+          continue;
+        }
+        const [a, , b] = cara(q.x, q.y, 0);
+        if (a[0] < -tw || a[0] > vw + tw || b[1] < -th || a[1] > vh + th * 2)
+          continue;
+        piso(q);
+        paredes(q);
+        cantos(q);
+      }
+    }
+    const capa = lienzoNuevo();
+    let encuadreVisto = "", encuadreGuardado = "";
+    function terreno() {
+      const r = dpr(), ahora = [tw, ox, oy, cv.width, cv.height, r, plano].join(), quieta = ahora === encuadreVisto;
+      encuadreVisto = ahora;
+      casillas(RIO);
+      if (!quieta)
+        return casillas(TIERRA);
+      if (encuadreGuardado !== ahora) {
+        capa.canvas.width = cv.width;
+        capa.canvas.height = cv.height;
+        capa.setTransform(r, 0, 0, r, 0, 0);
+        capa.imageSmoothingEnabled = false;
+        capa.lineJoin = "round";
+        g = capa;
+        try {
+          casillas(TIERRA);
+        } finally {
+          g = pantalla;
+        }
+        encuadreGuardado = ahora;
+      }
+      g.drawImage(capa.canvas, 0, 0, cv.width / r, cv.height / r);
+    }
     function marcar({ fuego, metralla, pasos, pequenas, marcos }) {
       const casilla = (p) => {
         const q = gira(p);
@@ -928,11 +981,11 @@
       });
     }
     function mata(m, piezas, marcadas) {
-      const { k, x, y } = m, [a, w, eje] = PLANTAS[k], s = escala(), [X, Y] = punto(x, y), [base, cima, ladeo, dura] = VIENTO[k];
+      const { k, x, y } = m, [a, w, eje] = PLANTAS[k], s = escala(), [X, Y] = punto(x, y), [, , ladeo, dura] = VIENTO[k];
       if (X < -99 * s || X > vw + 99 * s || Y < 0 || Y > vh + 130 * s)
         return;
       const t = vida / dura * 2 * Math.PI - x * 0.8 - y * 0.3, soplo = op.quieto ? 0 : ladeo * (0.25 + 0.55 * Math.sin(t) + 0.2 * Math.sin(t * 1.7 + x));
-      const izq = px(X - eje * s), arriba = Y - 118 * s, corre = (f) => px(soplo * Math.max(0, (base - f) / (base - cima)) ** 1.5 * s);
+      const izq = px(X - eje * s), arriba = Y - 118 * s, r = dpr(), curva = DOBLA[k], corre = (f) => Math.round(soplo * (curva[f] ?? 0) * s * r) / r;
       if (tapa(m, X, Y, piezas, marcadas))
         g.globalAlpha = 0.38;
       for (let i = 0, j = 0;i < 124; i = j) {
@@ -1015,6 +1068,22 @@
       const r = dpr();
       return Math.max(Math.round(r), Math.round(escala() * r * 1.4)) / r;
     };
+    let hecha = null;
+    function flecha() {
+      if (hecha)
+        return hecha;
+      const f = lienzoNuevo();
+      f.canvas.width = FLECHA[0].length;
+      f.canvas.height = FLECHA.length;
+      FLECHA.forEach((fila, j) => [...fila].forEach((c, i) => {
+        const col = ORO[c];
+        if (col) {
+          f.fillStyle = col;
+          f.fillRect(i, j, 1, 1);
+        }
+      }));
+      return hecha = f;
+    }
     function rotulo({ u, p, fuerza, lista, caida, barra }) {
       const q = gira(p), v = visible(q);
       if (!v || caida)
@@ -1042,13 +1111,8 @@
         texto(fuerza, x + 23 * n, y + 3.5 * n, Math.max(12, 13 * s), "#fff3d6", "left");
       if (lista) {
         const sube = op.quieto ? 0 : Math.floor(vida / 500) % 2, izq = px(X - 6 * n), arriba = px((con ? y : Y - (molde(u).alto + 3) * s) - (10 + sube) * n);
-        FLECHA.forEach((fila, j) => [...fila].forEach((c, i) => {
-          const col = ORO[c];
-          if (col) {
-            g.fillStyle = col;
-            g.fillRect(izq + i * n, arriba + j * n, n, n);
-          }
-        }));
+        const { canvas: f } = flecha();
+        g.drawImage(f, izq, arriba, f.width * n, f.height * n);
       }
       g.globalAlpha = 1;
     }
@@ -1123,20 +1187,7 @@
         return texto("Cargando…", vw / 2, vh / 2, 18);
       if (c.temblor)
         g.translate((Math.random() - 0.5) * c.temblor, (Math.random() - 0.5) * c.temblor);
-      if (plano)
-        for (const q of CASILLAS) {
-          if (q.x >= PUEBLO)
-            cuadro(q);
-        }
-      else
-        for (const q of CASILLAS) {
-          const [a, , b] = cara(q.x, q.y, 0);
-          if (a[0] < -tw || a[0] > vw + tw || b[1] < -th || a[1] > vh + th * 2)
-            continue;
-          piso(q);
-          paredes(q);
-          cantos(q);
-        }
+      terreno();
       if (c.marcas)
         marcar(c.marcas);
       const cosas = [];
