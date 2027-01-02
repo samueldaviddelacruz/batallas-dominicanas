@@ -7,6 +7,9 @@ import { crearCampo } from './campo';
 import type { Actor, Efecto, Figura, Gesto, Habla, Marcas, Punto, Reparto, Toma, Toque } from './campo';
 import { crearSonido, leeVolumen } from './sonido';
 import { crearPortada } from './portada';
+import { crearMapa } from './mapa';
+import { leeGanadas } from './misiones';
+import type { Jugable } from './misiones';
 import { paraIntro, preparaIntro, verIntro } from './intro';
 import { PASO, alcanza, hueco, nombreDe, ordenesDe } from './ordenes';
 import type { Caja, Orden } from './ordenes';
@@ -24,6 +27,7 @@ const IDS = {
   volumen: HTMLElement, volmus: HTMLInputElement, volefe: HTMLInputElement, callar: HTMLButtonElement,
   portada: HTMLElement, cielo: HTMLCanvasElement, titulo: HTMLElement, toca: HTMLButtonElement, jugar: HTMLButtonElement, opciones: HTMLButtonElement, banderin: HTMLButtonElement,
   intro: HTMLElement, lumbre: HTMLCanvasElement, subtitulo: HTMLElement, saltaintro: HTMLButtonElement, verintro: HTMLButtonElement,
+  misiones: HTMLElement, mapa: HTMLElement, mision: HTMLElement, altitulo: HTMLButtonElement,
   avanza: HTMLElement, dlgbody: HTMLElement, dlgbtns: HTMLElement,
 } as const;
 function $<K extends keyof typeof IDS>(id: K): InstanceType<(typeof IDS)[K]> {
@@ -96,7 +100,7 @@ const musicaDeTurno = (): void => son.musica(s.turn >= E.MAX_TURN - 1 || tomados
 /* Los botones suenan a botón; lo que se lee, a papel. */
 document.addEventListener('click', e => {
   const o = e.target instanceof Element ? e.target : null, b = o?.closest('button');
-  if (o?.closest('#cards,#banderin,#leer,#antes,#luego,.porque,#dlgbtns,#escena,summary')) son.suena('papel'); else if (b) son.suena('toque');
+  if (o?.closest('#cards,#banderin,.pieza,#mision li,#leer,#antes,#luego,.porque,#dlgbtns,#escena,summary')) son.suena('papel'); else if (b) son.suena('toque');
   // Pulsado con el ratón (detail > 0), el botón no se queda con el teclado: si no, Enter lo repetiría en vez de confirmar el plan.
   if (e.detail > 0 && b?.closest('header,#wrap,#panel')) b.blur();
 }, true); // antes que nadie: los botones de las escenas detienen el toque
@@ -538,13 +542,15 @@ function cuerpo(k: FichaId): string {
   return `<p>${f.text}</p><p class="src">Fuentes: ${f.src.map(a => a[1] ? `<a href="${a[1]}" target="_blank" rel="noopener">${a[0]}</a>` : a[0]).join(', ')}</p>`;
 }
 /* Diálogo con un solo botón; Escape hace lo mismo que tocarlo. */
-function ask(html: string, boton: string): Promise<void> {
-  return new Promise<void>(res => {
-    const d = $('dlg'), b = document.createElement('button');
+/** Con `otro` hay dos botones, y dice si se tocó ese. */
+function ask(html: string, boton: string, otro?: string): Promise<boolean> {
+  return new Promise<boolean>(res => {
+    const d = $('dlg');
     $('dlgbody').innerHTML = html; $('dlgbtns').innerHTML = '';
-    const done = () => { d.oncancel = null; d.close(); res(); };
-    b.textContent = boton; b.className = 'main'; b.onclick = done; $('dlgbtns').append(b);
-    d.oncancel = e => { e.preventDefault(); done(); };
+    const done = (fueOtro: boolean) => { d.oncancel = null; d.close(); res(fueOtro); };
+    const pon = (texto: string, esOtro: boolean) => { const b = document.createElement('button'); b.textContent = texto; if (!esOtro) b.className = 'main'; b.onclick = () => done(esOtro); $('dlgbtns').append(b); };
+    pon(boton, false); if (otro) pon(otro, true);
+    d.oncancel = e => { e.preventDefault(); done(false); };
     d.showModal();
     if (d.querySelector('summary')) d.focus(); // que el primer título no parezca elegido
     d.scrollTop = 0;
@@ -840,7 +846,8 @@ function confirma(e: KeyboardEvent): void {
   if (apunte) { son.suena('toque', { fuerza: 0.7 }); elige(p, apunte); } else void commit();
 }
 document.addEventListener('keydown', e => {
-  if ($('dlg').open || !$('portada').hidden) return;
+  if (!$('misiones').hidden && !$('dlg').open && e.key === 'Escape') return aPortada();
+  if ($('dlg').open || !$('portada').hidden || !$('misiones').hidden) return;
   if (e.key === 'Escape' && !$('volumen').hidden) { abreVolumen(false); $('mute').focus(); return; }
   if (e.key === 'Escape' && (plan() || mirado())) cancelar();
   if (e.key === 'Enter' && !ocupado()) confirma(e);
@@ -913,17 +920,18 @@ async function finish(): Promise<void> {
   if (!over.win) {
     son.remate('derrota');
     await celebrar(haitianas());
-    await ask(`<h2>Santiago ha caído</h2><p>${over.why === 'ciudad' ? 'Una unidad haitiana entró en la ciudad.' : 'El ejército haitiano tomó dos fuertes.'} No fue lo que pasó en 1844: la línea aguantó.</p><p><b>Consejo:</b> deja los cañones en los fuertes, espera a que las columnas se acerquen a 2 casillas y guarda la reserva para tapar huecos.</p>${comparar(over)}${despues()}${pendientes()}`, 'Volver a intentar');
-    return start(false);
+    const alMapa = await ask(`<h2>Santiago ha caído</h2><p>${over.why === 'ciudad' ? 'Una unidad haitiana entró en la ciudad.' : 'El ejército haitiano tomó dos fuertes.'} No fue lo que pasó en 1844: la línea aguantó.</p><p><b>Consejo:</b> deja los cañones en los fuertes, espera a que las columnas se acerquen a 2 casillas y guarda la reserva para tapar huecos.</p>${comparar(over)}${despues()}${pendientes()}`, 'Volver a intentar', 'Ver el mapa');
+    return alMapa ? aMapa() : start(false);
   }
+  gana('santiago');
   if (over.why === 'tiempo') $('clock').textContent = '5:00 p. m.';
   const c = await escena('tregua', haitianas());
   s.units = s.units.filter(u => u.side === 'dr'); draw();
   await linea(); son.remate('victoria'); await celebrar(s.units);
   const nota = c === 'hoja' ? '<p>Mostraste la hoja falsa. Es lo que se cuenta que hicieron en 1844.</p>' : c === 'sinhoja' ? '<p>No mostraste la hoja falsa. Se cuenta que en 1844 sí lo hicieron.</p>' : '';
   const rank = !s.lost ? 'Ni una sola unidad perdida, como en el parte de Imbert.' : s.lost <= 3 ? 'Una defensa firme.' : 'Ganaste, pero a un precio alto.';
-  await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p>${nota}${comparar(over)}${despues()}${pendientes()}`, 'Jugar otra vez');
-  void start(false);
+  await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p>${nota}${comparar(over)}${despues()}${pendientes()}`, 'Ver el mapa');
+  aMapa();
 }
 async function start(first: boolean): Promise<void> {
   s = E.create(); cuenta = { metralla: 0, carga: 0 }; senal = null; dicho.delete('cerca'); pos.clear(); ghosts.clear(); rumbo.clear(); gestos.clear(); ordenes.clear(); fx = []; estado = { fase: 'ocupado' }; panel('<p>…</p>');
@@ -945,7 +953,26 @@ async function start(first: boolean): Promise<void> {
   card('izquierda');
   espera(); panel();
 }
-/* ---------- Portada ---------- */
+/* ---------- Portada, mapa y batalla: solo una a la vez ---------- */
+type Pantalla = 'portada' | 'misiones' | 'batalla';
+function muestra(p: Pantalla): void {
+  $('portada').hidden = p !== 'portada'; $('misiones').hidden = p !== 'misiones';
+  document.querySelectorAll('header,main').forEach(e => e.toggleAttribute('inert', p !== 'batalla'));
+  paisaje.tapa(p !== 'portada');
+  if (p !== 'batalla') { son.campo(false); son.musica('recuerdo'); }
+}
+const ganadas = leeGanadas(guardado('ganadas'));
+function gana(b: Jugable): void { ganadas.add(b); guarda('ganadas', JSON.stringify([...ganadas])); }
+let empezada = false; // la escena inicial y las reglas salen una vez por visita
+const EMPIEZA: Readonly<Record<Jugable, () => Promise<void>>> = {
+  santiago: () => { const primera = !empezada; empezada = true; return start(primera); },
+};
+const mapa = crearMapa({ mapa: $('mapa'), hoja: $('mision') }, calm, b => { muestra('batalla'); void EMPIEZA[b](); });
+function aMapa(): void { muestra('misiones'); mapa.abre(ganadas); }
+function aPortada(): void { muestra('portada'); $('jugar').focus({ preventScroll: true }); }
+$('altitulo').onclick = aPortada;
+const paisaje = crearPortada($('cielo'), lienzo($('cielo')), calm, c => { $('banderin').style.cssText = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px`; });
+
 const pulsa = (b: HTMLButtonElement): Promise<void> => new Promise(r => { b.addEventListener('click', () => r(), { once: true }); });
 /** Los mismos controles de volumen de la batalla, prestados al diálogo mientras está abierto. */
 async function opciones(): Promise<void> {
@@ -956,8 +983,7 @@ async function opciones(): Promise<void> {
 }
 const PARTES = { casa: $('intro'), chispas: $('lumbre'), letra: $('subtitulo'), saltar: $('saltaintro') };
 async function portada(): Promise<void> {
-  const deBatalla = document.querySelectorAll('header,main'), b = $('banderin');
-  const paisaje = crearPortada($('cielo'), lienzo($('cielo')), calm, c => { b.style.cssText = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px`; });
+  const b = $('banderin');
   $('opciones').onclick = () => void opciones();
   b.onclick = () => void ask(fichaHTML('bandera'), 'Cerrar');
   const titulo = (si: boolean, va = 0): void => { $('titulo').hidden = b.hidden = !si; son.musica(si ? 'recuerdo' : 'nada', va); };
@@ -973,10 +999,8 @@ async function portada(): Promise<void> {
   $('toca').hidden = true;
   if (toca) await intro(Number(pide) || 0); else titulo(true);
   $('jugar').focus({ preventScroll: true }); son.prepara();
+  $('jugar').onclick = aMapa;
   $('verintro').onclick = () => void intro().then(() => $('verintro').focus({ preventScroll: true }));
-  await pulsa($('jugar'));
-  paisaje.cierra(); $('portada').hidden = true; deBatalla.forEach(e => e.removeAttribute('inert'));
-  return start(true);
 }
 void portada();
 declare global { interface Window { __game: { readonly s: State; readonly busy: boolean; readonly sitio: typeof campo.sitio; readonly son: typeof son; readonly intro: (t: number) => Promise<void> } } }

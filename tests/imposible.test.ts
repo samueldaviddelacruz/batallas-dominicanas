@@ -2,6 +2,7 @@
 import { expect, test } from 'bun:test';
 import type { Habla } from '../src/campo';
 import * as E from '../src/engine';
+import type { Jugable } from '../src/misiones';
 
 export const imposibles = (): readonly unknown[] => [
   // @ts-expect-error A una carga nadie responde.
@@ -14,6 +15,8 @@ export const imposibles = (): readonly unknown[] => [
   { win: true, why: 'ciudad' } satisfies E.Outcome,
   // @ts-expect-error Quien ya está en el cañón no va de camino a él.
   { x: 1, y: 1, canon: 'tono', puesto: 0.5 } satisfies Habla,
+  // @ts-expect-error No se juega (ni se gana) una batalla que aún no está lista.
+  'azua' satisfies Jugable,
 ];
 
 test('los andulleros que cargan no reciben respuesta', () => {

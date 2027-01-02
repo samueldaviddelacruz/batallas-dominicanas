@@ -6,7 +6,7 @@
 <title>Batallas Dominicanas</title>
 <link rel="preload" href="letras/charm-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="letras/charm-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2be8n863">
+<link rel="stylesheet" href="style.css?v=3g3sdr2e">
 </head>
 <body>
 <section id="portada" aria-label="Portada">
@@ -15,8 +15,7 @@
     <h2><span>Batallas</span> <span>Dominicanas</span></h2>
     <p>La guerra por la Independencia</p>
     <nav id="menu">
-      <button id="jugar" class="main">Jugar<small>Santiago, 1844</small></button>
-      <button disabled>Batallas<small>Muy pronto</small></button>
+      <button id="jugar" class="main">Jugar<small>Elige una batalla</small></button>
       <button id="verintro">Ver la intro</button>
       <button id="opciones">Opciones</button>
     </nav>
@@ -28,6 +27,15 @@
     <p id="subtitulo" aria-live="polite"></p>
     <button id="saltaintro">Saltar</button>
   </div>
+</section>
+<section id="misiones" aria-label="Mapa de batallas" hidden>
+  <div class="barra"><h2>Batallas Dominicanas</h2><button id="altitulo" title="Volver a la portada"><i class="ico volver"></i><span>Volver</span></button></div>
+  <div id="mision"></div>
+  <div class="marco"><div id="mapa">
+    <p class="pais" style="left:75%;top:52%">REPÚBLICA<br>DOMINICANA</p><p class="pais" style="left:1.5%;top:38.5%;translate:none">HAITÍ</p>
+    <p class="mar" style="left:59%;top:7.5%">Océano Atlántico</p><p class="mar" style="left:72.5%;top:81.5%">Mar Caribe</p><p class="capital" style="left:59%;top:63.7%">Santo Domingo</p>
+    <p class="frontera"><svg viewBox="0 0 44 6" aria-hidden="true"><path d="M2 3h13M21 3h1M28 3h13"/></svg>Frontera actual</p>
+  </div></div>
 </section>
 <header inert>
   <h1>Santiago, 1844</h1>
@@ -68,6 +76,6 @@
   </section>
 </main>
 <dialog id="dlg" tabindex="-1"><div id="dlgbody"></div><div id="dlgbtns"></div></dialog>
-<script src="js/juego.js?v=2jetrmeb"></script>
+<script src="js/juego.js?v=1y9kmkuk"></script>
 </body>
 </html>

@@ -58,7 +58,7 @@ export function crearPortada(lienzo: HTMLCanvasElement, g: CanvasRenderingContex
     });
   }
   function coloca(): void {
-    if (!img) return;
+    if (!img || !lienzo.clientWidth) return; // escondida no mide nada
     const [x, , punta] = VISTAS[cual].asta;
     alPoner(enPantalla({ x: x - 4, y: punta - 9, w: W + 10, h: H + 16 }, img, { width: lienzo.clientWidth, height: lienzo.clientHeight }));
   }
@@ -74,13 +74,11 @@ export function crearPortada(lienzo: HTMLCanvasElement, g: CanvasRenderingContex
     for (let p = 0; p < w * h; p++) if ((d[p * 4] ?? 0) > 215 && (d[p * 4 + 1] ?? 0) > 200 && (d[p * 4 + 2] ?? 0) > 150) brillos.push([x + p % w, y + (p / w | 0), Math.random() * 40 | 0]);
     img = i; pinta(); coloca();
   }
-  const reloj = quieto ? 0 : setInterval(() => { if (!document.hidden && !tapada) { t++; pinta(); } }, 100);
-  const mide = new ResizeObserver(coloca); mide.observe(lienzo);
+  if (!quieto) setInterval(() => { if (!document.hidden && !tapada) { t++; pinta(); } }, 100);
+  new ResizeObserver(coloca).observe(lienzo);
   alta.addEventListener('change', carga); void carga();
   return {
-    /** Mientras la tapa la intro no se mueve. */
+    /** Mientras la tapan la intro, el mapa o la batalla no se mueve. */
     tapa(si: boolean): void { tapada = si; },
-    /** Al empezar a jugar ya no hace falta: se para todo. */
-    cierra(): void { clearInterval(reloj); mide.disconnect(); alta.removeEventListener('change', carga); img = null; },
   };
 }

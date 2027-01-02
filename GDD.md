@@ -205,7 +205,7 @@ First tap → game intro → title → missions → mission intro → battle →
 | Mission intro | Who is coming and why the place matters, then the scene on the map (built for Santiago) |
 | Gallery (later) | The flag and the coat of arms, 1844 beside today, unlocked by winning battles. Later battles may need a different flag (`docs/bandera-1844.md`) |
 
-Next: El Memiso, then the missions map once there are two battles.
+The missions map is built, with one battle to play and four marked "Muy pronto" (`docs/mapa.md`). Next: El Memiso.
 
 ## 10. Open questions
 

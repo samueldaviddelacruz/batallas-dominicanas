@@ -229,7 +229,6 @@ main{position:relative}
 #menu{margin-top:auto;display:grid;gap:8px;width:min(280px,80vw)}
 #menu button{font-size:22px}
 #menu small{display:block;font-size:15px;font-weight:400}
-#menu button:disabled{opacity:.72}
 #banderin,#toca{position:absolute;border:0;border-image:none;background:none;filter:none}
 #banderin{padding:0}
 #banderin:active{transform:none}
@@ -246,6 +245,48 @@ main{position:relative}
 #saltaintro{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));min-width:88px;min-height:44px;opacity:.85}
 #portada [hidden]{display:none}
 dialog #volumen{position:static;width:auto;border:0;padding:0;background:none;filter:none}
-@media(max-height:460px){#titulo{padding-top:10px;padding-bottom:10px}#titulo h2 span{display:inline}#titulo h2{font-size:min(9vw,60px)}#titulo p{margin-top:2px}#menu{grid-template-columns:repeat(4,auto);width:auto}#menu small{display:none}#menu button{font-size:19px}}
-@media(max-aspect-ratio:9/10){#menu{grid-template-columns:1fr 1fr;width:min(330px,88vw)}#jugar,#opciones{grid-column:1/-1}#menu button:not(#jugar) small{display:none}}
+@media(max-height:460px){#titulo{padding-top:10px;padding-bottom:10px}#titulo h2 span{display:inline}#titulo h2{font-size:min(9vw,60px)}#titulo p{margin-top:2px}#menu{grid-template-columns:repeat(3,auto);width:auto}#menu small{display:none}#menu button{font-size:19px}}
+@media(max-aspect-ratio:9/10){#menu{grid-template-columns:1fr 1fr;width:min(330px,88vw)}#jugar{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){#toca span{animation:none}}
+/* Mapa de batallas */
+#misiones{position:fixed;inset:0;z-index:30;display:grid;grid-template:auto minmax(0,1fr)/370px minmax(0,1fr);background:#4a3520;padding-bottom:env(safe-area-inset-bottom)}
+#misiones[hidden]{display:none}
+#misiones .barra{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(#1c4a86,#143763);color:#fff;padding:6px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));border-bottom:3px double var(--oro)}
+#misiones h2{margin:0;font:700 22px/1.1 var(--pluma)}
+#altitulo{min-height:44px;padding:4px 10px 4px 6px;font-size:17px}
+#misiones .marco{display:grid;place-items:center;overflow:hidden;container-type:size}
+#mapa{position:relative;width:min(97cqw,129cqh);aspect-ratio:4/3;background:center/100% 100%;box-shadow:0 3px 14px #0009;container-type:inline-size;color:#3d2714;line-height:1.1}
+#mapa p{position:absolute;margin:0;white-space:nowrap;translate:-50% -50%}
+#mapa .pais{font-size:clamp(13px,3.1cqw,30px);font-weight:700;letter-spacing:.1em;text-align:center;opacity:.85}
+#mapa .mar{font-size:clamp(12px,2.3cqw,22px);font-style:italic;color:#3f5f7f}
+#mapa .capital{font-size:clamp(11px,1.8cqw,18px)}
+#mapa .frontera{left:auto;right:4%;bottom:5%;translate:none;display:flex;align-items:center;gap:6px;font-size:clamp(11px,1.8cqw,18px)}
+.frontera svg{width:clamp(26px,5cqw,48px)}.frontera path{stroke:#5c2618;stroke-width:3.6;stroke-linecap:round}
+.guias{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.guias path{fill:none;stroke:#3a2312;stroke-width:2.2;stroke-dasharray:7 5}.guias circle{fill:#a11f2c;stroke:#3a2312;stroke-width:2}
+/* Pequeñas mientras no se eligen: cinco grandes no caben. Con translate y no con transform, que los botones usan al pulsarse. */
+#mapa .pieza{--crece:1;position:absolute;translate:-50% -50%;display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:0;border-image:none;background:none;filter:none;color:inherit;overflow:visible}
+.pieza i{position:relative;display:block;width:calc(var(--ancho)*var(--crece)*1cqw);transition:width .18s ease-out}
+.pieza i img{display:block;width:100%}.pieza.falta img{opacity:.9}
+.pieza .ganada{position:absolute;right:16%;bottom:58%;width:22%!important}.pieza [hidden]{display:none!important}
+.pieza span{margin-top:2px;white-space:nowrap;font-size:clamp(12px,2cqw,20px);line-height:1.1;text-shadow:0 0 3px #f3e4bd,0 0 3px #f3e4bd}
+#mapa .arriba span{order:-1}
+#mapa .elegida{--crece:1.65;z-index:3}
+@media(hover:hover){#mapa .pieza:hover,#mapa .mira:not(.elegida){--crece:1.65;z-index:2}}
+#mapa .elegida span{position:absolute;top:calc(50% + 7.8cqw);padding:1px 9px;border:2px solid #5d0f18;border-radius:3px;background:#a11f2c;color:#fff;text-shadow:none;font-size:clamp(15px,2.7cqw,25px);box-shadow:0 2px 4px #0007}
+#mapa .elegida.arriba span{top:auto;bottom:calc(50% + 6.4cqw)}
+.pieza .tinta{position:absolute;z-index:1;width:max(16cqw,calc(var(--ancho)*2.28cqw));pointer-events:none}.tinta path{fill:#a11f2c}
+#mision{position:relative;margin:8px;padding:10px 14px;display:flex;flex-direction:column;gap:10px;min-height:0;border:10px solid transparent;border-image:var(--hoja) 30 fill/30px/0 round}
+#mision ul{flex:1;min-height:0;overflow:auto;margin:0;padding:0;list-style:none}
+#mision li{padding:0 8px;border-bottom:1px solid #b9a47a}#mision li:last-child{border:0}
+#mision li button{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 8px;width:calc(100% + 16px);margin:0 -8px;padding:7px 8px;border:0;border-image:none;background:none;filter:none;color:inherit;text-align:left}
+#mision li button:hover{background:#a11f2c1a}
+#mision li b{font-size:23px;line-height:1.1}#mision li span{grid-row:2;font-size:17px;font-weight:400}
+#mision li button i,#mision li button img{grid-area:1/2/3/3}#mision li button i{font-size:16px;font-weight:400;color:#6b5c44}#mision li img{width:30px}#mision [hidden]{display:none}
+#mision .elegida b{font-size:29px;color:#7a1c26}#mision .elegida span{color:#a31d2a;font-weight:700}
+#mision p{margin:0 0 8px}#mision .tag{margin:0}
+@media(max-aspect-ratio:1/1){#misiones{grid-template:auto 74vw minmax(0,1fr)/100%}#misiones .marco{grid-row:2}#mision{margin:4px;padding:4px 10px;gap:5px}}
+/* En el teléfono no caben las cinco: se ve la elegida, y se cambia en el mapa */
+@media(max-aspect-ratio:1/1),(max-height:500px){#mision li:not(.elegida){display:none}#mision li{border:0}}
+@media(max-height:500px) and (orientation:landscape){#misiones{grid-template-columns:250px minmax(0,1fr)}#mision{margin:4px;padding:2px 6px;gap:3px;font-size:18px;line-height:1.15}#mision .elegida b{font-size:24px}#misiones .barra{padding-block:2px}}
+@media(prefers-reduced-motion:reduce){.pieza i{transition:none}}

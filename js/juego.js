@@ -1806,7 +1806,7 @@
       });
     }
     function coloca() {
-      if (!img)
+      if (!img || !lienzo.clientWidth)
         return;
       const [x, , punta] = VISTAS[cual].asta;
       alPoner(enPantalla({ x: x - 4, y: punta - 9, w: W2 + 10, h: H2 + 16 }, img, { width: lienzo.clientWidth, height: lienzo.clientHeight }));
@@ -1834,25 +1834,195 @@
       pinta();
       coloca();
     }
-    const reloj = quieto ? 0 : setInterval(() => {
-      if (!document.hidden && !tapada) {
-        t++;
-        pinta();
-      }
-    }, 100);
-    const mide = new ResizeObserver(coloca);
-    mide.observe(lienzo);
+    if (!quieto)
+      setInterval(() => {
+        if (!document.hidden && !tapada) {
+          t++;
+          pinta();
+        }
+      }, 100);
+    new ResizeObserver(coloca).observe(lienzo);
     alta.addEventListener("change", carga);
     carga();
     return {
       tapa(si) {
         tapada = si;
-      },
-      cierra() {
-        clearInterval(reloj);
-        mide.disconnect();
-        alta.removeEventListener("change", carga);
-        img = null;
+      }
+    };
+  }
+
+  // src/misiones.ts
+  var BATALLAS = {
+    azua: {
+      lista: false,
+      nombre: "Azua",
+      fecha: "19 de marzo de 1844",
+      tag: "doc",
+      sitio: [-70.73, 18.45],
+      pieza: [-70.9, 18.05],
+      ancho: 5.8,
+      texto: "Las tropas de Pedro Santana rechazaron a la columna haitiana del sur. Esa misma noche dejaron la ciudad y se retiraron hacia Baní."
+    },
+    santiago: {
+      lista: true,
+      nombre: "Santiago",
+      fecha: "30 de marzo de 1844",
+      tag: "doc",
+      sitio: [-70.7, 19.45],
+      ancho: 11.5,
+      texto: "La columna haitiana del norte llega a la ciudad. Resiste hasta las cinco de la tarde."
+    },
+    memiso: {
+      lista: false,
+      nombre: "El Memiso",
+      fecha: "Abril de 1844",
+      tag: "tra",
+      sitio: [-70.6, 18.63],
+      ancho: 5,
+      arriba: true,
+      texto: "Antonio Duvergé cerró el paso en las lomas. Se cuenta que, a falta de municiones, sus hombres rechazaron el ataque a pedradas."
+    },
+    carreras: {
+      lista: false,
+      nombre: "Las Carreras",
+      fecha: "21 de abril de 1849",
+      tag: "doc",
+      sitio: [-70.53, 18.35],
+      pieza: [-70.22, 17.96],
+      ancho: 3.3,
+      texto: "Haití volvió a invadir con Soulouque. Las tropas de Pedro Santana lo enfrentaron junto al río Ocoa."
+    },
+    santome: {
+      lista: false,
+      nombre: "Santomé",
+      fecha: "22 de diciembre de 1855",
+      tag: "doc",
+      sitio: [-71.27, 18.81],
+      ancho: 3.8,
+      texto: "José María Cabral venció a las tropas de Soulouque en la sabana de Santomé, al oeste de San Juan."
+    }
+  };
+  var IDS_BATALLA = Object.keys(BATALLAS);
+  var esJugable = (id) => IDS_BATALLA.some((k) => k === id && BATALLAS[k].lista);
+  var MAPA = { w: 1200, h: 900, lon: -72.32, lat: 20.22, porGrado: 310, estrecha: 0.946 };
+  var enMapa = ([lon, lat]) => ({ x: (lon - MAPA.lon) * MAPA.porGrado * MAPA.estrecha, y: (MAPA.lat - lat) * MAPA.porGrado });
+  function leeGanadas(txt) {
+    let v;
+    try {
+      v = JSON.parse(txt ?? "[]");
+    } catch {
+      v = [];
+    }
+    return new Set(Array.isArray(v) ? v.filter(esJugable) : []);
+  }
+
+  // src/mapa.ts
+  var RUTA2 = "pruebas/arte/mapa-1/";
+  var VERSION3 = 1;
+  var imagen = (n) => `${RUTA2}${n}?v=${VERSION3}`;
+  var PUNTOS = 110;
+  function pluma() {
+    const fuera = [], dentro = [];
+    for (let i = 0;i <= PUNTOS; i++) {
+      const t = i / PUNTOS, a = -2.25 + t * Math.PI * 2 * 1.13, r = 1 - 0.075 * t + 0.018 * Math.sin(a * 3 + 1) + 0.008 * Math.sin(a * 7);
+      const x = 135 + 118 * r * Math.cos(a), y = 90 + 74 * r * Math.sin(a) + 3 * Math.cos(a);
+      const grueso = (1.5 + 2.3 * Math.max(0, Math.sin(a + 0.9)) + 0.5 * Math.sin(i * 1.7) * Math.sin(i * 0.6)) * Math.min(1, t * 14 + 0.35, (1 - t) * 9 + 0.12);
+      const nx = Math.cos(a) * grueso, ny = Math.sin(a) * grueso;
+      fuera.push(`${(x + nx).toFixed(1)} ${(y + ny).toFixed(1)}`);
+      dentro.push(`${(x - nx).toFixed(1)} ${(y - ny).toFixed(1)}`);
+    }
+    return (n) => `M${fuera.slice(0, n + 1).join("L")}L${dentro.slice(0, n + 1).reverse().join("L")}Z`;
+  }
+  function guia({ sitio, pieza }) {
+    if (!pieza)
+      return "";
+    const a = enMapa(sitio), b = enMapa(pieza), largo = Math.hypot(b.x - a.x, b.y - a.y), k = Math.max(0, largo - 38) / largo;
+    return `<path d="M${a.x} ${a.y}Q${(a.x + b.x) / 2 + 8} ${(a.y + b.y) / 2} ${a.x + (b.x - a.x) * k} ${a.y + (b.y - a.y) * k}"/><circle cx="${a.x}" cy="${a.y}" r="5"/>`;
+  }
+  function crearMapa({ mapa, hoja }, quieto, juega) {
+    const trazo = pluma(), botones = new Map, filas = new Map;
+    const lista = document.createElement("ul"), detalle = document.createElement("div"), jugar = document.createElement("button");
+    detalle.setAttribute("aria-live", "polite");
+    jugar.className = "main";
+    let ganadas = new Set, elegida = "santiago", vez = 0;
+    const gano = (id) => esJugable(id) && ganadas.has(id);
+    function monta() {
+      mapa.style.backgroundImage = `url(${imagen("mapa.webp")})`;
+      mapa.insertAdjacentHTML("afterbegin", `<svg class="guias" viewBox="0 0 ${MAPA.w} ${MAPA.h}" aria-hidden="true">${IDS_BATALLA.map((k) => guia(BATALLAS[k])).join("")}</svg>`);
+      for (const id of IDS_BATALLA) {
+        const d = BATALLAS[id], p = enMapa(d.pieza ?? d.sitio), b = document.createElement("button");
+        b.className = `pieza${d.lista ? "" : " falta"}${d.arriba ? " arriba" : ""}`;
+        b.style.cssText = `left:${p.x / MAPA.w * 100}%;top:${p.y / MAPA.h * 100}%;--ancho:${d.ancho}`;
+        b.innerHTML = `<i><img src="${imagen(`pieza-${id}.png`)}" alt=""><img class="ganada" src="${imagen("bandera.png")}" alt="" hidden></i><span>${d.nombre}</span>`;
+        b.onclick = () => elige(id);
+        mapa.append(b);
+        botones.set(id, b);
+      }
+    }
+    function circula(b) {
+      mapa.querySelector(".tinta")?.remove();
+      b.insertAdjacentHTML("afterbegin", `<svg class="tinta" viewBox="0 0 270 180" aria-hidden="true"><path d="${trazo(quieto ? PUNTOS : 1)}"/></svg>`);
+      const linea = b.querySelector(".tinta path"), esta = ++vez, t0 = performance.now();
+      if (quieto || !linea)
+        return;
+      requestAnimationFrame(function paso(t) {
+        if (esta !== vez)
+          return;
+        const v = Math.min(1, Math.max(0, (t - t0) / 650));
+        linea.setAttribute("d", trazo(1 + Math.round((PUNTOS - 1) * v * v * (3 - 2 * v))));
+        if (v < 1)
+          requestAnimationFrame(paso);
+      });
+    }
+    function montaLista() {
+      for (const id of IDS_BATALLA) {
+        const d = BATALLAS[id], li = document.createElement("li"), b = document.createElement("button");
+        b.innerHTML = `<b>${d.nombre}</b><span>${d.fecha}</span>${d.lista ? `<img class="ganada" src="${imagen("bandera.png")}" alt="Ganada" hidden>` : "<i>Muy pronto</i>"}`;
+        b.onclick = () => elige(id);
+        li.onpointerenter = li.onpointerleave = (e) => {
+          botones.get(id)?.classList.toggle("mira", e.type === "pointerenter" && e.pointerType === "mouse");
+        };
+        li.append(b);
+        lista.append(li);
+        filas.set(id, li);
+      }
+      hoja.append(lista, jugar);
+    }
+    function elige(id) {
+      elegida = id;
+      const d = BATALLAS[id], b = botones.get(id);
+      for (const grupo of [botones, filas])
+        for (const [k, e] of grupo) {
+          e.classList.toggle("elegida", k === id);
+          (e instanceof HTMLButtonElement ? e : e.querySelector("button"))?.setAttribute("aria-pressed", String(k === id));
+        }
+      if (b)
+        circula(b);
+      detalle.innerHTML = `<p>${d.texto}</p><p><i class="tag ${d.tag}">${TAGS[d.tag]}</i></p>`;
+      filas.get(id)?.append(detalle);
+      jugar.hidden = !esJugable(id);
+      if (!esJugable(id))
+        return;
+      jugar.textContent = gano(id) ? "Jugar otra vez" : "Jugar";
+      jugar.onclick = () => juega(id);
+    }
+    return {
+      abre(g) {
+        if (!botones.size) {
+          monta();
+          montaLista();
+        }
+        ganadas = g;
+        for (const grupo of [botones, filas])
+          for (const [k, e] of grupo) {
+            const f = e.querySelector(".ganada");
+            if (f)
+              f.hidden = !gano(k);
+          }
+        for (const [k, b] of botones)
+          b.setAttribute("aria-label", `${BATALLAS[k].nombre}, ${BATALLAS[k].fecha}${gano(k) ? ", ganada" : BATALLAS[k].lista ? "" : ", muy pronto"}`);
+        elige(elegida);
+        (jugar.hidden ? botones.get(elegida) : jugar)?.focus({ preventScroll: true });
       }
     };
   }
@@ -2385,8 +2555,8 @@ void main(){
   }
 
   // src/intro.ts
-  var RUTA2 = "pruebas/arte/intro-1/";
-  var VERSION3 = 1;
+  var RUTA3 = "pruebas/arte/intro-1/";
+  var VERSION4 = 1;
   var fotos = new Map;
   function foto(n) {
     let p = fotos.get(n);
@@ -2394,7 +2564,7 @@ void main(){
       p = (async () => {
         for (let i = 0;i < 4; i++) {
           const img = new Image;
-          img.src = `${RUTA2}${n}?v=${VERSION3}${i ? `&otra=${i}` : ""}`;
+          img.src = `${RUTA3}${n}?v=${VERSION4}${i ? `&otra=${i}` : ""}`;
           try {
             await img.decode();
             return img;
@@ -2822,6 +2992,10 @@ void main(){
     subtitulo: HTMLElement,
     saltaintro: HTMLButtonElement,
     verintro: HTMLButtonElement,
+    misiones: HTMLElement,
+    mapa: HTMLElement,
+    mision: HTMLElement,
+    altitulo: HTMLButtonElement,
     avanza: HTMLElement,
     dlgbody: HTMLElement,
     dlgbtns: HTMLElement
@@ -2878,7 +3052,7 @@ void main(){
   var musicaDeTurno = () => son.musica(s.turn >= MAX_TURN - 1 || tomados().length ? "marcha" : "calma");
   document.addEventListener("click", (e) => {
     const o = e.target instanceof Element ? e.target : null, b = o?.closest("button");
-    if (o?.closest("#cards,#banderin,#leer,#antes,#luego,.porque,#dlgbtns,#escena,summary"))
+    if (o?.closest("#cards,#banderin,.pieza,#mision li,#leer,#antes,#luego,.porque,#dlgbtns,#escena,summary"))
       son.suena("papel");
     else if (b)
       son.suena("toque");
@@ -3592,23 +3766,30 @@ void main(){
     const f = FICHAS[k];
     return `<p>${f.text}</p><p class="src">Fuentes: ${f.src.map((a) => a[1] ? `<a href="${a[1]}" target="_blank" rel="noopener">${a[0]}</a>` : a[0]).join(", ")}</p>`;
   }
-  function ask(html, boton) {
+  function ask(html, boton, otro) {
     return new Promise((res) => {
-      const d = $("dlg"), b = document.createElement("button");
+      const d = $("dlg");
       $("dlgbody").innerHTML = html;
       $("dlgbtns").innerHTML = "";
-      const done = () => {
+      const done = (fueOtro) => {
         d.oncancel = null;
         d.close();
-        res();
+        res(fueOtro);
       };
-      b.textContent = boton;
-      b.className = "main";
-      b.onclick = done;
-      $("dlgbtns").append(b);
+      const pon = (texto, esOtro) => {
+        const b = document.createElement("button");
+        b.textContent = texto;
+        if (!esOtro)
+          b.className = "main";
+        b.onclick = () => done(esOtro);
+        $("dlgbtns").append(b);
+      };
+      pon(boton, false);
+      if (otro)
+        pon(otro, true);
       d.oncancel = (e) => {
         e.preventDefault();
-        done();
+        done(false);
       };
       d.showModal();
       if (d.querySelector("summary"))
@@ -4035,7 +4216,9 @@ void main(){
       commit();
   }
   document.addEventListener("keydown", (e) => {
-    if ($("dlg").open || !$("portada").hidden)
+    if (!$("misiones").hidden && !$("dlg").open && e.key === "Escape")
+      return aPortada();
+    if ($("dlg").open || !$("portada").hidden || !$("misiones").hidden)
       return;
     if (e.key === "Escape" && !$("volumen").hidden) {
       abreVolumen(false);
@@ -4140,9 +4323,10 @@ void main(){
     if (!over.win) {
       son.remate("derrota");
       await celebrar(haitianas());
-      await ask(`<h2>Santiago ha caído</h2><p>${over.why === "ciudad" ? "Una unidad haitiana entró en la ciudad." : "El ejército haitiano tomó dos fuertes."} No fue lo que pasó en 1844: la línea aguantó.</p><p><b>Consejo:</b> deja los cañones en los fuertes, espera a que las columnas se acerquen a 2 casillas y guarda la reserva para tapar huecos.</p>${comparar(over)}${despues()}${pendientes()}`, "Volver a intentar");
-      return start(false);
+      const alMapa = await ask(`<h2>Santiago ha caído</h2><p>${over.why === "ciudad" ? "Una unidad haitiana entró en la ciudad." : "El ejército haitiano tomó dos fuertes."} No fue lo que pasó en 1844: la línea aguantó.</p><p><b>Consejo:</b> deja los cañones en los fuertes, espera a que las columnas se acerquen a 2 casillas y guarda la reserva para tapar huecos.</p>${comparar(over)}${despues()}${pendientes()}`, "Volver a intentar", "Ver el mapa");
+      return alMapa ? aMapa() : start(false);
     }
+    gana("santiago");
     if (over.why === "tiempo")
       $("clock").textContent = "5:00 p. m.";
     const c = await escena("tregua", haitianas());
@@ -4153,8 +4337,8 @@ void main(){
     await celebrar(s.units);
     const nota = c === "hoja" ? "<p>Mostraste la hoja falsa. Es lo que se cuenta que hicieron en 1844.</p>" : c === "sinhoja" ? "<p>No mostraste la hoja falsa. Se cuenta que en 1844 sí lo hicieron.</p>" : "";
     const rank = !s.lost ? "Ni una sola unidad perdida, como en el parte de Imbert." : s.lost <= 3 ? "Una defensa firme." : "Ganaste, pero a un precio alto.";
-    await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p>${nota}${comparar(over)}${despues()}${pendientes()}`, "Jugar otra vez");
-    start(false);
+    await ask(`<h2>¡Santiago resiste!</h2><p><b>${rank}</b></p>${nota}${comparar(over)}${despues()}${pendientes()}`, "Ver el mapa");
+    aMapa();
   }
   async function start(first) {
     s = create();
@@ -4192,6 +4376,45 @@ void main(){
     espera();
     panel();
   }
+  function muestra(p) {
+    $("portada").hidden = p !== "portada";
+    $("misiones").hidden = p !== "misiones";
+    document.querySelectorAll("header,main").forEach((e) => e.toggleAttribute("inert", p !== "batalla"));
+    paisaje.tapa(p !== "portada");
+    if (p !== "batalla") {
+      son.campo(false);
+      son.musica("recuerdo");
+    }
+  }
+  var ganadas = leeGanadas(guardado("ganadas"));
+  function gana(b) {
+    ganadas.add(b);
+    guarda("ganadas", JSON.stringify([...ganadas]));
+  }
+  var empezada = false;
+  var EMPIEZA = {
+    santiago: () => {
+      const primera = !empezada;
+      empezada = true;
+      return start(primera);
+    }
+  };
+  var mapa = crearMapa({ mapa: $("mapa"), hoja: $("mision") }, calm, (b) => {
+    muestra("batalla");
+    EMPIEZA[b]();
+  });
+  function aMapa() {
+    muestra("misiones");
+    mapa.abre(ganadas);
+  }
+  function aPortada() {
+    muestra("portada");
+    $("jugar").focus({ preventScroll: true });
+  }
+  $("altitulo").onclick = aPortada;
+  var paisaje = crearPortada($("cielo"), lienzo($("cielo")), calm, (c) => {
+    $("banderin").style.cssText = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px`;
+  });
   var pulsa = (b) => new Promise((r) => {
     b.addEventListener("click", () => r(), { once: true });
   });
@@ -4205,10 +4428,7 @@ void main(){
   }
   var PARTES = { casa: $("intro"), chispas: $("lumbre"), letra: $("subtitulo"), saltar: $("saltaintro") };
   async function portada() {
-    const deBatalla = document.querySelectorAll("header,main"), b = $("banderin");
-    const paisaje = crearPortada($("cielo"), lienzo($("cielo")), calm, (c) => {
-      b.style.cssText = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px`;
-    });
+    const b = $("banderin");
     $("opciones").onclick = () => void opciones();
     b.onclick = () => void ask(fichaHTML("bandera"), "Cerrar");
     const titulo = (si, va = 0) => {
@@ -4237,12 +4457,8 @@ void main(){
       titulo(true);
     $("jugar").focus({ preventScroll: true });
     son.prepara();
+    $("jugar").onclick = aMapa;
     $("verintro").onclick = () => void intro().then(() => $("verintro").focus({ preventScroll: true }));
-    await pulsa($("jugar"));
-    paisaje.cierra();
-    $("portada").hidden = true;
-    deBatalla.forEach((e) => e.removeAttribute("inert"));
-    return start(true);
   }
   portada();
   window.__game = { get s() {
