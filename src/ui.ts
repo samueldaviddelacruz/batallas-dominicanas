@@ -4,7 +4,7 @@ import type { GameEvent, HaitianUnit, Outcome, Pos, State, Step, Tile, Unit, Uni
 import { ESCENAS, FICHAS, FRASES, REAL, TAGS, VOCES } from './datos';
 import type { EscenaInicial, Ficha, FichaId, FraseId, Linea, Movimiento, Ramal, VozId } from './datos';
 import { crearCampo } from './campo';
-import type { Actor, Efecto, Figura, Gesto, Habla, Marcas, Punto, Reparto, Toma } from './campo';
+import type { Actor, Efecto, Figura, Gesto, Habla, Marcas, Punto, Reparto, Toma, Toque } from './campo';
 import { crearSonido, leeVolumen } from './sonido';
 import { crearPortada } from './portada';
 import { paraIntro, preparaIntro, verIntro } from './intro';
@@ -77,6 +77,9 @@ const wide = matchMedia('(min-width: 800px) and (min-height: 501px)');
 let cuenta = { metralla: 0, carga: 0 }; // para comparar con la batalla real
 let senal: { readonly id: number; readonly turno: number } | null = null; // el cañón que Toño señala, hasta que dispare o acabe el turno
 let asoma: Orden | null = null; // orden del menú que solo se está mirando
+/** Lo que haría un clic donde está el ratón: ir a una casilla o elegir un ataque desde `to`. */
+type Apunte = { readonly hace: 'ir'; readonly to: Pos } | { readonly hace: 'atacar'; readonly to: Pos; readonly foe: Unit };
+let apunte: Apunte | null = null;
 let visible: FichaId | null = null; // ficha en el panel lateral
 const dicho = new Set<EscenaInicial | FraseId>(); // escenas y frases ya vistas: no se repiten al reintentar
 /** La escena en curso, o nada: fuera de una escena no hay actores ni quien hable. */
@@ -94,6 +97,8 @@ const musicaDeTurno = (): void => son.musica(s.turn >= E.MAX_TURN - 1 || tomados
 document.addEventListener('click', e => {
   const o = e.target instanceof Element ? e.target : null, b = o?.closest('button');
   if (o?.closest('#cards,#banderin,#leer,#antes,#luego,.porque,#dlgbtns,#escena,summary')) son.suena('papel'); else if (b) son.suena('toque');
+  // Pulsado con el ratón (detail > 0), el botón no se queda con el teclado: si no, Enter lo repetiría en vez de confirmar el plan.
+  if (e.detail > 0 && b?.closest('header,#wrap,#panel')) b.blur();
 }, true); // antes que nadie: los botones de las escenas detienen el toque
 
 /* ---------- Dibujo ---------- */
@@ -181,7 +186,18 @@ function marcasDeSenal(): Marcas | null {
   if (!u || u.done) return null;
   return { fuego: new Set(), metralla: zones({ fase: 'unidad', orden: null, u, reach: [] }).grape, pequenas: true, blancos: [], pasos: [], marcos: [{ p: u, col: '#f5d547', ancho: 4 }] };
 }
+/** Lo que está bajo el ratón y, si es un ataque, desde dónde saldría. */
+function marcasDeApunte(p: Plan): Partial<Marcas> {
+  if (!apunte) return {};
+  const { to } = apunte;
+  if (apunte.hace === 'ir') return { apuntada: to };
+  const aqui = destino(p) ?? p.u;
+  return { apuntada: apunte.foe, ...(clave(aqui) === clave(to) ? {} : { marcos: [...marcas(p).marcos, { p: to, col: '#f5d547', ancho: 3 }] }) };
+}
 function draw(): void {
+  const antes = apunte; apunte = queHaria();
+  const pelea = apunte?.hace === 'atacar' ? apunte : null, era = antes?.hace === 'atacar' ? antes : null;
+  if (pelea?.foe !== era?.foe || pelea && era && clave(pelea.to) !== clave(era.to)) informa(); // el panel dice lo mismo que se resalta
   const m = mirado(), p = plan(), lost = tomados(), vista = p && ordenVista(p), aTiro = p && (vista ? alcanza(s, p.u, p.reach, vista) : hittable(p));
   campo.pinta({
     piezas: [...s.units, ...ghosts.values()].map(u => ({
@@ -189,9 +205,9 @@ function draw(): void {
       p: pos.get(u.id) ?? (p && p.u === u && !ocupado() ? destino(p) : null) ?? u,
       // Con una unidad elegida, se apagan los enemigos que no puede atacar.
       tenue: !ocupado() && !gestos.has(u.id) && (u.side === 'dr' ? u.done : !!aTiro && !aTiro.includes(u)), lista: u.side === 'dr' && !u.done && !ocupado(),
-      barra: u === p?.u || u === m?.foe || !!aTiro && aTiro.includes(u),
+      barra: u === p?.u || u === m?.foe || !!aTiro && aTiro.includes(u), brilla: u === pelea?.foe,
     })),
-    marcas: p ? marcas(p) : m ? marcasDe(m.foe) : marcasDeSenal(), escena: reparto, efectos: fx, temblor: shake,
+    marcas: p ? { ...marcas(p), ...marcasDeApunte(p) } : m ? marcasDe(m.foe) : marcasDeSenal(), escena: reparto, efectos: fx, temblor: shake,
     fuertes: E.FORTS.map(f => ({ p: f, nombre: f.name, tomado: lost.includes(f) })),
   });
   colocar(); bocadillo(); ponMenu();
@@ -614,7 +630,7 @@ function bestTile({ u, reach }: Plan, d: Unit): Step | null {
   }
   return best && best.t;
 }
-/* El menú de la unidad elegida. En pantallas anchas va junto a ella y, al tocar una orden, se encoge a su nombre.
+/* El menú de la unidad elegida. En pantallas anchas va junto a ella y, al tocar una orden, se encoge a un botón para volver.
    En el teléfono taparía las casillas: va en el panel, en el sitio del aviso de fichas, para que el mapa no cambie de tamaño. */
 function menu(): void {
   const el = $('ordenes'), p = estado.fase === 'unidad' ? estado : null;
@@ -624,7 +640,7 @@ function menu(): void {
   const casa = $(wide.matches ? 'wrap' : 'ficha');
   if (el.parentElement !== casa) { casa.append(el); el.removeAttribute('style'); el.classList.remove('lejos'); }
   // En el panel quedan todas a la vista; tocar la elegida la suelta.
-  el.innerHTML = p.orden && wide.matches ? `<button data-o="" aria-label="${nombreDe(p.orden)}: volver a las órdenes">${nombreDe(p.orden)} <i>✕</i></button>`
+  el.innerHTML = p.orden && wide.matches ? `<button data-o="" aria-label="${nombreDe(p.orden)}: volver a las órdenes" title="Volver a las órdenes"><i class="ico volver"></i><span>Volver</span></button>`
     : ordenesDe(s, p.u, p.reach).map(o => `<button data-o="${o.id === p.orden ? '' : o.id}" class="${o.hay ? '' : 'nadie'}"${wide.matches ? '' : ` aria-pressed="${o.id === p.orden}"`}>${o.nombre}${o.nota ? `<small>${o.nota}</small>` : ''}</button>`).join('') + '<button data-o="esperar">Esperar</button>';
   ponMenu();
 }
@@ -698,17 +714,22 @@ function panel(html?: string): void {
   $('attack').hidden = p?.fase !== 'blanco'; $('wait').hidden = p?.fase !== 'destino'; $('wait').textContent = p && seMueve(p) ? 'Mover aquí' : 'Esperar'; $('cancel').hidden = !p && !m; $('cancel').textContent = !m ? 'Cancelar' : m.mia ? 'Volver a tu unidad' : 'Cerrar'; $('end').hidden = !!p || !!m;
   $('undo').hidden = !s.moves.length || (estado.fase !== 'espera' && estado.fase !== 'unidad');
   $('end').disabled = $('cards').disabled = ocupado(); $('end').className = left ? '' : 'main'; $('end').textContent = left && !ocupado() ? `Terminar turno (${left} sin actuar)` : 'Terminar turno';
+  apunte = queHaria(); informa(html);
+  menu(); fichas(); draw();
+}
+function informa(html?: string): void {
+  const p = plan(), m = mirado(), left = s.units.filter(o => o.side === 'dr' && !o.done).length;
+  const pelea = apunte?.hace === 'atacar' ? apunte : p?.fase === 'blanco' ? p : null;
   if (html) $('info').innerHTML = html;
-  else if (p?.fase === 'blanco') {
-    const { u, foe: d } = p, f = E.forecast(s, u, p.to, d);
-    $('info').innerHTML = duelo(u, d, f.dmg, f.counter) + `<p>Haces ${f.dmg} de daño${f.dmg >= d.hp ? ' y rompes la unidad' : ''}. ${f.counter ? `Recibes ${f.counter}.` : 'No hay respuesta.'}</p>` +
+  else if (p && pelea) {
+    const { u } = p, { foe: d, to } = pelea, f = E.forecast(s, u, to, d);
+    $('info').innerHTML = (pelea === apunte ? '<p class="clave"><b>Haz clic para elegir este ataque.</b></p>' : '') + duelo(u, d, f.dmg, f.counter) + `<p>Haces ${f.dmg} de daño${f.dmg >= d.hp ? ' y rompes la unidad' : ''}. ${f.counter ? `Recibes ${f.counter}.` : 'No hay respuesta.'}</p>` +
       (f.charge ? '<p>Carga de los andulleros.</p>' : '') + (f.grape ? `<p>Metralla${f.splash.length ? `: también hiere a ${f.splash.length} más` : ''}.</p>` : u.type === 'art' ? '<p>Bala: de lejos hace poco daño.</p>' : '');
   } else if (p) $('info').innerHTML = describe(p.u, p);
   else if (m) $('info').innerHTML = (m.mia ? '<p>Fuera del alcance de tu unidad.</p>' : '') + describe(m.foe);
   else if (ocupado()) $('info').innerHTML = '<p>Turno haitiano…</p>';
   else $('info').innerHTML = `<p><b>Tu turno.</b> Resiste hasta las 5:00 p. m.</p><p>${left ? `Toca una unidad con flecha amarilla (${left} por actuar).` : 'Todas tus unidades actuaron. Termina el turno.'}</p><p>Pierdes si entran en Santiago o toman dos fuertes.</p><p class="${tomados().length ? 'peligro' : ''}">Fuertes tomados: ${tomados().length} de 2</p>`;
   $('info').querySelectorAll<HTMLCanvasElement>('canvas[data-u]').forEach(c => { const u = E.byId(s, Number(c.dataset.u)); if (u) campo.busto(lienzo(c), u); });
-  menu(); fichas(); draw();
 }
 async function commit() {
   if (estado.fase !== 'destino' && estado.fase !== 'blanco') return;
@@ -730,22 +751,44 @@ async function deshacer(): Promise<void> {
   panel();
   if (u) void mirar(u);
 }
-/* Un toque en el mapa: vale la figura que está ahí y, si no hay, la casilla del suelo. */
-function tocar(figura: Unit | null, suelo: Pos | null, justo: boolean): void {
-  if (ocupado()) return;
-  const p = plan();
+/** La casilla que vale en un toque: la de la figura que está ahí y, si no hay, la del suelo. */
+function senala(p: Plan | null, { u, casilla, justo }: Toque): Pos | null {
   // Junto a una figura, pero no encima, manda la casilla a la que se puede ir.
-  if (!justo && p && suelo && p.reach.some(t => t.x === suelo.x && t.y === suelo.y)) figura = null;
-  const c = figura ? (p && p.u === figura ? destino(p) ?? figura : figura) : suelo;
+  if (!u || !justo && p && casilla && p.reach.some(t => t.x === casilla.x && t.y === casilla.y)) return casilla;
+  return p?.u === u ? destino(p) ?? u : u;
+}
+/** Desde dónde atacaría la unidad elegida a ese enemigo, si lo alcanza. */
+function desdeDonde(p: Plan, foe: Unit): Pos | null {
+  const to = destino(p);
+  return to && E.targets(s, p.u, to).includes(foe) ? to : bestTile(p, foe);
+}
+function queHaria(): Apunte | null {
+  const p = ocupado() ? null : plan(), t = p && campo.bajoRaton(), c = t && senala(p, t); if (!c) return null;
+  const o = E.unitAt(s, c.x, c.y), orden = ordenVista(p), to = destino(p);
+  if (o?.side === 'ht') {
+    const desde = p.fase === 'blanco' && p.foe === o ? null : desdeDonde(p, o); // el que ya está elegido no se vuelve a ofrecer
+    return desde && { hace: 'atacar', to: { x: desde.x, y: desde.y }, foe: o };
+  }
+  // Con otra orden, las casillas adonde ir no están marcadas.
+  if (o || orden && orden !== 'mover' || to && clave(to) === clave(c)) return null;
+  return p.reach.some(r => clave(r) === clave(c)) ? { hace: 'ir', to: { x: c.x, y: c.y } } : null;
+}
+function elige({ u, reach }: Plan, a: Apunte): void {
+  estado = a.hace === 'ir' ? { fase: 'destino', u, reach, to: a.to } : { fase: 'blanco', u, reach, to: a.to, foe: a.foe };
+  panel();
+}
+/* Un toque en el mapa. */
+function tocar(toque: Toque): void {
+  if (ocupado()) return;
+  const p = plan(), c = senala(p, toque);
   if (!c) return;
   son.suena('toque', { fuerza: 0.7 });
   const { x, y } = c, o = E.unitAt(s, x, y);
   if (p?.fase === 'unidad' && p.orden && o === p.u) { estado = { ...p, orden: null }; return panel(); } // tocar la unidad devuelve el menú
   if (p && o && o.side === 'ht') {
     if (p.fase === 'blanco' && p.foe === o) return void commit();
-    const { u, reach } = p, to = destino(p), t = to && E.targets(s, u, to).includes(o) ? to : bestTile(p, o);
-    if (t) { estado = { fase: 'blanco', u, reach, to: { x: t.x, y: t.y }, foe: o }; return panel(); }
-    return mirarEnemigo(o, u);
+    const to = desdeDonde(p, o);
+    return to ? elige(p, { hace: 'atacar', to: { x: to.x, y: to.y }, foe: o }) : mirarEnemigo(o, p.u);
   }
   if (o && o.side === 'dr' && o !== p?.u) {
     if (o.done) { espera(); return panel(describe(o)); }
@@ -756,7 +799,7 @@ function tocar(figura: Unit | null, suelo: Pos | null, justo: boolean): void {
   }
   if (p && p.reach.some(t => t.x === x && t.y === y)) {
     if (p.fase === 'destino' && p.to.x === x && p.to.y === y) return void commit();
-    estado = { fase: 'destino', u: p.u, reach: p.reach, to: { x, y } }; return panel();
+    return elige(p, { hace: 'ir', to: { x, y } });
   }
   if (o?.side === 'ht') return mirado()?.foe === o ? cancelar() : mirarEnemigo(o, mirado()?.mia ?? null);
   espera();
@@ -790,10 +833,17 @@ $('volefe').oninput = () => cambia({ efectos: Number($('volefe').value) });
 $('volefe').onchange = () => { son.suena('fusil'); }; // para oír cómo queda
 $('callar').onclick = () => cambia({ mudo: !son.vol.mudo });
 document.addEventListener('pointerdown', e => { if (e.target instanceof Element && !e.target.closest('#volumen,#mute,#dlg')) abreVolumen(false); });
+/** Enter hace lo que se ve resaltado y, si no hay nada bajo el ratón, confirma el plan. */
+function confirma(e: KeyboardEvent): void {
+  if (e.target instanceof Element && e.target.closest('button,a,input')) return; // quien llega a un botón con el teclado, lo pulsa
+  const p = plan(); if (!p || e.repeat) return;
+  if (apunte) { son.suena('toque', { fuerza: 0.7 }); elige(p, apunte); } else void commit();
+}
 document.addEventListener('keydown', e => {
   if ($('dlg').open || !$('portada').hidden) return;
   if (e.key === 'Escape' && !$('volumen').hidden) { abreVolumen(false); $('mute').focus(); return; }
   if (e.key === 'Escape' && (plan() || mirado())) cancelar();
+  if (e.key === 'Enter' && !ocupado()) confirma(e);
   if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey) { e.preventDefault(); void deshacer(); }
 });
 

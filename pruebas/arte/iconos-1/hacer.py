@@ -1,5 +1,5 @@
-"""Arma iconos.png: 8 iconos de 32 x 32 en fila: acercar, alejar, ver todo, desde arriba, diagonal, fichas, sonido, sin sonido.
-La lupa, el mapa, los papeles y la corneta son de PixelLab; los signos y los dos tableros se dibujan aquí. Uso: python3 hacer.py"""
+"""Arma iconos.png: 9 iconos de 32 x 32 en fila: acercar, alejar, ver todo, desde arriba, diagonal, fichas, sonido, sin sonido, volver.
+La lupa, el mapa, los papeles y la corneta son de PixelLab; los signos, los dos tableros y la flecha se dibujan aquí. Uso: python3 hacer.py"""
 import os
 from PIL import Image, ImageDraw
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -42,6 +42,20 @@ def mudo():
     for k in range(26):
         d.rectangle((3 + k, 2 + k, 5 + k, 3 + k), fill=ROJO)
     return g
-o = Image.new('RGBA', (32 * 8, 32))
-for k, i in enumerate((lupa(True), lupa(False), abre('mapa'), arriba(), diagonal(), abre('fichas'), abre('corneta'), mudo())): o.alpha_composite(i, (k * 32, 0))
+def volver():
+    # flecha que da la vuelta hacia la izquierda, con borde negro y una luz arriba
+    i = Image.new('RGBA', (32, 32)); p = i.load()
+    def dentro(x, y):
+        punta = 3 <= x <= 12 and abs(y + .5 - 11.5) <= x - 2.5
+        recta = 12 < x <= 19 and (9 <= y <= 13 or 21 <= y <= 25)
+        vuelta = x > 19 and 3.5 ** 2 <= (x - 19.5) ** 2 + (y + .5 - 17.5) ** 2 <= 8.3 ** 2
+        return punta or recta or vuelta
+    lleno = {(x, y) for x in range(32) for y in range(32) if dentro(x, y)}
+    for x, y in lleno:
+        for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if q not in lleno: p[q] = (0, 0, 0, 255)
+    for x, y in lleno: p[x, y] = (200, 32, 47, 255) if (x, y - 1) not in lleno or (x, y - 2) not in lleno else (122, 28, 38, 255)
+    return i
+o = Image.new('RGBA', (32 * 9, 32))
+for k, i in enumerate((lupa(True), lupa(False), abre('mapa'), arriba(), diagonal(), abre('fichas'), abre('corneta'), mudo(), volver())): o.alpha_composite(i, (k * 32, 0))
 o.save(os.path.join(AQUI, 'iconos.png'))

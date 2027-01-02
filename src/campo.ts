@@ -19,6 +19,8 @@ export interface Pieza {
   readonly lista: boolean;
   /** Enseña la barra aunque esté entera: elegida, mirada o al alcance. */
   readonly barra?: boolean;
+  /** Se aclara: está bajo el ratón y un clic la elegiría como blanco. */
+  readonly brilla?: boolean;
   /** Hacia dónde mira, si no es hacia el enemigo. */
   readonly rumbo?: Pos | undefined;
   /** Qué cuadro de sus movimientos se ve; sin esto, está de pie. */
@@ -48,6 +50,8 @@ export interface Marcas {
   readonly fuego: ReadonlySet<E.Clave>;
   readonly metralla: ReadonlySet<E.Clave>;
   readonly pasos: readonly Pos[];
+  /** La casilla bajo el ratón, si un clic haría algo en ella. */
+  readonly apuntada?: Pos;
   /** En los cañones, la marca de mover es pequeña para no tapar el alcance. */
   readonly pequenas: boolean;
   readonly marcos: readonly Marco[];
@@ -212,9 +216,14 @@ export interface Campo {
   busto(g: CanvasRenderingContext2D, u: Unit): void;
   /** Dibuja el retrato de quien habla. */
   retrato(g: CanvasRenderingContext2D, k: VozId): void;
+  /** Lo que tocaría un clic donde está el ratón. Nada si no está en el mapa, si arrastra o si se juega con el dedo. */
+  bajoRaton(): Toque | null;
   /** Centro, coronilla y pies de lo que hay en un punto, en píxeles del tablero. */
   sitio(p: Pos, u?: Unit): { readonly x: number; readonly arriba: number; readonly abajo: number };
 }
+/** La unidad cuya figura está en un punto, si hay, y la casilla del suelo, si es del mapa.
+    `justo`: el punto cae en el dibujo de la figura, no en el hueco de al lado. */
+export interface Toque { readonly u: Unit | null; readonly casilla: Pos | null; readonly justo: boolean }
 interface Opciones {
   readonly quieto: boolean;
   /** Empezar con la vista desde arriba. */
@@ -223,9 +232,8 @@ interface Opciones {
   readonly botones: { readonly todo: HTMLButtonElement; readonly menos: HTMLButtonElement; readonly mas: HTMLButtonElement; readonly vista: HTMLButtonElement };
   /** Hay que volver a dibujar: cambió la cámara o se movió el agua, el viento o quien respira. */
   readonly repinta: () => void;
-  /** Se tocó el tablero: la unidad cuya figura está ahí, si hay, y la casilla del suelo, si es del mapa.
-      `justo`: el toque cayó en el dibujo de la figura, no en el hueco de al lado. */
-  readonly toque: (u: Unit | null, casilla: Pos | null, justo: boolean) => void;
+  /** Se tocó el tablero. */
+  readonly toque: (t: Toque) => void;
   /** Dónde se centra la vista al abrir, si el mapa no cabe entero. */
   readonly inicio: () => readonly Pos[];
 }
@@ -407,7 +415,7 @@ export function crearCampo(cv: HTMLCanvasElement, pantalla: CanvasRenderingConte
   }
 
   /* ---------- Marcas sobre el suelo ---------- */
-  function marcar({ fuego, metralla, pasos, pequenas, marcos }: Marcas): void {
+  function marcar({ fuego, metralla, pasos, apuntada, pequenas, marcos }: Marcas): void {
     const casilla = (p: Pos): Esquinas => { const q = gira(p); return cara(q.x, q.y, nivel(q.x, q.y)); };
     const zona = (set: ReadonlySet<E.Clave>, relleno: string, borde: string): void => {
       const mias = new Set([...set].map(k => { const q = gira(E.deClave(k)); return E.clave(q.x, q.y); }));
@@ -426,7 +434,9 @@ export function crearCampo(cv: HTMLCanvasElement, pantalla: CanvasRenderingConte
       g.fillStyle = pequenas ? 'rgba(255,255,255,.75)' : 'rgba(255,255,255,.4)'; g.fill();
       if (!pequenas) { g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 1; g.stroke(); }
     });
-    marcos.forEach(({ p, col, ancho }) => { traza(casilla(p)); g.strokeStyle = 'rgba(20,28,24,.55)'; g.lineWidth = ancho + 2; g.stroke(); g.strokeStyle = col; g.lineWidth = ancho; g.stroke(); });
+    const marco = ({ p, col, ancho }: Marco): void => { traza(casilla(p)); g.strokeStyle = 'rgba(20,28,24,.55)'; g.lineWidth = ancho + 2; g.stroke(); g.strokeStyle = col; g.lineWidth = ancho; g.stroke(); };
+    marcos.forEach(marco);
+    if (apuntada) { traza(casilla(apuntada)); g.fillStyle = 'rgba(255,255,255,.4)'; g.fill(); marco({ p: apuntada, col: '#1c4a86', ancho: 3 }); }
   }
 
   /* ---------- Plantas ---------- */
@@ -496,7 +506,9 @@ export function crearCampo(cv: HTMLCanvasElement, pantalla: CanvasRenderingConte
     if (!agua && u.type === 'cav') sombra(X, Y, [9, 14, 17, 19, 20, 20, 19, 17, 14, 9], 9);
     else if (!agua && u.type !== 'art') sombra(X, Y, SOMBRA, 4);
     const h = hondo ? m.h - m.sobra - hondo : m.h;
-    g.drawImage(hoja, col * m.w, fila * m.h, m.w, h, x0, y0 + hondo * s, m.w * s, h * s);
+    const figura = (): void => g.drawImage(hoja, col * m.w, fila * m.h, m.w, h, x0, y0 + hondo * s, m.w * s, h * s);
+    figura();
+    if (o.brilla) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.45; figura(); g.restore(); }
     if (agua) { // ondas alrededor de las piernas, en vez de sombra
       const n = (u.type === 'cav' ? 22 : 13) + Math.floor(vida / 680) % 2, x = Math.round(X), y = Math.round(Y); g.fillStyle = 'rgba(208,224,204,.85)';
       ([[-n, 0, 4], [n - 4, 0, 4], [-n + 3, 2, 6], [n - 9, 2, 6], [-n + 9, 3, 2 * n - 18]] as const).forEach(([a, b, c]) => g.fillRect(x + a * s, y + b * s, c * s, s));
@@ -675,24 +687,26 @@ export function crearCampo(cv: HTMLCanvasElement, pantalla: CanvasRenderingConte
     lupa.clearRect(0, 0, 1, 1); lupa.drawImage(img(hojaDe(u)), respira(u) * m.w + a, lado(u, rumbo) * m.h + b, 1, 1, 0, 0, 1, 1);
     return (lupa.getImageData(0, 0, 1, 1).data[3] ?? 0) > 0;
   }
-  function toca(X: number, Y: number): void {
+  /** Lo que se tocaría en ese punto. */
+  function queHay(X: number, Y: number): Toque {
     const [a, b] = casillaEn(X, Y), x = Math.floor(a), y = Math.floor(b);
     const dentro = x >= PUEBLO && x < VW && y >= 0 && y < VH, casilla = dentro ? { x: y, y: PUEBLO + E.H - 1 - x } : null;
     // Primero las miras: van encima de todo y nunca se tapan entre sí.
     const [blanco] = miras.map(m => ({ u: m.u, d: Math.hypot(m.x - X, m.y - Y) })).filter(m => m.d < Math.min(22, tw * 0.27)).sort((m, n) => m.d - n.d);
-    if (blanco) return op.toque(blanco.u, null, true);
+    if (blanco) return { u: blanco.u, casilla: null, justo: true };
     // Desde arriba, cada casilla es de quien está en ella.
     if (plano) {
       const o = ultimas.find(({ p, caida }) => !caida && casilla && p.x === casilla.x && p.y === casilla.y);
-      return op.toque(o ? o.u : null, casilla, true);
+      return { u: o ? o.u : null, casilla, justo: true };
     }
     // De delante hacia atrás: gana lo que se ve encima. Si el dedo cae en un hueco, vale la figura más cercana al frente.
     const orden = ultimas.filter(o => !o.caida).map(o => ({ o, q: gira(o.p) })).sort((m, n) => n.q.x + n.q.y - m.q.x - m.q.y || n.q.x - m.q.x);
     const encima = orden.find(({ o }) => pintado(o, X, Y)), quien = encima ?? orden.find(({ o }) => { const [l, t, r, m] = silueta(o); return X > l && X < r && Y > t && Y < m; });
-    op.toque(quien ? quien.o.u : null, casilla, !!encima);
+    return { u: quien ? quien.o.u : null, casilla, justo: !!encima };
   }
   // Un dedo toca o arrastra; dos dedos acercan. Un toque que se mueve menos de 8 px sigue siendo un toque.
   const dedos = new Map<number, Par>(); let inicio: Par = [0, 0], arrastra = false;
+  let raton: Par | null = null; // con el dedo no hay nada que resaltar antes de tocar
   const donde = (e: MouseEvent): Par => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   const par = (): { x: number; y: number; d: number } => {
     const [a = inicio, b = inicio] = [...dedos.values()];
@@ -705,6 +719,7 @@ export function crearCampo(cv: HTMLCanvasElement, pantalla: CanvasRenderingConte
     if (dedos.size === 1) { inicio = donde(e); arrastra = false; } else arrastra = true;
   });
   cv.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse') { raton = donde(e); op.repinta(); }
     const v = dedos.get(e.pointerId); if (!v) return;
     const p = donde(e);
     if (dedos.size === 2) {
@@ -714,8 +729,9 @@ export function crearCampo(cv: HTMLCanvasElement, pantalla: CanvasRenderingConte
     if (!arrastra && Math.hypot(p[0] - inicio[0], p[1] - inicio[1]) < 8) return;
     arrastra = true; dedos.set(e.pointerId, p); if (dedos.size === 1) mueve(p[0] - v[0], p[1] - v[1]);
   });
-  cv.addEventListener('pointerup', e => { if (dedos.delete(e.pointerId) && !dedos.size && !arrastra) toca(...inicio); });
-  cv.addEventListener('pointercancel', e => { dedos.delete(e.pointerId); arrastra = true; });
+  cv.addEventListener('pointerup', e => { if (dedos.delete(e.pointerId) && !dedos.size) { if (!arrastra) op.toque(queHay(...inicio)); arrastra = false; } });
+  cv.addEventListener('pointercancel', e => { dedos.delete(e.pointerId); arrastra = dedos.size > 0; });
+  cv.addEventListener('pointerleave', () => { if (raton) { raton = null; op.repinta(); } });
   cv.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = donde(e); zoom(z * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.006), x, y); }, { passive: false });
   op.botones.mas.onclick = () => zoom(z * 1.3); op.botones.menos.onclick = () => zoom(z / 1.3); op.botones.todo.onclick = () => zoom(1); op.botones.vista.onclick = cambia;
   new ResizeObserver(mide).observe(caja);
@@ -729,5 +745,6 @@ export function crearCampo(cv: HTMLCanvasElement, pantalla: CanvasRenderingConte
   }, 85);
   const claves = Object.keys(HOJAS) as Quieta[], movidas = Object.keys(MOVIDAS) as Movida[];
   const listo = Promise.all(claves.map(traer)).then(() => { cargado = true; op.repinta(); movidas.forEach(h => void traer(h).catch(() => { /* sin movimientos, se juega igual */ })); });
-  return { listo, pinta, falta, mueve, retrato, busto, sitio, mide, toma, pon, encuadre, boca };
+  const bajoRaton = (): Toque | null => raton && !arrastra ? queHay(...raton) : null;
+  return { listo, pinta, bajoRaton, falta, mueve, retrato, busto, sitio, mide, toma, pon, encuadre, boca };
 }

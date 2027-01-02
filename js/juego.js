@@ -919,7 +919,7 @@
       }
       g.drawImage(capa.canvas, 0, 0, cv.width / r, cv.height / r);
     }
-    function marcar({ fuego, metralla, pasos, pequenas, marcos }) {
+    function marcar({ fuego, metralla, pasos, apuntada, pequenas, marcos }) {
       const casilla = (p) => {
         const q = gira(p);
         return cara(q.x, q.y, nivel(q.x, q.y));
@@ -953,7 +953,7 @@
           g.stroke();
         }
       });
-      marcos.forEach(({ p, col, ancho }) => {
+      const marco = ({ p, col, ancho }) => {
         traza(casilla(p));
         g.strokeStyle = "rgba(20,28,24,.55)";
         g.lineWidth = ancho + 2;
@@ -961,7 +961,14 @@
         g.strokeStyle = col;
         g.lineWidth = ancho;
         g.stroke();
-      });
+      };
+      marcos.forEach(marco);
+      if (apuntada) {
+        traza(casilla(apuntada));
+        g.fillStyle = "rgba(255,255,255,.4)";
+        g.fill();
+        marco({ p: apuntada, col: "#1c4a86", ancho: 3 });
+      }
     }
     function tapa({ k, x, y }, X, Y, piezas, marcadas) {
       if (plano)
@@ -1049,7 +1056,15 @@
       else if (!agua && u.type !== "art")
         sombra(X, Y, SOMBRA, 4);
       const h = hondo ? m.h - m.sobra - hondo : m.h;
-      g.drawImage(hoja, col * m.w, fila * m.h, m.w, h, x0, y0 + hondo * s, m.w * s, h * s);
+      const figura = () => g.drawImage(hoja, col * m.w, fila * m.h, m.w, h, x0, y0 + hondo * s, m.w * s, h * s);
+      figura();
+      if (o.brilla) {
+        g.save();
+        g.globalCompositeOperation = "lighter";
+        g.globalAlpha = 0.45;
+        figura();
+        g.restore();
+      }
       if (agua) {
         const n = (u.type === "cav" ? 22 : 13) + Math.floor(vida / 680) % 2, x = Math.round(X), y = Math.round(Y);
         g.fillStyle = "rgba(208,224,204,.85)";
@@ -1334,25 +1349,26 @@
       lupa.drawImage(img(hojaDe(u)), respira(u) * m.w + a, lado(u, rumbo) * m.h + b, 1, 1, 0, 0, 1, 1);
       return (lupa.getImageData(0, 0, 1, 1).data[3] ?? 0) > 0;
     }
-    function toca(X, Y) {
+    function queHay(X, Y) {
       const [a, b] = casillaEn(X, Y), x = Math.floor(a), y = Math.floor(b);
       const dentro = x >= PUEBLO && x < VW && y >= 0 && y < VH, casilla = dentro ? { x: y, y: PUEBLO + H - 1 - x } : null;
       const [blanco] = miras.map((m) => ({ u: m.u, d: Math.hypot(m.x - X, m.y - Y) })).filter((m) => m.d < Math.min(22, tw * 0.27)).sort((m, n) => m.d - n.d);
       if (blanco)
-        return op.toque(blanco.u, null, true);
+        return { u: blanco.u, casilla: null, justo: true };
       if (plano) {
         const o = ultimas.find(({ p, caida }) => !caida && casilla && p.x === casilla.x && p.y === casilla.y);
-        return op.toque(o ? o.u : null, casilla, true);
+        return { u: o ? o.u : null, casilla, justo: true };
       }
       const orden = ultimas.filter((o) => !o.caida).map((o) => ({ o, q: gira(o.p) })).sort((m, n) => n.q.x + n.q.y - m.q.x - m.q.y || n.q.x - m.q.x);
       const encima = orden.find(({ o }) => pintado(o, X, Y)), quien = encima ?? orden.find(({ o }) => {
         const [l, t, r, m] = silueta(o);
         return X > l && X < r && Y > t && Y < m;
       });
-      op.toque(quien ? quien.o.u : null, casilla, !!encima);
+      return { u: quien ? quien.o.u : null, casilla, justo: !!encima };
     }
     const dedos = new Map;
     let inicio = [0, 0], arrastra = false;
+    let raton = null;
     const donde = (e) => {
       const b = cv.getBoundingClientRect();
       return [e.clientX - b.left, e.clientY - b.top];
@@ -1375,6 +1391,10 @@
         arrastra = true;
     });
     cv.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse") {
+        raton = donde(e);
+        op.repinta();
+      }
       const v = dedos.get(e.pointerId);
       if (!v)
         return;
@@ -1394,12 +1414,21 @@
         mueve(p[0] - v[0], p[1] - v[1]);
     });
     cv.addEventListener("pointerup", (e) => {
-      if (dedos.delete(e.pointerId) && !dedos.size && !arrastra)
-        toca(...inicio);
+      if (dedos.delete(e.pointerId) && !dedos.size) {
+        if (!arrastra)
+          op.toque(queHay(...inicio));
+        arrastra = false;
+      }
     });
     cv.addEventListener("pointercancel", (e) => {
       dedos.delete(e.pointerId);
-      arrastra = true;
+      arrastra = dedos.size > 0;
+    });
+    cv.addEventListener("pointerleave", () => {
+      if (raton) {
+        raton = null;
+        op.repinta();
+      }
     });
     cv.addEventListener("wheel", (e) => {
       e.preventDefault();
@@ -1428,7 +1457,8 @@
       op.repinta();
       movidas.forEach((h) => void traer(h).catch(() => {}));
     });
-    return { listo, pinta, falta, mueve, retrato, busto, sitio, mide, toma, pon, encuadre, boca };
+    const bajoRaton = () => raton && !arrastra ? queHay(...raton) : null;
+    return { listo, pinta, bajoRaton, falta, mueve, retrato, busto, sitio, mide, toma, pon, encuadre, boca };
   }
 
   // src/sonido.ts
@@ -2836,6 +2866,7 @@ void main(){
   var cuenta = { metralla: 0, carga: 0 };
   var senal = null;
   var asoma = null;
+  var apunte = null;
   var visible = null;
   var dicho = new Set;
   var reparto = null;
@@ -2851,6 +2882,8 @@ void main(){
       son.suena("papel");
     else if (b)
       son.suena("toque");
+    if (e.detail > 0 && b?.closest("header,#wrap,#panel"))
+      b.blur();
   }, true);
   var DETRAS = 9;
   var enLinea = () => s.units.filter((u) => u.side === "dr" && u.y <= DETRAS);
@@ -2973,7 +3006,21 @@ void main(){
       return null;
     return { fuego: new Set, metralla: zones({ fase: "unidad", orden: null, u, reach: [] }).grape, pequenas: true, blancos: [], pasos: [], marcos: [{ p: u, col: "#f5d547", ancho: 4 }] };
   }
+  function marcasDeApunte(p) {
+    if (!apunte)
+      return {};
+    const { to } = apunte;
+    if (apunte.hace === "ir")
+      return { apuntada: to };
+    const aqui = destino(p) ?? p.u;
+    return { apuntada: apunte.foe, ...clave2(aqui) === clave2(to) ? {} : { marcos: [...marcas(p).marcos, { p: to, col: "#f5d547", ancho: 3 }] } };
+  }
   function draw() {
+    const antes = apunte;
+    apunte = queHaria();
+    const pelea = apunte?.hace === "atacar" ? apunte : null, era = antes?.hace === "atacar" ? antes : null;
+    if (pelea?.foe !== era?.foe || pelea && era && clave2(pelea.to) !== clave2(era.to))
+      informa();
     const m = mirado(), p = plan(), lost = tomados(), vista = p && ordenVista(p), aTiro = p && (vista ? alcanza(s, p.u, p.reach, vista) : hittable(p));
     campo.pinta({
       piezas: [...s.units, ...ghosts.values()].map((u) => ({
@@ -2985,9 +3032,10 @@ void main(){
         p: pos.get(u.id) ?? (p && p.u === u && !ocupado() ? destino(p) : null) ?? u,
         tenue: !ocupado() && !gestos.has(u.id) && (u.side === "dr" ? u.done : !!aTiro && !aTiro.includes(u)),
         lista: u.side === "dr" && !u.done && !ocupado(),
-        barra: u === p?.u || u === m?.foe || !!aTiro && aTiro.includes(u)
+        barra: u === p?.u || u === m?.foe || !!aTiro && aTiro.includes(u),
+        brilla: u === pelea?.foe
       })),
-      marcas: p ? marcas(p) : m ? marcasDe(m.foe) : marcasDeSenal(),
+      marcas: p ? { ...marcas(p), ...marcasDeApunte(p) } : m ? marcasDe(m.foe) : marcasDeSenal(),
       escena: reparto,
       efectos: fx,
       temblor: shake,
@@ -3685,7 +3733,7 @@ void main(){
       el.removeAttribute("style");
       el.classList.remove("lejos");
     }
-    el.innerHTML = p.orden && wide.matches ? `<button data-o="" aria-label="${nombreDe(p.orden)}: volver a las órdenes">${nombreDe(p.orden)} <i>✕</i></button>` : ordenesDe(s, p.u, p.reach).map((o) => `<button data-o="${o.id === p.orden ? "" : o.id}" class="${o.hay ? "" : "nadie"}"${wide.matches ? "" : ` aria-pressed="${o.id === p.orden}"`}>${o.nombre}${o.nota ? `<small>${o.nota}</small>` : ""}</button>`).join("") + '<button data-o="esperar">Esperar</button>';
+    el.innerHTML = p.orden && wide.matches ? `<button data-o="" aria-label="${nombreDe(p.orden)}: volver a las órdenes" title="Volver a las órdenes"><i class="ico volver"></i><span>Volver</span></button>` : ordenesDe(s, p.u, p.reach).map((o) => `<button data-o="${o.id === p.orden ? "" : o.id}" class="${o.hay ? "" : "nadie"}"${wide.matches ? "" : ` aria-pressed="${o.id === p.orden}"`}>${o.nombre}${o.nota ? `<small>${o.nota}</small>` : ""}</button>`).join("") + '<button data-o="esperar">Esperar</button>';
     ponMenu();
   }
   var caja = (u, p = u) => {
@@ -3793,11 +3841,20 @@ void main(){
     $("end").disabled = $("cards").disabled = ocupado();
     $("end").className = left ? "" : "main";
     $("end").textContent = left && !ocupado() ? `Terminar turno (${left} sin actuar)` : "Terminar turno";
+    apunte = queHaria();
+    informa(html);
+    menu();
+    fichas();
+    draw();
+  }
+  function informa(html) {
+    const p = plan(), m = mirado(), left = s.units.filter((o) => o.side === "dr" && !o.done).length;
+    const pelea = apunte?.hace === "atacar" ? apunte : p?.fase === "blanco" ? p : null;
     if (html)
       $("info").innerHTML = html;
-    else if (p?.fase === "blanco") {
-      const { u, foe: d } = p, f = forecast(s, u, p.to, d);
-      $("info").innerHTML = duelo(u, d, f.dmg, f.counter) + `<p>Haces ${f.dmg} de daño${f.dmg >= d.hp ? " y rompes la unidad" : ""}. ${f.counter ? `Recibes ${f.counter}.` : "No hay respuesta."}</p>` + (f.charge ? "<p>Carga de los andulleros.</p>" : "") + (f.grape ? `<p>Metralla${f.splash.length ? `: también hiere a ${f.splash.length} más` : ""}.</p>` : u.type === "art" ? "<p>Bala: de lejos hace poco daño.</p>" : "");
+    else if (p && pelea) {
+      const { u } = p, { foe: d, to } = pelea, f = forecast(s, u, to, d);
+      $("info").innerHTML = (pelea === apunte ? '<p class="clave"><b>Haz clic para elegir este ataque.</b></p>' : "") + duelo(u, d, f.dmg, f.counter) + `<p>Haces ${f.dmg} de daño${f.dmg >= d.hp ? " y rompes la unidad" : ""}. ${f.counter ? `Recibes ${f.counter}.` : "No hay respuesta."}</p>` + (f.charge ? "<p>Carga de los andulleros.</p>" : "") + (f.grape ? `<p>Metralla${f.splash.length ? `: también hiere a ${f.splash.length} más` : ""}.</p>` : u.type === "art" ? "<p>Bala: de lejos hace poco daño.</p>" : "");
     } else if (p)
       $("info").innerHTML = describe(p.u, p);
     else if (m)
@@ -3811,9 +3868,6 @@ void main(){
       if (u)
         campo.busto(lienzo(c), u);
     });
-    menu();
-    fichas();
-    draw();
   }
   async function commit() {
     if (estado.fase !== "destino" && estado.fase !== "blanco")
@@ -3845,13 +3899,36 @@ void main(){
     if (u)
       mirar(u);
   }
-  function tocar(figura, suelo, justo) {
+  function senala(p, { u, casilla, justo }) {
+    if (!u || !justo && p && casilla && p.reach.some((t) => t.x === casilla.x && t.y === casilla.y))
+      return casilla;
+    return p?.u === u ? destino(p) ?? u : u;
+  }
+  function desdeDonde(p, foe) {
+    const to = destino(p);
+    return to && targets(s, p.u, to).includes(foe) ? to : bestTile(p, foe);
+  }
+  function queHaria() {
+    const p = ocupado() ? null : plan(), t = p && campo.bajoRaton(), c = t && senala(p, t);
+    if (!c)
+      return null;
+    const o = unitAt(s, c.x, c.y), orden = ordenVista(p), to = destino(p);
+    if (o?.side === "ht") {
+      const desde = p.fase === "blanco" && p.foe === o ? null : desdeDonde(p, o);
+      return desde && { hace: "atacar", to: { x: desde.x, y: desde.y }, foe: o };
+    }
+    if (o || orden && orden !== "mover" || to && clave2(to) === clave2(c))
+      return null;
+    return p.reach.some((r) => clave2(r) === clave2(c)) ? { hace: "ir", to: { x: c.x, y: c.y } } : null;
+  }
+  function elige({ u, reach }, a) {
+    estado = a.hace === "ir" ? { fase: "destino", u, reach, to: a.to } : { fase: "blanco", u, reach, to: a.to, foe: a.foe };
+    panel();
+  }
+  function tocar(toque) {
     if (ocupado())
       return;
-    const p = plan();
-    if (!justo && p && suelo && p.reach.some((t) => t.x === suelo.x && t.y === suelo.y))
-      figura = null;
-    const c = figura ? p && p.u === figura ? destino(p) ?? figura : figura : suelo;
+    const p = plan(), c = senala(p, toque);
     if (!c)
       return;
     son.suena("toque", { fuerza: 0.7 });
@@ -3863,12 +3940,8 @@ void main(){
     if (p && o && o.side === "ht") {
       if (p.fase === "blanco" && p.foe === o)
         return void commit();
-      const { u, reach } = p, to = destino(p), t = to && targets(s, u, to).includes(o) ? to : bestTile(p, o);
-      if (t) {
-        estado = { fase: "blanco", u, reach, to: { x: t.x, y: t.y }, foe: o };
-        return panel();
-      }
-      return mirarEnemigo(o, u);
+      const to = desdeDonde(p, o);
+      return to ? elige(p, { hace: "atacar", to: { x: to.x, y: to.y }, foe: o }) : mirarEnemigo(o, p.u);
     }
     if (o && o.side === "dr" && o !== p?.u) {
       if (o.done) {
@@ -3886,8 +3959,7 @@ void main(){
     if (p && p.reach.some((t) => t.x === x && t.y === y)) {
       if (p.fase === "destino" && p.to.x === x && p.to.y === y)
         return void commit();
-      estado = { fase: "destino", u: p.u, reach: p.reach, to: { x, y } };
-      return panel();
+      return elige(p, { hace: "ir", to: { x, y } });
     }
     if (o?.side === "ht")
       return mirado()?.foe === o ? cancelar() : mirarEnemigo(o, mirado()?.mia ?? null);
@@ -3950,6 +4022,18 @@ void main(){
     if (e.target instanceof Element && !e.target.closest("#volumen,#mute,#dlg"))
       abreVolumen(false);
   });
+  function confirma(e) {
+    if (e.target instanceof Element && e.target.closest("button,a,input"))
+      return;
+    const p = plan();
+    if (!p || e.repeat)
+      return;
+    if (apunte) {
+      son.suena("toque", { fuerza: 0.7 });
+      elige(p, apunte);
+    } else
+      commit();
+  }
   document.addEventListener("keydown", (e) => {
     if ($("dlg").open || !$("portada").hidden)
       return;
@@ -3960,6 +4044,8 @@ void main(){
     }
     if (e.key === "Escape" && (plan() || mirado()))
       cancelar();
+    if (e.key === "Enter" && !ocupado())
+      confirma(e);
     if (e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
       e.preventDefault();
       deshacer();
