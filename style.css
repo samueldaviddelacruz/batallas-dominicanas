@@ -276,7 +276,7 @@ dialog #volumen{position:static;width:auto;border:0;padding:0;background:none;fi
 #mapa .elegida span{position:absolute;top:calc(50% + 7.8cqw);padding:1px 9px;border:2px solid #5d0f18;border-radius:3px;background:#a11f2c;color:#fff;text-shadow:none;font-size:clamp(15px,2.7cqw,25px);box-shadow:0 2px 4px #0007}
 #mapa .elegida.arriba span{top:auto;bottom:calc(50% + 6.4cqw)}
 .pieza .tinta{position:absolute;z-index:1;width:max(16cqw,calc(var(--ancho)*2.28cqw));pointer-events:none}.tinta path{fill:#a11f2c}
-#mision{position:relative;margin:8px;padding:10px 14px;display:flex;flex-direction:column;gap:10px;min-height:0;border:10px solid transparent;border-image:var(--hoja) 30 fill/30px/0 round}
+#mision{position:relative;margin:8px;padding:10px 14px;display:flex;flex-direction:column;gap:10px;min-height:0;border:10px solid transparent;border-image:var(--hoja) 30 fill/30px/0 round;--liso:linear-gradient(#f6edd6,#f6edd6);background:var(--liso) center/calc(100% - 14px) calc(100% - 50px) no-repeat border-box,var(--liso) center/calc(100% - 50px) calc(100% - 14px) no-repeat border-box}
 #mision ul{flex:1;min-height:0;overflow:auto;margin:0;padding:0;list-style:none}
 #mision li{padding:0 8px;border-bottom:1px solid #b9a47a}#mision li:last-child{border:0}
 #mision li button{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 8px;width:calc(100% + 16px);margin:0 -8px;padding:7px 8px;border:0;border-image:none;background:none;filter:none;color:inherit;text-align:left}
