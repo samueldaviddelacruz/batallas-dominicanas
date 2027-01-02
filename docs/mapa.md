@@ -7,7 +7,7 @@ afirmación más débil. `bun run test` compara esta tabla con `src/misiones.ts`
 |---|---|---|---|
 | `azua` | 19 de marzo de 1844 | Documentado | Clío 118-119 (1962), pp. 3, 9 y 17; *Historia de la República Dominicana* (2009), p. 124. La noche del 19 al 20, Santana se replegó a Sabana Buey y luego a Baní |
 | `santiago` | 30 de marzo de 1844 | Documentado | `docs/santiago-1844-fuentes.md` |
-| `memiso` | 13 de abril de 1844 | Documentado | `docs/memiso-1844-fuentes.md` |
+| `memiso` | Fines de abril de 1844 | En debate | Las pedradas están documentadas; se discute el día. Ver `docs/memiso-1844-fuentes.md` |
 | `carreras` | 21 de abril de 1849 | Documentado | Parte oficial 77 de Santana, citado en Clío 88 (1950), p. 12. Fueron varios combates, del 19 al 22; el principal fue el 21 |
 | `santome` | 22 de diciembre de 1855 | Documentado | Clío 190 (2015), p. 8; [Acento (2026)](https://acento.com.do/opinion/a-171-anos-de-la-batalla-de-santome-9811459.html) |
 

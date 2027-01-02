@@ -1,105 +1,110 @@
-# Acción de El Memiso, 13 de abril de 1844: hechos y fuentes
+# Acción de El Memiso (El Maniel), abril de 1844: hechos y fuentes
 
-Actualizado el 2 de enero de 2027. Investigación previa: la batalla no está hecha y el juego todavía no usa este archivo,
-salvo el texto del mapa (`mapa.md`). Las etiquetas significan lo mismo que en `santiago-1844-fuentes.md`.
+Actualizado el 2 de enero de 2027, después de leer los documentos en los libros digitalizados por la Academia Dominicana de la
+Historia. Investigación previa: la batalla no está hecha; el juego solo usa de aquí el texto del mapa (`mapa.md`). Las etiquetas
+significan lo mismo que en `santiago-1844-fuentes.md`.
 
-No hemos visto ningún documento original ni hemos encontrado un parte de Duvergé. Los documentos de 1844 y 1845 los
-conocemos citados en obras posteriores. Un historiador debe revisar este archivo.
+Leímos los documentos impresos en esos libros, no los manuscritos. No hemos encontrado un parte de Duvergé. Un historiador debe
+revisar este archivo, sobre todo la fecha.
 
 ## Lo que pasó, en corto
 
-Después de la batalla del 19 de marzo, Santana se retiró a Baní y los haitianos ocuparon Azua. El 13 de abril, una columna
-haitiana subió hacia El Maniel (hoy San José de Ocoa). Duvergé, Felipe Alfau y Chery Victoria la esperaban en las lomas
-con pocos hombres, y la rechazaron a pedradas desde lo alto. Santana, sin noticias, escribió al día siguiente que
-suponía perdido el lugar.
+Después de la batalla del 19 de marzo, Santana se retiró a Baní y los haitianos ocuparon Azua. Para llegar a El Maniel (hoy San
+José de Ocoa) enviaron los regimientos 4 y 15. Duvergé y Chery Victoria tenían poco más de cien hombres en las lomas del arroyo
+del Pinal, donde solo se podía subir de uno en uno. Juntaron piedras grandes y se las tiraron cada vez que intentaban subir. Los
+haitianos se retiraron y dejaron muerto a un jefe de batallón.
 
 ## Hechos
 
 | Hecho | Estado | Fuente |
 |---|---|---|
-| El ataque a El Maniel fue el 13 de abril | Documentado | Santana, 14-4-1844: «los haitianos han atacado ayer El Maniel» [AC]; [GA] p. 252 |
-| El encuentro ya se llamaba "del Memiso" en 1844 | Documentado | Saint-Denys [EE] p. 90; [GA] p. 253 |
-| Ganaron los dominicanos y los haitianos se retiraron | Documentado | Santana, 5-5-1844: «se retiró de allí en desorden» [AC]; Saint-Denys [EE]; Victoria [WF] p. 188; [GA] |
-| Se retiraron a Azua | Una sola fuente | Saint-Denys [EE] pp. 90-91 |
-| Mandaba Antonio Duvergé | Documentado | Victoria [WF] p. 187; *El Dominicano*, 1845 [WF] p. 187, nota 139; [GA] p. 253 |
-| Participaron Felipe Alfau y Chery Victoria | Documentado | Alfau: *El Dominicano* y [GA]. Victoria: su declaración y [GA] |
-| Los dominicanos pelearon con piedras | Documentado | Saint-Denys (de oídas), Victoria, *El Dominicano* y [GA]. Ver "En debate" |
-| Estaban en alto | Documentado | Victoria: una colina; *El Dominicano*: «una eminencia bastante ventajosa» [WF] p. 187 |
-| Faltaban víveres y hubo deserción: cinco soldados el día antes | Una sola fuente | Victoria [WF] pp. 187-188 |
-| Victoria repartió cien pesos haitianos y mandó a buscar azúcar y tabaco a su casa | Una sola fuente | Victoria [WF] p. 188 |
-| Había mujeres en las trincheras, que insultaban y tiraban piedras a los haitianos | Una sola fuente, haitiana | Dorvelas-Dorval, oficial haitiano [WF] p. 165. Habla de El Maniel; no sabemos si se refiere a ese día |
-| Se tomó un prisionero, que habló de los planes de Hérard | Una sola fuente | Santana, 5-5-1844, resumido en [AC] |
-| Puestos dominicanos después: cantón en El Portezuelo, avanzada en Cañada Cimarrona y guarnición en el camino de La China | Documentado | Santana, 5-5-1844 [AC]; lo repite [GA] p. 253 |
-| Santana no estuvo | Documentado | Escribe desde Baní, sin detalles, el 14-4-1844 [AC] |
+| Los haitianos atacaron El Maniel y fueron rechazados | Documentado | Santana, 5-5-1844 [GDH] p. 118; Dorval [GDH] p. 384; Victoria [HS] p. 124; Saint-Denys [CC] pp. 125-126 |
+| Los dominicanos pelearon con piedras | Documentado | Victoria, que estuvo; Dorval, oficial haitiano; Saint-Denys, de oídas; *El Dominicano*, 1845 [WF] p. 187 |
+| Las piedras se juntaron antes, para tirarlas cuando el enemigo intentara subir | Una sola fuente | Victoria [HS] p. 124 |
+| La subida era tan estrecha que solo cabía un soldado tras otro | Una sola fuente | Victoria [HS] p. 124. Santana llama al sitio «inaccesible» [GDH] p. 118 |
+| Mandaba el puesto Antonio Duvergé | Documentado | Victoria [HS] pp. 123-124; *El Dominicano* [WF]; [GA] |
+| Participaron Chery Victoria y Felipe Alfau | Documentado | Victoria: [HS] y [GA]. Alfau: *El Dominicano* y [GA]; Santana lo manda a dar los detalles, [GDH] p. 118 |
+| El capitán José María Martínez mandaba a los 40 hombres de El Pinal | Una sola fuente | Victoria [HS] p. 124 |
+| Atacaron los regimientos 4 y 15, de los coroneles Pierre Paul y Brouard | Una sola fuente, haitiana | Dorval [GDH] p. 384 |
+| Murió un jefe haitiano | Documentado | Dorval: Isaac, jefe de batallón del 15. Victoria: un comandante y un sargento primero. Que sean el mismo es deducción nuestra |
+| Había mujeres en las trincheras, que insultaban y tiraban piedras | Una sola fuente, haitiana | Dorval [GDH] p. 384 |
+| El día antes faltaban víveres y desertaron cinco soldados | Una sola fuente | Victoria [HS] p. 124 |
+| Victoria repartió cien pesos haitianos, dos quintales de azúcar y un serón de tabaco | Una sola fuente | Victoria [HS] p. 124 |
+| Hicieron un prisionero, herido en una rodilla | Una sola fuente | Santana [GDH] p. 118 |
+| Después ocuparon El Portezuelo | Documentado | Victoria [HS] p. 124; Santana [GDH] p. 118, que añade una avanzada en Cañada Cimarrona y una guarnición en el camino de La China |
+| Santana no estuvo | Documentado | Escribe desde Baní [GDH] pp. 101 y 118 |
 
-## En debate
+## En debate: la fecha
 
-- **¿Por qué piedras?** García dice que fue por falta de pertrechos. *El Dominicano*, en 1845, dice lo contrario: desde
-  aquella altura tenían «a mengua emplear sus municiones». Es un periódico patriótico y suena a alarde. La escasez de armas
-  en el sur sí consta: el almirante De Moges recoge las quejas de Santana el 1 y 2 de abril ([EE] p. 90).
-- **Fuerza haitiana.** «Algunos centenares» (Saint-Denys, en 1844) o 1,200 (*El Dominicano*, año y medio después).
-- **Fuerza dominicana.** 160 (*El Dominicano*). Victoria dice que reunió 105: unos 40 que encontró y 65 que buscó en los montes.
-  Pueden ser parte de los 160, pero eso es deducción nuestra.
-- **¿Quién era más numeroso?** La misma frase del cónsul aparece con sentidos opuestos: los haitianos eran «superiores en
-  número» en [BE] p. 49 y «no superiores» en [EE] p. 90. Hay que ver la carta. Las demás cifras favorecen a [BE].
-- **¿De quién fue la idea de las piedras?** Victoria se la atribuye. García se la da a Duvergé, que mandaba.
-- **Por qué se fueron los haitianos de Azua.** No fue por esta derrota sola: su ejército sufría deserciones ([PM] p. 8 del PDF)
-  y Hérard fue derrocado. Salieron hacia el 9 de mayo.
+La fecha que se repite es el 13 de abril, pero los documentos apuntan a **finales de abril o principios de mayo**.
+
+- **13 de abril.** Santana escribe el 14 que «los haitianos han atacado ayer El Maniel», sin detalles, y los supone dueños del
+  lugar ([GDH] p. 101). Ese ataque consta. Lo que no consta es que fuera el de las piedras.
+- **30 de abril.** Lo dice García en la nota a esa misma carta cuando publicó los documentos ([GD] p. 21 de la edición de 1994). Pocos
+  años después, en [GA], escribió 13 de abril. No sabemos por qué cambió.
+- **Principios de mayo.** El cónsul, el 17 de mayo, pone El Maniel y El Memiso en «los primeros días de este mes» ([CC] p. 125).
+- **Otros indicios.** Santana da la noticia el 5 de mayo, y al prisionero se lo presentaron el 4. Dorval une el ataque a una
+  carta de Brouard del 26 de abril. Victoria recuerda que al día siguiente, ya en El Portezuelo, vio arder Estebanía y Las Charcas y que
+  esa noche el enemigo dejó Azua, lo que fue hacia el 8 de mayo; pero declaró 17 años más tarde.
+
+Nuestra lectura: quizá hubo dos ataques, uno el 13 y otro hacia el 30, y el de las piedras fue el segundo. Es una deducción.
+
+## En debate: lo demás
+
+- **Fuerza haitiana.** Algunos cientos ([CC] p. 126); 1,200 (*El Dominicano*); 2,700 según una lista que llevaba el comandante
+  muerto ([HS] p. 124), que pudo ser la fuerza de toda la columna y no la que subió.
+- **Fuerza dominicana.** 105 según Victoria (40 más 65), menos cinco desertores. 160 según *El Dominicano*. No sabemos si Alfau
+  trajo más gente.
+- **¿Por qué piedras?** García: por falta de pertrechos. *El Dominicano*: porque desde aquella altura tenían «a mengua emplear sus
+  municiones», que suena a alarde. Victoria: porque eran menos, la subida era estrecha y era el único modo de defenderse.
+- **¿De quién fue la idea?** Victoria se la atribuye. García se la da a Duvergé.
+- **¿Dónde fue?** Victoria dice las lomas del arroyo del Pinal; el cónsul, El Memiso. Hoy El Pinar y El Memizo están a 4 km.
+- **Bajas.** Un comandante y un sargento primero muertos (Victoria); «varios» (Dorval). Ninguna cifra total. Ninguna fuente leída da
+  bajas dominicanas.
+
+## Errores que circulan
+
+- **"Regimientos 4 y 5".** Lo repiten Wikipedia y muchas páginas. Dorval dice 4 y **15**.
+- **La carta del cónsul, "17 de marzo".** Así en [BE] p. 49 y [EE] p. 91. Es del **17 de mayo** ([CC] p. 125).
+- **"No superiores en número".** [EE] p. 90. La carta dice que los haitianos aventajaban en número ([CC] p. 126).
 
 ## Tradición o sin fuente comprobada
 
-- **Regimientos 4 y 5, coroneles Pierre Paul y Auguste Brouard; los acosaron por detrás y los empujaron a los desfiladeros de El
-  Pinar.** Lo repiten muchas páginas casi con las mismas palabras y ninguna cita un documento ([PL], Wikipedia). Price-Mars
-  menciona a Brouard en la ruta de los lagos y en Fuente del Rodeo, no aquí.
+- **Los acosaron por detrás y los empujaron a los desfiladeros de El Pinar.** Muchas páginas; ninguna cita un documento ([PL]).
 - **Troncos, tizones encendidos y machetes; artillería haitiana.** Solo en [AC], sin fuente.
-
-## La fecha de la carta del cónsul
-
-[BE] p. 49 y una nota de [EE] (p. 91) la fechan el 17 de marzo, antes de la batalla de Azua: no puede ser. Lo más probable es el
-17 de abril, porque [EE] cita otra página de una carta del cónsul a Guizot con esa fecha. Falta comprobarlo en el original. [BE]
-también pone en marzo una carta de Santana que [EE] fecha el 2 de mayo.
 
 ## El terreno
 
-- **El lugar.** Hoy existe un paraje, El Memizo, en Estebanía, Azua (18.514, -70.568), según OpenStreetMap. Suponemos que la acción
-  fue por ahí; ninguna fuente de la época señala el punto. [AC] la sitúa en las sierras al norte de Las Charcas.
-- **Vecinos.** El Pinar queda a 4 km al nordeste, La China a unos 5.5 km al noroeste y San José de Ocoa a 7.4 km, en línea recta.
-  Victoria reunió a su gente en "Arroyo del Pinal", que puede ser El Pinar.
-- **Alturas** (SRTM, aproximadas). La llanada al sur está a 100-200 m. El paraje, a unos 530 m. Las lomas cercanas
-  pasan de 850 m. Desde Azua, la columna subía más de 300 m en los últimos 4 o 5 km.
-- **Descripción de la época.** Santana lo llama «inaccesible» [AC].
-- **No sabemos** qué vegetación había, por dónde iba el camino, ni dónde estaban El Portezuelo y Cañada Cimarrona.
+- **Descripción.** Lomas junto a un arroyo, con una subida estrecha y difícil ([HS] p. 124).
+- **El lugar hoy.** El Memizo (18.514, -70.568), a unos 530 m, y El Pinar (18.547, -70.553), según OpenStreetMap. La China queda a unos 5.5 km
+  al noroeste de El Memizo y San José de Ocoa a 7.4, en línea recta. El punto exacto es una suposición.
+- **Alturas** (SRTM, aproximadas). La llanada al sur está a 100-200 m; las lomas cercanas pasan de 850.
+- **No sabemos** qué vegetación había ni por dónde iba el camino.
 
 ## Qué significa para el juego (propuesta, NO hechos)
 
-- **Defensa en altura, no emboscada.** Había puestos avanzados, trincheras según Dorval y preparativos el día antes. Lo que sorprende
-  al enemigo son las piedras, no el encuentro.
-- **Dos partes posibles.** La víspera: gente en los montes, hambre, deserción, piedras que amontonar. Después, el ataque.
-- **Pocos hombres y pocas balas.** Las piedras son el arma principal y necesitan altura en las reglas.
-- **El cierre.** La carta de Santana del 14, que daba el lugar por perdido, leída después de ganar.
-- **Cuidado.** Las cifras van con la etiqueta "En debate" y los regimientos no se nombran como hecho.
-
-## El mapa de batallas
-
-El mapa da la fecha, el lugar aproximado y las pedradas desde lo alto. No dice por qué usaron piedras, ni cuántos eran, porque
-eso está en debate.
+- **Defensa en altura, no emboscada.** Escogieron el sitio y juntaron las piedras el día antes.
+- **La subida estrecha es la mecánica.** El enemigo sube de uno en uno; las piedras caen cada vez que lo intenta.
+- **Dos partes posibles.** La víspera: reunir gente, piedras y comida, y frenar la deserción. Después, el ataque.
+- **Las mujeres en las trincheras** merecen estar, con su etiqueta: las cuenta el enemigo.
+- **Cuidado.** La fecha y las cifras van "En debate".
 
 ## Por conseguir
 
-1. Rodríguez Demorizi, *Hojas de servicio del ejército dominicano*, vol. II (1976), pp. 123-124: declaración completa de Victoria. **La más útil.**
-2. Rodríguez Demorizi, *Guerra dominico-haitiana* (1957), pp. 118-119 (Santana, 5 de mayo) y p. 383 (Dorvelas-Dorval).
-3. *Correspondencia del cónsul de Francia en Santo Domingo*, t. I: la frase «superiores» o «no superiores», y la fecha.
-4. *El Dominicano*, 19 de septiembre de 1845, p. 2.
-5. Madiou, *Histoire d'Haïti* (1843-1846): no lo hemos leído sobre este combate.
-6. Bajas: ninguna fuente leída da muertos ni heridos de ningún bando. Tampoco hora ni duración.
+1. Madiou, *Histoire d'Haïti* (1843-1846): no lo hemos leído sobre este combate.
+2. El original francés de Dorvelas-Dorval (1862): aquí usamos la traducción de [GDH].
+3. Otras hojas de servicios que nombren la acción: solo leímos la de Victoria y los índices.
 
 ## Fuentes
 
+- [HS] Rodríguez Demorizi, [*Hojas de servicios del ejército dominicano*, vol. II](https://catalogo.academiadominicanahistoria.org.do/opac-tmpl/files/libros/RodriguezDemoriziEmilio_HojasDeServicioDelEjercitoDominicano1844-1865V.2.pdf), pp. 123-124. Declaración jurada de Juan Chery Victoria, 1861, a los 65 años.
+- [GDH] Rodríguez Demorizi, [*Guerra dominico-haitiana*](https://catalogo.academiadominicanahistoria.org.do/opac-tmpl/files/libros/RodriguezDemoriziEmilio_GuerraDominicoHaitiana_1957.pdf) (1957). Cartas de Santana, pp. 101 y 118-119; Dorvelas-Dorval, "Campaña del Este en 1844", pp. 383-385.
+- [CC] [*Correspondencia del cónsul de Francia en Santo Domingo*, t. I](https://catalogo.academiadominicanahistoria.org.do/opac-tmpl/files/libros/RodriguezDemoriziEmilio_CorrespondenciaDelConsuldeFranciaEnSantoDomingo1844-1846V.1.pdf), pp. 125-126. Saint-Denys a Guizot, 17-5-1844.
+- [GD] José Gabriel García, [*Guerra de la separación dominicana. Documentos para su historia*](https://catalogo.academiadominicanahistoria.org.do/opac-tmpl/files/libros/GarciaJoseGabriel-GuerradelaSeparacionDominicana-DocumentosparasuHistoria-1994.pdf) (1890; ed. de 1994), pp. 20-21 y 27.
 - [GA] José Gabriel García, [*Compendio de la historia de Santo Domingo*, t. II](https://archive.org/details/compendiodelahi01garcgoog) (1894), pp. 252-253.
-- [WF] Welnel Darío Féliz, "Vicisitudes de la Independencia dominicana", [Clío 200 (2020)](https://catalogo.academiadominicanahistoria.org.do/opac-tmpl/files/ppcodice/Clio-2020-200-141-199.pdf), pp. 141-199. Cita a Victoria, *El Dominicano* y Dorval.
-- [EE] Edwin Espinal Hernández, "¿A machete o a tiro limpio?", [Clío 200 (2020)](https://catalogo.academiadominicanahistoria.org.do/opac-tmpl/files/ppcodice/Clio-2020-200-075-140.pdf), pp. 75-140. Cita al cónsul y a De Moges.
-- [BE] Beras, Clío 118-119 (1962), p. 49. Cita a García y al cónsul.
-- [AC] Juan De la Cruz, [Acento](https://acento.com.do/cultura/reafirmacion-de-la-dominicanidad-en-las-batallas-de-abril-de-1844-y-1849-9662657.html) (2026). Aquí se usa por las cartas de Santana que transcribe.
-- [PM] Jean Price-Mars, [*La République d'Haïti et la République dominicaine*, t. II](https://classiques.uqam.ca/classiques/price_mars_jean/Republique_Haiti_t2/Republique_Haiti_t2.pdf) (1953). No menciona El Memiso.
+- [WF] Welnel Darío Féliz, [Clío 200 (2020)](https://catalogo.academiadominicanahistoria.org.do/opac-tmpl/files/ppcodice/Clio-2020-200-141-199.pdf), pp. 165 y 187-188. Cita *El Dominicano* del 19-9-1845.
+- [EE] Edwin Espinal Hernández, [Clío 200 (2020)](https://catalogo.academiadominicanahistoria.org.do/opac-tmpl/files/ppcodice/Clio-2020-200-075-140.pdf), pp. 90-91.
+- [BE] Beras, Clío 118-119 (1962), p. 49.
+- [AC] Juan De la Cruz, [Acento](https://acento.com.do/cultura/reafirmacion-de-la-dominicanidad-en-las-batallas-de-abril-de-1844-y-1849-9662657.html) (2026).
 - [PL] [Plan Lea](https://planlea.edu.do/2021/04/hoy-se-conmemora-la-batalla-de-el-memiso/) (2021), ejemplo de la versión que circula.
 - Alturas: SRTM por [OpenTopoData](https://www.opentopodata.org/). Lugares: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/).

@@ -1875,13 +1875,13 @@
     memiso: {
       lista: false,
       nombre: "El Memiso",
-      fecha: "13 de abril de 1844",
-      tag: "doc",
+      fecha: "Fines de abril de 1844",
+      tag: "deb",
       sitio: [-70.57, 18.51],
       pieza: [-70.54, 18.69],
       ancho: 5,
       arriba: true,
-      texto: "Los haitianos subieron hacia El Maniel, hoy San José de Ocoa. Las tropas de Antonio Duvergé los rechazaron a pedradas desde las alturas."
+      texto: "Los haitianos subieron hacia El Maniel, hoy San José de Ocoa. Las tropas de Antonio Duvergé los rechazaron a pedradas desde las alturas. El día se discute: suele decirse que fue el 13."
     },
     carreras: {
       lista: false,

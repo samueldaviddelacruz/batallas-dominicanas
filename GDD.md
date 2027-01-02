@@ -213,7 +213,7 @@ The comments from players so far came from casual chats. They do not answer the 
 The map of battles came first, before El Memiso, so that Santiago stops looking like the whole game.
 
 1. Friends' playtest, then fix what confuses people.
-2. **El Memiso, research:** first pass done, in `docs/memiso-1844-fuentes.md`. Troop numbers, casualties and the exact spot are still open. Proposed: a defense from high ground, not an ambush.
+2. **El Memiso, research:** first pass done, in `docs/memiso-1844-fuentes.md`. The date (13 or about 30 April), troop numbers and the exact spot are disputed. Proposed: a defense from high ground, not an ambush.
 3. **Move battles into data files.** The list of battles already is one (`src/misiones.ts`), but the rules in `src/engine.ts` are still Santiago's. A battle file needs: map and terrain, sides, units, waves, win and
    lose rules, opponent's goal (now always the city), clock, cards and their triggers, intro and ending. Santiago must play the same after.
 4. **El Memiso, build:** needs height, which the rules do not have yet, and boulders.
