@@ -7,7 +7,7 @@ afirmación más débil. `bun run test` compara esta tabla con `src/misiones.ts`
 |---|---|---|---|
 | `azua` | 19 de marzo de 1844 | Documentado | Clío 118-119 (1962), pp. 3, 9 y 17; *Historia de la República Dominicana* (2009), p. 124. La noche del 19 al 20, Santana se replegó a Sabana Buey y luego a Baní |
 | `santiago` | 30 de marzo de 1844 | Documentado | `docs/santiago-1844-fuentes.md` |
-| `memiso` | Abril de 1844 | Tradición | Las pedradas: García, y el cónsul Saint-Denys, que lo sabía de oídas (ambos en Clío 118-119, p. 15 del PDF) |
+| `memiso` | 13 de abril de 1844 | Documentado | `docs/memiso-1844-fuentes.md` |
 | `carreras` | 21 de abril de 1849 | Documentado | Parte oficial 77 de Santana, citado en Clío 88 (1950), p. 12. Fueron varios combates, del 19 al 22; el principal fue el 21 |
 | `santome` | 22 de diciembre de 1855 | Documentado | Clío 190 (2015), p. 8; [Acento (2026)](https://acento.com.do/opinion/a-171-anos-de-la-batalla-de-santome-9811459.html) |
 
@@ -16,11 +16,12 @@ afirmación más débil. `bun run test` compara esta tabla con `src/misiones.ts`
 Son aproximados: ninguna fuente da coordenadas. Están puestos a ojo sobre un mapa moderno, con estas señas:
 
 - **Azua** y **Santiago:** las ciudades.
-- **El Memiso:** en las lomas al norte de Las Charcas, en el límite de Azua y San José de Ocoa ([Acento, 2026](https://acento.com.do/cultura/reafirmacion-de-la-dominicanidad-en-las-batallas-de-abril-de-1844-y-1849-9662657.html)). Una sola fuente.
+- **El Memiso:** en el paraje actual de El Memizo, Estebanía, Azua (OpenStreetMap). Suponemos que fue ahí; ver `docs/memiso-1844-fuentes.md`.
 - **Las Carreras:** en la orilla este del río Ocoa, al norte de Sabana Buey (Clío 88, pp. 9, 11 y 12).
 - **Santomé:** en la sabana a la salida oeste de San Juan de la Maguana (Acento, 2026). Una sola fuente leída.
 
-Azua y Las Carreras se dibujan sobre el mar porque en su sitio no caben; una línea de puntos las une con el punto rojo.
+Azua y Las Carreras se dibujan sobre el mar, y El Memiso algo más al norte, porque en su sitio no caben; una línea de puntos
+une cada pieza con su punto rojo.
 
 ## La frontera
 
@@ -29,6 +30,5 @@ correspondía con la ocupación real, y la de hoy se fijó en 1929 y 1936 (prens
 
 ## Por comprobar
 
-- **El día de El Memiso.** La prensa y Wikipedia dicen 13 de abril. Clío no da el día. Por eso el juego solo dice «Abril de 1844».
-  La carta del cónsul aparece en Clío con fecha del 17 de marzo, antes de la batalla de Azua: parece una errata.
+- **El punto de El Memiso.** Ninguna fuente de la época leída lo señala.
 - **Quién decidió Azua.** El juego dice que Santana mandaba; parte de la prensa da el mérito a Duvergé.

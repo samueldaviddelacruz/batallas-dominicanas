@@ -1875,12 +1875,13 @@
     memiso: {
       lista: false,
       nombre: "El Memiso",
-      fecha: "Abril de 1844",
-      tag: "tra",
-      sitio: [-70.6, 18.63],
+      fecha: "13 de abril de 1844",
+      tag: "doc",
+      sitio: [-70.57, 18.51],
+      pieza: [-70.54, 18.69],
       ancho: 5,
       arriba: true,
-      texto: "Antonio Duvergé cerró el paso en las lomas. Se cuenta que, a falta de municiones, sus hombres rechazaron el ataque a pedradas."
+      texto: "Los haitianos subieron hacia El Maniel, hoy San José de Ocoa. Las tropas de Antonio Duvergé los rechazaron a pedradas desde las alturas."
     },
     carreras: {
       lista: false,
