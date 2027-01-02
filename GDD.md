@@ -1,6 +1,6 @@
 # Game Design Document
 
-Working title: **Batallas Dominicanas** · Status: playable prototype, one battle · Updated: 2026-12-31
+Working title: **Batallas Dominicanas** · Status: playable and public, one battle of five on the map · Updated: 2027-01-02
 
 This file records what the game is and why. Exact numbers live in `src/engine.ts`; if they disagree, the code is right
 and this file needs an update. Historical claims live in `docs/`.
@@ -27,7 +27,8 @@ A turn-based tactics game about Dominican historical battles, where players lear
 | Decision | Why | What we give up |
 |---|---|---|
 | Turn-based tactics, in the style of Advance Wars | Terrain and position teach how battles were won; should need far less art than a Metal Slug-style shooter and less engineering than an RTS (judgment, not costed) | Slower start, rules to learn, less instant thrill |
-| Browser game, plain JavaScript, no dependencies | Shareable by link, runs on phones | App store presence, engine tooling |
+| Browser game. The source is strict TypeScript, built with bun into plain JavaScript; no libraries in the page | Shareable by link, runs on phones; the compiler catches mistakes before a second battle multiplies them | App store presence, engine tooling |
+| Made for Dominicans; no store release planned (creator) | The point is that people here know this history | Reach and income |
 | Spanish first | It is the players' history and language | Diaspora players who read only English |
 | Santiago's map is 13 x 14, with forts of 3 x 3 | Room for the diagonal art: on the first map, 9 x 12, the drawings would cover each other | On a phone the whole map does not fit at a comfortable size: the player drags and zooms |
 | Two views of the same battle: diagonal, and from above with one square per unit | The diagonal looks best, but in a crowd soldiers cover each other and targets are hard to pick | Every new drawing and animation has to work in both |
@@ -37,12 +38,17 @@ A turn-based tactics game about Dominican historical battles, where players lear
 | Hosted on GitHub Pages, published by `.github/workflows/publicar.yml` | Free, updates on push to `main` if types and tests pass: https://samueldaviddelacruz.github.io/batallas-dominicanas/ | Repo must be public; a push that fails the checks leaves the last good version live |
 | History cards never interrupt the battle | The creator found popups broke the flow | Cards are easier to ignore; the playtest must check whether people read them |
 | A selected unit shows its move and attack range; cannons also show grapeshot range | Players could not tell how far a cannon fires | Busier map while a unit is selected |
-| A menu beside the selected unit: Mover, Atacar (cannons: Metralla and Bala) and Esperar. Hovering or tapping an order shows only its range; one with nobody in reach is gray and says why. Tapping the map directly still works | Players did not know what a unit could do; the map's colors had to be guessed | It covers some map until an order is tapped, and Bala is not offered up close because it would always be worse |
+| A menu of orders for the selected unit: Mover, Atacar (cannons: Metralla and Bala) and Esperar. Hovering or tapping an order shows only its range; one with nobody in reach is gray and says why. Tapping the map directly still works | Players did not know what a unit could do; the map's colors had to be guessed | Bala is not offered up close because it would always be worse |
+| The menu never covers squares the unit can reach: beside the unit on wide screens, a row in the panel on phones | On a phone, the first version hid the squares players wanted to tap | Less room for text in the phone panel |
+| With a mouse, the square or enemy under the pointer is highlighted and the panel shows how the attack would end. Enter picks it, and Enter again confirms. Inspired by Final Fantasy Tactics | Seeing the result before choosing is what makes an exact forecast useful | Phones have no hover: they see it after the first tap |
+| Each kind of unit is a class that plays differently, and a battle only uses the classes its sources support (creator, 2026-12-26) | Classes are a big part of what the creator loved in Final Fantasy Tactics Advance; here they also teach who fought and how | A battle cannot borrow a fun unit that was not there. Recruiting soldiers and keeping them between battles is a possible extra, after battle 2 |
 | On phones, the first unit you select brings a one-time hint for the top view; the battle still starts in the diagonal view | The top view is much easier to tap, and not even the author had noticed it; the diagonal view makes the better first impression | One more hint. If players still miss it, start phones in the top view |
 | The grapeshot rule is on the start card, and Toño calls it out, with the cannon marked, the first time enemies start the player's turn within its reach (once per battle, not if already used) | A player lost because they noticed the rule too late; a rule that decides the battle must be taught before it matters | One interruption per battle, also for players who know it |
 | History answers a question the player already has: a button on some units ("¿Por qué metralla?"), and "Tu batalla y la real" on the final screen | Curiosity at the moment of play should teach better than text nobody asked for (idea to test) | More text to source and maintain; a longer final screen, so its cards start closed |
 | The turn panel always shows how to lose and how many forts have fallen | After several games, the creator still had to ask what makes you lose | Less room in the panel on small phones |
 | The story is told on the battle map, through Toño, an invented gunner's helper: short scenes at natural breaks, and one-line bubbles that never stop play. Modeled on Final Fantasy Tactics | Players may care more about a person than about facts; replaces most of the intro text (idea to test) | A second voice next to the cards; lines to write for every battle |
+| Every battle has its own witness, and Toño belongs to Santiago. An unnamed "nosotros" voice tells the game's intro (creator, 2026-12-31) | One gunner's helper cannot have been at every battle; "we" can speak for all of them | Players meet someone new each time, so no character grows across battles |
+| Battles are chosen on a map of the country, linked to a list. Those not built yet show their date and a short text, marked "Muy pronto" (creator, 2027-01-02) | The war happened all over the country; the map shows it at a glance and gives players somewhere to go after winning | Four promises on screen. The border drawn is today's, and says so |
 | Tapping a Haitian unit shows where it can move and attack next turn, without controlling it | A playtester asked for it: it feeds the strategy | Fewer surprises; the player still has to guess what the unit will choose |
 | A strength bar shows only on units that are hurt, selected or in reach, and sits above the head | Full bars said nothing and hid the figures when zoomed out; at the feet, a bar covered the face of the soldier in front and looked like his; inspired by Final Fantasy Tactics Advance | Uniforms tell the sides apart first; the bars match the panel (green for Dominicans, red for Haitians) |
 | Upcoming waves are hidden | Not a deliberate choice yet; see open questions | Players can be surprised |
@@ -59,7 +65,7 @@ A turn-based tactics game about Dominican historical battles, where players lear
 - Invented dialogue is never presented as a quote.
 - Toño is invented and labeled so. He may be afraid, proud or wrong. Real people speak only in scenes, labeled "Diálogo recreado", never in bubbles.
 - Scenes: about five lines, 140 characters each, always skippable, not repeated on a retry. The ending does repeat, because it has a choice. `bun run test` checks labels and length.
-- Every card has a row in the battle's fact file. `bun run test` fails if the badges differ.
+- Every card has a row in the battle's fact file. `bun run test` fails if the badges differ. The battles on the map follow the same rule (`docs/mapa.md`).
 - A card's badge is the status of its **weakest** claim:
 
 | Badge | Meaning |
@@ -77,13 +83,13 @@ fact file and badge change in the same commit. If a claim loses its only source,
 
 ## 4. Core loop
 
-1. Watch the opening scene (or skip it), then read the map and the incoming attack.
+1. Choose a battle on the map of the country. Watch its opening scene (or skip it), then read the field and the incoming attack.
 2. Act with any units you choose: each may move, attack, or both, once per turn. Using them all is optional.
    *Deshacer* takes back moves one at a time, newest first. An attack or the end of the turn makes earlier moves final.
 3. End the turn; the opponent moves and attacks.
 4. A first-time event adds a short history card without stopping play: in the side panel on wide screens, behind a tappable strip on phones. Cards left unread on a phone appear on the final screen, where every card is a title that opens on tap.
 5. Some units offer an optional history question when selected. Its answer carries the badge of the matching card.
-6. Win or lose, compare your battle with the real one and see what really happened. Winners also make a closing choice.
+6. Win or lose, compare your battle with the real one and see what really happened. Winners also make a closing choice, and their battle gets a flag on the map of the country, which the browser remembers.
 
 ## 5. Rules
 
@@ -145,21 +151,41 @@ without losing any. These numbers catch big changes; they do not show how people
 
 ## 7. Art and sound
 
-The battlefield and units are pixel art made with PixelLab and our own scripts, seen from a diagonal (`src/campo.ts`; steps in `docs/plan-arte-en-el-juego.md`). Portraits and the people of the scenes are in `docs/arte-gente.md`; sound and music are synthesized (`docs/sonido.md`). What we know and do not know about each uniform is in the `docs/arte-*.md` briefs.
-Art is one of the project's biggest challenges, so:
+Four looks, each with its own job:
 
-1. After the friends' playtest, research uniforms and flags and add them to the fact file.
-2. Then make one finished unit and one finished tile in the target style, to learn the real cost.
-3. Only then choose who makes the rest.
+| Where | Look | Made with | Notes |
+|---|---|---|---|
+| Battle | Pixel art from a diagonal, plus a view from above | PixelLab and our own scripts; drawn by `src/campo.ts` | `docs/plan-arte-en-el-juego.md`, `docs/arte-*.md` |
+| Game intro | Oil paintings in the style of the period, moved in layers | AI image tools and our own scripts | `docs/intro-guion.md` |
+| Panels, cards and bubbles | Worn paper and pen lettering | Our own scripts | `docs/arte-papeles.md` |
+| Map of battles | Ink on old paper, with small pixel art pieces | Our own script | `docs/mapa.md` |
 
-**Assets for Santiago:** 5 unit types (7 sprites across both sides), 8 terrain tiles, 8 sound effects, river and birds, one battle piece in 3 layers, a guitar piece for the scenes and two endings.
+**How a new unit gets made:** research brief in `docs/` first (what we know, what we do not, what we guess), then one approved
+figure, then its views and animations. The guesses stay written down, so a historian can correct them.
 
-**Accessibility:** touch or mouse only. The map does not work with a keyboard or screen reader; accepted for the prototype.
+**Built for Santiago:** infantry, grenadiers, cavalry, andulleros and cannon crews, animated; forts, houses, ruined church, cemetery,
+river, ditches and plants; figures and portraits for the people in the scenes.
+
+**Sound** (`docs/sonido.md`): synthesized by our own scripts. Eight effects, the sound of the field, one battle piece in three layers that
+follow the turns, a guitar piece for the title and map, and two endings. Sound follows what is on screen: one figure sounds like one person.
+
+**Accessibility:** the title, the map of battles and the dialogs work with a keyboard. The battlefield needs touch or a mouse to
+choose units, and does not work with a screen reader; accepted for now. Movement is reduced if the device asks for it.
 
 ## 8. Playtest log
 
 | Date | Who | Finding | Change |
 |---|---|---|---|
+| 2027-01-02 | Creator | Also wanted to pick battles from a list, not only on the map | List beside the map, each one moving the other |
+| 2027-01-01 | Creator | "Mover" with a cross was a confusing way to go back | Back arrow and "Volver" |
+| 2027-01-01 | Players | On a phone, the orders covered squares they wanted to tap; units that had already acted were hard to tell | Orders moved into the panel; units that acted are more faded, and say so when tapped |
+| 2026-12-31 | Player | Lost after noticing the grapeshot rule too late | The start card states it and Toño calls it out |
+| 2026-12-31 | Player | Found it hard because little is explained | Menu of orders with ranges |
+| 2026-12-31 | Players | Several liked the intro | None |
+| 2026-12-31 | Creator | Had not noticed the view from above, which makes tapping on a phone much easier | One-time hint on phones |
+| 2026-12-31 | Creator | Strength bars looked like they belonged to the soldier in front | Bars above the head, only when they matter |
+| 2026-12-30 | Player | Wanted to know where an enemy can move and attack | Tapping a Haitian unit shows it |
+| 2026-12-29 | Creator | Could not pick targets in a crowd | View from above, wider squares, crosshairs on enemies in reach |
 | 2026-12-29 | Creator | Moved a unit to the wrong square by mistake, on a computer | *Deshacer* button; watch for misclicks in the friends' playtest |
 | 2026-12-26 | Creator | Played with Toño's scenes: good, but his last line gave away that the battle was almost over | Line no longer mentions the time |
 | 2026-12-26 | Creator | Did not know what makes you lose | Losing rules and fort count in the turn panel, captured forts marked, healing explained |
@@ -169,6 +195,8 @@ Art is one of the project's biggest challenges, so:
 | 2026-12-25 | Creator | No way to see how far a unit can attack | Range shown on the map |
 | 2026-12-25 | (sources) | Imbert's report contradicted our attack order, cavalry and cannon name | Battle reworked to follow it; difficulty kept close to the version the creator liked |
 | 2026-12-25 | Creator | Fun, difficulty feels right, won. Unclear at first how unit turns worked | Intro rule, arrows on units that can act, count on the end-turn button |
+
+The comments from players so far came from casual chats. They do not answer the questions below.
 
 **Next: 5 friends who have not seen it.** Do not explain the rules.
 
@@ -182,42 +210,40 @@ Art is one of the project's biggest challenges, so:
 
 ## 9. Roadmap (proposed, not committed)
 
+The map of battles came first, before El Memiso, so that Santiago stops looking like the whole game.
+
 1. Friends' playtest, then fix what confuses people.
-2. **El Memiso, research:** García and the French consul both mention stones (Beras 1962, p. 49; the consul as hearsay). Terrain and troops still need sources. Decide whether it plays as defense or ambush.
-3. **Move battles into data files.** Santiago is hard-coded today. A battle file needs: map and terrain, sides, units, waves, win and
+2. **El Memiso, research:** García and the French consul both mention stones (Beras 1962, p. 49; the consul as hearsay). The day, the terrain and the troops still need sources. Decide whether it plays as defense or ambush.
+3. **Move battles into data files.** The list of battles already is one (`src/misiones.ts`), but the rules in `src/engine.ts` are still Santiago's. A battle file needs: map and terrain, sides, units, waves, win and
    lose rules, opponent's goal (now always the city), clock, cards and their triggers, intro and ending. Santiago must play the same after.
 4. **El Memiso, build:** needs height, which the rules do not have yet, and boulders.
-5. Later candidates: Tortuguero (naval; we have Cambiaso's ship's log), Beler, Las Carreras, Santomé, then the Restoration War against Spain.
+5. Later: Azua, Las Carreras and Santomé are already on the map. Other candidates: Tortuguero (naval; we have Cambiaso's ship's log), Beler, then the Restoration War against Spain.
 
-Each new battle needs a fact file before any map or card, and one mechanic of its own.
+Each new battle needs a fact file before its battlefield or its cards, and one mechanic of its own.
 
-### Screens around the battles (creator's plan, 2026-12-31; first tap, title and options built)
+### Screens around the battles (creator's plan, 2026-12-31)
 
-First tap → game intro → title → missions → mission intro → battle → "Tu batalla y la real" → back to missions. Options open from the title.
+First tap → game intro → title → missions → mission intro → battle → "Tu batalla y la real" → back to missions. Options open from the title. Built: everything on this line, with one battle to play.
 
 | Screen | Idea |
 |---|---|
 | First tap | Browsers block sound until the player touches the page |
 | Game intro | Built: plays after the first tap of a new player, about 2.5 minutes. Eight period-style oil paintings moved in layers, narrated by an unnamed "nosotros" voice (`docs/intro-guion.md`). Can be skipped at any moment and replayed from the title. Each battle then has its own witness |
-| Title | Built: name, moving landscape, music, play, options; tapping the flag explains why it differs from today's. Missing: continue, battles |
+| Title | Built: name, moving landscape, music, play, options; tapping the flag explains why it differs from today's |
 | Options | Built: volume. Missing: text size, less movement, erase progress, credits and sources |
-| Missions | A map of the country, because the battles happened all over it. Grouped by campaign, with real dates even if Santiago is played first |
-| Mission intro | Who is coming and why the place matters, then the scene on the map (built for Santiago) |
+| Missions | Built: a map of the country with a list beside it, in order of real dates; on phones, the map and one card. Later, with more battles: group them by campaign |
+| Mission intro | Who is coming and why the place matters, then the scene on the field. Built for Santiago. Idea: a few illustrated slides before and after, in the intro's oil style |
 | Gallery (later) | The flag and the coat of arms, 1844 beside today, unlocked by winning battles. Later battles may need a different flag (`docs/bandera-1844.md`) |
-
-The missions map is built, with one battle to play and four marked "Muy pronto" (`docs/mapa.md`). Next: El Memiso.
 
 ## 10. Open questions
 
 - Final title. **Batallas Dominicanas** for now (creator, 2026-12-31).
 - Should the river be playable, or stay as a card?
 - Should players see the next wave in advance?
-- Should weakened Haitian units retreat? Today the truce usually comes with two to five units left.
+- Should weakened Haitian units retreat? With careful play, the truce now comes with 10 to 12 Haitian units still on the field (automatic players, 200 games).
 - Should the truce include a real decision, clearly labeled as a "what if"?
-- Should Toño carry the story from one battle to the next?
-- Should a short story link one battle to the next? Needs a second battle first.
-- Free, funded or paid?
-- Do battles link into a campaign with units or story carried over?
+- Do battles link into a campaign, with a short story between them or soldiers the player keeps? Needs a second battle first.
+- Should players be able to leave a battle halfway and go back to the map? Today they have to finish it or reload the page.
 - Which historian can review it?
 
 ## 11. Risks
@@ -225,7 +251,7 @@ The missions map is built, with one battle to play and four marked "Muy pronto" 
 | Risk | Response |
 |---|---|
 | Wrong or one-sided history | Fact files, badges checked by a test, correction process, historian review, original documents |
-| Art cost | Reuse tiles and units across battles; price one finished sample first |
+| Art cost | The way to make a unit is known. The slow part is researching each new uniform; reuse ground and units across battles |
 | Players have fun but learn nothing | Playtest bar in section 8 |
 | Too many battles too soon | One battle at a time, each playtested |
 | Cards feel like homework, or nobody opens them | Keep them short, tied to events, never blocking; ask playtesters whether they read them |
